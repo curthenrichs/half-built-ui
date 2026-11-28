@@ -33,6 +33,16 @@ import { SITE_NAME } from "../src/data/site";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
+/* The demo's consent record (site/src/lib/consent-key.ts) and an
+   answered "essential" value for it. */
+const CONSENT_KEY = "hbui-consent";
+
+const ANSWERED_ESSENTIAL = JSON.stringify({
+  choice: "essential",
+  version: 1,
+  date: "2026-11-28T00:00:00.000Z",
+});
+
 const PORT = 4327;
 const ORIGIN = `http://localhost:${PORT}`;
 
@@ -158,8 +168,31 @@ describe.skipIf(!enabled)("browser suite", () => {
     p: Page,
     mode: EcosystemMode,
     extra?: (req: HTTPRequest) => boolean,
+    consent: "answered" | "unanswered" = "answered",
   ): Promise<void> {
     ecosystemAborts = 0;
+
+    /* Every page opens through here, after any storage clear, so this
+       is where the consent question gets answered for the tests that
+       are not about it: an open banner would shift the tab order and
+       cover the bottom of the viewport. The consent tests pass
+       "unanswered". */
+    if (consent === "answered") {
+      await p.evaluateOnNewDocument(
+        (key: string, value: string) => {
+          try {
+            if (localStorage.getItem(key) === null) {
+              localStorage.setItem(key, value);
+            }
+          } catch {
+            /* storage unavailable; the banner shows, nothing to seed */
+          }
+        },
+        CONSENT_KEY,
+        ANSWERED_ESSENTIAL,
+      );
+    }
+
     await p.setRequestInterception(true);
 
     p.on("request", (req) => {
@@ -4027,5 +4060,396 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
 
     expect(geo.page).toBeLessThanOrEqual(geo.vw);
+  });
+
+  describe("consent banner", () => {
+    interface ConsentOpen {
+      width?: number;
+      height?: number;
+      path?: string;
+      stored?: string;
+      gpc?: boolean;
+      blockScripts?: boolean;
+      animate?: boolean;
+    }
+
+    async function openConsent(o: ConsentOpen = {}): Promise<Page> {
+      if (!browser) throw new Error("no browser (beforeAll failed)");
+
+      const p = await desktopPage(browser, o.width, o.height);
+
+      page = p;
+
+      await p.evaluateOnNewDocument(
+        (key: string, stored: string | null, gpc: boolean) => {
+          try {
+            localStorage.clear();
+            if (stored !== null) localStorage.setItem(key, stored);
+          } catch {
+            /* storage unavailable */
+          }
+
+          if (gpc) {
+            Object.defineProperty(navigator, "globalPrivacyControl", {
+              value: true,
+              configurable: true,
+            });
+          }
+        },
+        CONSENT_KEY,
+        o.stored ?? null,
+        o.gpc === true,
+      );
+
+      await routeEcosystem(
+        p,
+        "fixture",
+        o.blockScripts
+          ? (req) => {
+              if (/\/_astro\/.*\.js/.test(req.url())) {
+                void req.abort();
+                return true;
+              }
+
+              return false;
+            }
+          : undefined,
+        "unanswered",
+      );
+
+      await p.goto(`${ORIGIN}${o.path ?? "/"}`, { waitUntil: "networkidle0" });
+
+      if (!o.animate) {
+        await p.addStyleTag({
+          content:
+            "*, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto !important; }",
+        });
+      }
+
+      return p;
+    }
+
+    /* The banner slides out for 220ms before it hides, whatever the
+       page's CSS transitions are doing. */
+    async function waitHidden(p: Page): Promise<void> {
+      await p.waitForFunction(
+        () =>
+          document.querySelector<HTMLElement>("[data-consent-banner]")
+            ?.hidden === true,
+        { timeout: 3000 },
+      );
+    }
+
+    const bannerHidden = (p: Page): Promise<boolean> =>
+      p.$eval("[data-consent-banner]", (b) => (b as HTMLElement).hidden);
+
+    const consentState = (p: Page): Promise<string | undefined> =>
+      p.evaluate(() => document.documentElement.dataset.consentState);
+
+    async function choose(p: Page, choice: "essential" | "all"): Promise<void> {
+      await p.click(`button[data-consent="${choice}"]`);
+    }
+
+    it("the head stamp sets data-consent-state from storage with the bundle blocked", async () => {
+      const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
+      const p1 = await openConsent({ stored: all, blockScripts: true });
+
+      expect(await consentState(p1)).toBe("all");
+      await p1.close();
+
+      const p2 = await openConsent({ stored: "{nope", blockScripts: true });
+
+      expect(await consentState(p2)).toBe("essential");
+    });
+
+    it("GPC keeps the banner away and the state essential", async () => {
+      const p = await openConsent({ gpc: true });
+
+      await waitHidden(p);
+      expect(await consentState(p)).toBe("essential");
+    });
+
+    it("the banner is a region named Half-Built Cookies", async () => {
+      const p = await openConsent();
+      const el = await p.$("[data-consent-banner]");
+
+      if (!el) throw new Error("no banner");
+
+      const snap = await p.accessibility.snapshot({
+        root: el,
+        interestingOnly: false,
+      });
+
+      expect(snap?.role).toBe("region");
+      expect(snap?.name).toBe("Half-Built Cookies");
+    });
+
+    it("first Tab focuses Skip to cookie choices, Enter focuses the banner, next Tab reaches Essential only; the skip link is gone after answering", async () => {
+      const p = await openConsent();
+
+      await p.keyboard.press("Tab");
+
+      expect(
+        await p.evaluate(() => document.activeElement?.textContent.trim()),
+      ).toBe("Skip to cookie choices");
+
+      await p.keyboard.press("Enter");
+      expect(await activeId(p)).toBe("consent-banner");
+
+      /* "View cookies" ends the body text, so it comes first. */
+      await p.keyboard.press("Tab");
+
+      expect(
+        await p.evaluate(() => document.activeElement?.textContent.trim()),
+      ).toBe("View cookies");
+
+      await p.keyboard.press("Tab");
+
+      expect(
+        await p.evaluate(
+          () => (document.activeElement as HTMLElement | null)?.dataset.consent,
+        ),
+      ).toBe("essential");
+
+      await p.keyboard.press("Enter");
+      expect(await p.$('a[href="#consent-banner"]')).toBeNull();
+    });
+
+    it("focus is never hidden behind the banner (WCAG 2.4.11)", async () => {
+      const p = await openConsent({ width: 1280, height: 800 });
+      const hidden: string[] = [];
+      let checked = 0;
+
+      for (let i = 0; i < 3000; i++) {
+        await p.keyboard.press("Tab");
+
+        const r = await p.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+
+          const banner = document.querySelector<HTMLElement>(
+            "[data-consent-banner]",
+          );
+
+          if (!a || !banner || a === document.body || banner.contains(a)) {
+            return {
+              done: true,
+              visible: false,
+              boxTop: 0,
+              bottom: 0,
+              top: 0,
+              label: "",
+            };
+          }
+
+          const box = a.getBoundingClientRect();
+
+          return {
+            done: false,
+            visible: box.width > 0 && box.height > 0,
+            boxTop: box.top,
+            bottom: box.bottom,
+            top: banner.getBoundingClientRect().top,
+            label: `${a.tagName.toLowerCase()}${a.id ? `#${a.id}` : ""} ${a.textContent.trim().slice(0, 30)}`,
+          };
+        });
+
+        if (r.done) break;
+
+        /* An element that fits above the banner must clear it entirely.
+           One taller than the room above it (a long code block) can only
+           show part of itself, which is what 2.4.11 asks: never
+           entirely hidden. */
+        const fits = r.bottom - r.boxTop <= r.top;
+        const obscured = fits ? r.bottom > r.top + 1 : r.boxTop >= r.top;
+
+        if (r.visible && obscured) hidden.push(r.label);
+        if (r.visible) checked++;
+      }
+
+      /* The walk really crossed the page before reaching the banner. */
+      expect(checked).toBeGreaterThan(100);
+      expect(hidden).toEqual([]);
+    }, 300_000);
+
+    it("the confirmation takes focus with role=status and survives a wait", async () => {
+      const p = await openConsent();
+
+      await choose(p, "all");
+
+      const active = await p.evaluate(() => ({
+        status: document.activeElement?.getAttribute("role"),
+        done: document.activeElement?.hasAttribute("data-consent-done"),
+      }));
+
+      expect(active).toEqual({ status: "status", done: true });
+
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      expect(await bannerHidden(p)).toBe(false);
+    }, 30_000);
+
+    it("the confirmation closes on an outside pointer down", async () => {
+      const p = await openConsent();
+
+      await choose(p, "essential");
+      await p.mouse.click(400, 200);
+      await waitHidden(p);
+    });
+
+    it("the confirmation closes on Escape and hands focus to the main content", async () => {
+      const p = await openConsent();
+
+      await choose(p, "essential");
+      await p.keyboard.press("Escape");
+      await waitHidden(p);
+      expect(await activeId(p)).toBe("primary-content");
+    });
+
+    it("the confirmation closes on Hide", async () => {
+      const p = await openConsent();
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+      await waitHidden(p);
+    });
+
+    it("return-to-top sits above the banner while it shows and back at 53px after a choice", async () => {
+      const p = await openConsent({ width: 1280, height: 800 });
+
+      await p.evaluate(() => {
+        window.scrollTo(0, 2000);
+      });
+
+      await p.waitForSelector("#scroll-to-top.show");
+
+      const shown = await p.evaluate(() => ({
+        btn:
+          document.getElementById("scroll-to-top")?.getBoundingClientRect()
+            .bottom ?? 0,
+        banner:
+          document
+            .querySelector("[data-consent-banner]")
+            ?.getBoundingClientRect().top ?? 0,
+      }));
+
+      expect(shown.btn).toBeLessThanOrEqual(shown.banner - 8);
+
+      await choose(p, "essential");
+      await p.click("[data-consent-hide]");
+
+      const gap = await p.evaluate(
+        () =>
+          window.innerHeight -
+          (document.getElementById("scroll-to-top")?.getBoundingClientRect()
+            .bottom ?? 0),
+      );
+
+      expect(Math.round(gap)).toBe(53);
+    });
+
+    it("at tablet width the knob and its open panel sit above the banner, and drop back after a choice", async () => {
+      const p = await openConsent({ width: 900, height: 800 });
+
+      await p.click(".site-knob > summary");
+
+      const shown = await p.evaluate(() => {
+        const rect = (sel: string): DOMRect | undefined =>
+          document.querySelector(sel)?.getBoundingClientRect();
+
+        return {
+          knob: rect(".site-knob > summary")?.bottom ?? 0,
+          panel: rect(".site-toolbar-body")?.bottom ?? 0,
+          panelTop: rect(".site-toolbar-body")?.top ?? 0,
+          top: rect("[data-consent-banner]")?.top ?? 0,
+        };
+      });
+
+      expect(shown.knob).toBeLessThanOrEqual(shown.top);
+      expect(shown.panel).toBeLessThanOrEqual(shown.top);
+      expect(shown.panelTop).toBeGreaterThanOrEqual(0);
+
+      await choose(p, "essential");
+      await p.click("[data-consent-hide]");
+
+      const after = await p.evaluate(() => ({
+        gap:
+          window.innerHeight -
+          (document
+            .querySelector(".site-knob > summary")
+            ?.getBoundingClientRect().bottom ?? 0),
+        rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      }));
+
+      expect(Math.round(after.gap)).toBe(Math.round(after.rem));
+    });
+
+    it("at the end of the page the banner sits below the footer and the footer's last link is uncovered", async () => {
+      const p = await openConsent({ width: 1280, height: 800 });
+
+      await p.evaluate(() => {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "instant",
+        });
+      });
+
+      const geo = await p.evaluate(() => {
+        const footer = document.querySelector("footer");
+        const links = footer ? [...footer.querySelectorAll("a")] : [];
+
+        return {
+          footerBottom: footer?.getBoundingClientRect().bottom ?? 0,
+          lastBottom: links.at(-1)?.getBoundingClientRect().bottom ?? 0,
+          bannerTop:
+            document
+              .querySelector("[data-consent-banner]")
+              ?.getBoundingClientRect().top ?? 0,
+        };
+      });
+
+      expect(geo.bannerTop).toBeGreaterThanOrEqual(geo.footerBottom - 1);
+      expect(geo.lastBottom).toBeLessThanOrEqual(geo.bannerTop);
+    });
+
+    it("under reduced motion the banner has no transition", async () => {
+      const p = await openConsent({ animate: true });
+
+      await p.emulateMediaFeatures([
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ]);
+
+      expect(
+        await p.$eval(
+          "[data-consent-banner]",
+          (b) => getComputedStyle(b).transitionDuration,
+        ),
+      ).toBe("0s");
+    });
+
+    for (const path of ["/", "/privacy/"]) {
+      for (const theme of ["light", "dark"] as const) {
+        it(`has no WCAG 2.2 AA violations on ${path} in ${theme} with the banner open, then the confirmation`, async () => {
+          const p = await openConsent({ path });
+
+          await p.evaluate((t: string) => {
+            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            else delete document.documentElement.dataset.theme;
+          }, theme);
+
+          await settleFrames(p);
+
+          const shown = await runAxe(p);
+
+          expect(shown, report(`${theme} banner open`, shown)).toEqual([]);
+
+          await choose(p, "all");
+
+          const confirmed = await runAxe(p);
+
+          expect(confirmed, report(`${theme} confirmation`, confirmed)).toEqual(
+            [],
+          );
+        }, 120_000);
+      }
+    }
   });
 });

@@ -39,6 +39,13 @@ const nameId = `${idBase}-name`;
   .author-box-name,
   .author-box-bio {
     overflow-wrap: anywhere;
+
+    /* The same wrap in current engines. WebKit 15.4 (the floor) can lose
+       the overflow-wrap break when the page reflows during load (a
+       consent banner appearing is enough) and keep the page scrolling
+       sideways; this deprecated keyword it honors every time. */
+    /* stylelint-disable-next-line declaration-property-value-keyword-no-deprecated, plugin/use-baseline -- the floor engine's fallback, see above */
+    word-break: break-word;
   }
 
   .author-box-name {

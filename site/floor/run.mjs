@@ -302,6 +302,53 @@ for (const [name, engine, floor] of ENGINES) {
       });
     }
 
+    /* A fresh context has no stored answer, so the consent banner asks:
+       sticky at the viewport bottom, then gone after a choice and a
+       close. Sticky, ResizeObserver and scroll-padding all predate the
+       floor; this proves it. */
+    test(`${name} shows the consent banner docked, and closes it after a choice`, async () => {
+      const { context, page, errors } = await openPage(browser, origin, "/");
+
+      try {
+        const banner = page.locator("[data-consent-banner]");
+        const box = await banner.boundingBox();
+
+        assert.ok(box && box.height > 0, "the banner shows");
+
+        assert.ok(
+          Math.abs(box.y + box.height - 844) <= 1,
+          `docked to the viewport bottom (${box.y + box.height})`,
+        );
+
+        const lift = await page.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue("--consent-h")
+            .trim(),
+        );
+
+        assert.equal(lift, `${Math.round(box.height)}px`);
+
+        await page.click('button[data-consent="essential"]');
+        await page.keyboard.press("Escape");
+
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-consent-banner]")?.hidden === true,
+        );
+
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.dataset.consentState,
+          ),
+          "essential",
+        );
+
+        assert.deepEqual(errors, []);
+      } finally {
+        await context.close();
+      }
+    });
+
     for (const width of [390, 1280]) {
       test(`${name} fallback boxes hold AA contrast at ${width}px, both themes, rest and hover`, async () => {
         const { context, page } = await openPage(browser, origin, "/", {
