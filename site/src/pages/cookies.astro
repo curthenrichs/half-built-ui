@@ -1,0 +1,90 @@
+---
+import Base from "../layouts/Base.astro";
+import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";
+import { ECOSYSTEM_CACHE_KEY } from "@half-built/astro/scripts/ecosystem.ts";
+import { THEME_STORAGE_KEY } from "../lib/theme-key";
+import { PALETTE_STORAGE_KEY } from "../lib/palette-key";
+import { CONSENT_STORAGE_KEY } from "../lib/consent-key";
+---
+
+<Base
+  search={false}
+  title="Cookies"
+  description="Everything ui.half-built-robots.com keeps in the browser, and the cookie settings."
+>
+  <main>
+    <article class="static-page bracket-frame">
+      <h1>Cookies</h1>
+      <div class="prose">
+        <p>Last updated: November 28, 2026</p>
+        <p>
+          This page lists everything ui.half-built-robots.com keeps in the
+          browser, and holds the cookie settings. The
+          <a href="/privacy/">privacy policy</a> covers the rest.
+        </p>
+
+        <h2>Cookie settings</h2>
+        <ConsentSettings storageKey={CONSENT_STORAGE_KEY} />
+        <p>
+          Essential only keeps the site to the values below. Allowing additional
+          cookies lets the YouTube embed demo load thumbnails and YouTube's
+          player. Switching back to Essential only takes the thumbnails and
+          players off the page. Cookies YouTube already set stay in the browser
+          until they are cleared there.
+        </p>
+        <p>
+          A browser that sends Global Privacy Control starts at Essential only,
+          and the cookie banner doesn't ask. Additional cookies can still be
+          turned on here.
+        </p>
+
+        <h2>Essential</h2>
+        <p>
+          Always on. The site needs these to work, and none of them is used for
+          ads or tracking.
+        </p>
+        <ul>
+          <li>
+            <code>cf_clearance</code> (cookie, set by Cloudflare): records that
+            the browser passed Cloudflare's bot check, so it isn't challenged
+            again. It lasts up to a year and only Cloudflare can read it.
+          </li>
+          <li>
+            <code>{CONSENT_STORAGE_KEY}</code>: the cookie choice from the
+            banner or this page. Kept until it's changed or the browser's data
+            for this site is cleared.
+          </li>
+          <li>
+            <code>{THEME_STORAGE_KEY}</code>: the light or dark mode choice.
+          </li>
+          <li>
+            <code>{PALETTE_STORAGE_KEY}</code>: the colors picked in the palette
+            editor.
+          </li>
+          <li>
+            <code>{ECOSYSTEM_CACHE_KEY}</code>: a copy of the footer's list of
+            related sites, kept for a day.
+          </li>
+        </ul>
+        <p>
+          The last four live in local storage. None of them is sent anywhere.
+        </p>
+
+        <h2>Additional</h2>
+        <p>Off unless allowed.</p>
+        <ul>
+          <li>
+            YouTube (run by Google): when the demo's player loads, YouTube may
+            set cookies and keep values in local storage, such as
+            <code>yt-remote-device-id</code>, and Google receives the visitor's
+            IP address. The demo uses youtube-nocookie.com, which waits until
+            play to set cookies. Google keeps them under
+            <a href="https://policies.google.com/privacy"
+              >Google's privacy policy</a
+            >.
+          </li>
+        </ul>
+      </div>
+    </article>
+  </main>
+</Base>

@@ -170,6 +170,7 @@ const {
       import { mountFocusMode } from "@half-built/astro/scripts/focus-mode.ts";
       import { mountScrollTop } from "@half-built/astro/scripts/scroll-top.ts";
       import { mountConsentBanner } from "@half-built/astro/scripts/consent-banner.ts";
+      import { mountConsentSettings } from "@half-built/astro/scripts/consent-settings.ts";
       import { mountYouTubeEmbeds } from "@half-built/astro/scripts/youtube-embed.ts";
       import { mountEcosystem } from "@half-built/astro/scripts/ecosystem.ts";
       import { mountToc } from "@half-built/astro/scripts/toc.ts";
@@ -189,6 +190,7 @@ const {
       mountThemeToggle(document, { storageKey: THEME_STORAGE_KEY });
       mountScrollTop(document);
       mountConsentBanner(document);
+      mountConsentSettings(document);
       mountYouTubeEmbeds(document);
       mountCodeIslands(document);
       mountLightbox(document);

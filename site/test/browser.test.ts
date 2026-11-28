@@ -30,12 +30,16 @@ import {
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import { SECTIONS } from "../src/data/sections";
 import { SITE_NAME } from "../src/data/site";
+import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
+import { PALETTE_STORAGE_KEY } from "../src/lib/palette-key";
+import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
+import { ECOSYSTEM_CACHE_KEY } from "@half-built/astro/scripts/ecosystem.ts";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
 /* The demo's consent record (site/src/lib/consent-key.ts) and an
    answered "essential" value for it. */
-const CONSENT_KEY = "hbui-consent";
+const CONSENT_KEY = CONSENT_STORAGE_KEY;
 
 /* Every Google host a YouTube embed could reach, and a 1x1 PNG to
    answer the thumbnail stubs with. */
@@ -1586,6 +1590,7 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     expect(rules).toEqual([
       ["Privacy", "/privacy/"],
+      ["Cookies", "/cookies/"],
       ["Terms", "/terms/"],
       ["Accessibility", "/accessibility/"],
       [
@@ -1599,11 +1604,19 @@ describe.skipIf(!enabled)("browser suite", () => {
         .map((a) => a.getAttribute("href"))
         .filter(
           (h) =>
-            h === "/privacy/" || h === "/terms/" || h === "/accessibility/",
+            h === "/privacy/" ||
+            h === "/cookies/" ||
+            h === "/terms/" ||
+            h === "/accessibility/",
         ),
     );
 
-    expect(hrefs.sort()).toEqual(["/accessibility/", "/privacy/", "/terms/"]);
+    expect(hrefs.sort()).toEqual([
+      "/accessibility/",
+      "/cookies/",
+      "/privacy/",
+      "/terms/",
+    ]);
 
     const sitemap = await (await fetch(`${ORIGIN}/sitemap-0.xml`)).text();
 
@@ -4650,7 +4663,136 @@ describe.skipIf(!enabled)("browser suite", () => {
       }
     }, 120_000);
 
-    for (const path of ["/", "/privacy/"]) {
+    describe("cookies page", () => {
+      /* Every name the site keeps in the browser: Cloudflare's cookie
+         plus the local storage keys, each from the module that owns it. */
+      const KEYS = [
+        "cf_clearance",
+        CONSENT_STORAGE_KEY,
+        THEME_STORAGE_KEY,
+        PALETTE_STORAGE_KEY,
+        ECOSYSTEM_CACHE_KEY,
+      ];
+
+      const listed = (p: Page): Promise<string[]> =>
+        p.$$eval("main code", (els) => els.map((c) => c.textContent.trim()));
+
+      async function settingsSave(
+        p: Page,
+        choice: "essential" | "all",
+      ): Promise<void> {
+        await p.click(`form[data-consent-settings] input[value="${choice}"]`);
+        await p.click("form[data-consent-settings] button[type=submit]");
+      }
+
+      const checked = (p: Page): Promise<string | undefined> =>
+        p.$eval(
+          "form[data-consent-settings]",
+          (f) =>
+            f.querySelector<HTMLInputElement>("input:checked")?.value ??
+            undefined,
+        );
+
+      const storedRecord = (p: Page): Promise<unknown> =>
+        p.evaluate(
+          (k: string): unknown => JSON.parse(localStorage.getItem(k) ?? "null"),
+          CONSENT_STORAGE_KEY,
+        );
+
+      it("lists every storage key the site writes", async () => {
+        const p = await openConsent({ path: "/cookies/" });
+
+        expect(await listed(p)).toEqual(expect.arrayContaining(KEYS));
+
+        /* And nothing the site actually wrote is missing from the list:
+           answer the banner, flip the theme and let the footer island
+           cache, then compare. */
+        await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+        await choose(p, "essential");
+
+        await p.evaluate(() => {
+          [...document.querySelectorAll<HTMLElement>(".theme-toggle")]
+            .find((t) => t.offsetParent !== null)
+            ?.click();
+        });
+
+        const written = await p.evaluate(() => Object.keys(localStorage));
+
+        expect(written.length).toBeGreaterThan(0);
+        expect(KEYS).toEqual(expect.arrayContaining(written));
+      });
+
+      it("the privacy page links to the cookies page", async () => {
+        const p = await openConsent({ path: "/privacy/" });
+
+        expect(await p.$('main a[href="/cookies/"]')).not.toBeNull();
+      });
+
+      it("the settings save all and essential and fire consentchange", async () => {
+        const p = await openConsent({ path: "/cookies/" });
+
+        await p.evaluate(() => {
+          const w = window as unknown as { seen: unknown[] };
+
+          w.seen = [];
+
+          document.addEventListener("consentchange", (e) => {
+            w.seen.push((e as CustomEvent<unknown>).detail);
+          });
+        });
+
+        expect(await checked(p)).toBe("essential");
+
+        await settingsSave(p, "all");
+        expect(await consentState(p)).toBe("all");
+        await waitHidden(p);
+
+        expect(
+          await p.$eval("[data-consent-saved]", (s) => s.textContent.trim()),
+        ).toBe("Your cookie settings were saved.");
+
+        await settingsSave(p, "essential");
+        expect(await consentState(p)).toBe("essential");
+        expect(await storedRecord(p)).toMatchObject({ choice: "essential" });
+
+        expect(
+          await p.evaluate(
+            () => (window as unknown as { seen: unknown[] }).seen,
+          ),
+        ).toEqual(["all", "essential"]);
+      });
+
+      it("a stored all shows checked and is withdrawn by saving Essential only", async () => {
+        const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
+        const p = await openConsent({ path: "/cookies/", stored: all });
+
+        expect(await checked(p)).toBe("all");
+
+        await settingsSave(p, "essential");
+        expect(await consentState(p)).toBe("essential");
+        expect(await storedRecord(p)).toMatchObject({ choice: "essential" });
+      });
+
+      it("under GPC the page says so, starts at Essential only and can still save all", async () => {
+        const p = await openConsent({ path: "/cookies/", gpc: true });
+
+        expect(
+          await p.$eval("[data-consent-gpc]", (g) => (g as HTMLElement).hidden),
+        ).toBe(false);
+
+        expect(await checked(p)).toBe("essential");
+
+        await settingsSave(p, "all");
+        expect(await consentState(p)).toBe("all");
+
+        expect(await storedRecord(p)).toMatchObject({
+          choice: "all",
+          gpc: true,
+        });
+      });
+    });
+
+    for (const path of ["/", "/privacy/", "/cookies/"]) {
       for (const theme of ["light", "dark"] as const) {
         it(`has no WCAG 2.2 AA violations on ${path} in ${theme} with the banner open, then the confirmation`, async () => {
           const p = await openConsent({ path });

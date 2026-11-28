@@ -214,6 +214,10 @@ The document is `{ version: 1, entries: [...] }` where each entry has
 0 highest) and `family`. Entries are sorted with the self entry's own
 family first, then by priority, and capped at `limit`, default 6.
 
+The island caches the document in local storage for a day under
+`ECOSYSTEM_CACHE_KEY` (`half-built-ecosystem`), exported from the same
+module so a cookies page can list the key without repeating it.
+
 ## Footer reserve for bottom-docked controls
 
 A control cluster fixed to the viewport's bottom corner takes no room

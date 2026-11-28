@@ -36,6 +36,7 @@ const PAGES = [
   "/",
   "/search/",
   "/privacy/",
+  "/cookies/",
   "/accessibility/",
   "/terms/",
   "/2026/09/01/sample-published/",
