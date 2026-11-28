@@ -4471,6 +4471,11 @@ describe.skipIf(!enabled)("browser suite", () => {
        of three), all the same video. */
     const SPOTS = 5;
 
+    /* A rickroll whose thumbnail is a puppy, so the poster doesn't give
+       it away: YouTube's own music credit on the watch page names
+       "Never Gonna Give You Up". */
+    const DEMO_VIDEO = "j5a0jTc9S10";
+
     async function toDemo(p: Page): Promise<void> {
       await p.$eval("#youtube-embed-demo", (el) => {
         el.scrollIntoView({ block: "center", behavior: "instant" });
@@ -4518,12 +4523,9 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(
         await p.$$eval(
           ".yt-poster img",
-          (imgs) =>
-            imgs.filter(
-              (img) =>
-                img.getAttribute("src") ===
-                "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-            ).length,
+          (imgs, thumb) =>
+            imgs.filter((img) => img.getAttribute("src") === thumb).length,
+          `https://i.ytimg.com/vi/${DEMO_VIDEO}/hqdefault.jpg`,
         ),
       ).toBe(SPOTS);
 
@@ -4542,7 +4544,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(await p.$$eval("iframe.yt-player", (f) => f.length)).toBe(1);
 
       expect(google.filter((u) => u.includes("youtube-nocookie"))).toEqual([
-        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
+        `https://www.youtube-nocookie.com/embed/${DEMO_VIDEO}?autoplay=1`,
       ]);
     });
 
