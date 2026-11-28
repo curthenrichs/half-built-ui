@@ -633,7 +633,8 @@ module, so the stamp, `consentchange` and an open banner agree, and it
 follows changes made elsewhere. Under Global Privacy Control it shows
 `gpcLine` and still lets the reader choose additional cookies. The
 copy props are `legend`, `onLabel`, `offLabel`, `saveLabel`,
-`savedLine` and `gpcLine`.
+`savedLine` and `gpcLine`. Its radios wear the `.choice` pattern from
+`@half-built/css/patterns.css`.
 
 ## YouTube embed
 

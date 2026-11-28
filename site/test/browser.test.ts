@@ -4122,6 +4122,143 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(geo.page).toBeLessThanOrEqual(geo.vw);
   });
 
+  describe("choice controls", () => {
+    /* The house radio and checkbox (.choice in patterns.css): an ink
+       ring at the stroke width, round for a radio and square for a
+       checkbox, with an accent mark that shows only when checked. */
+    async function looks(p: Page): Promise<
+      {
+        type: string;
+        checked: boolean;
+        appearance: string;
+        ring: boolean;
+        round: string;
+        mark: boolean;
+        shown: boolean;
+      }[]
+    > {
+      return p.$$eval(".demo-choices .choice input", (inputs) => {
+        const probe = document.createElement("span");
+
+        probe.style.color = "var(--accent-1-ink)";
+        probe.style.borderColor = "var(--ink)";
+        document.body.append(probe);
+
+        const want = getComputedStyle(probe);
+
+        const out = inputs.map((el) => {
+          const input = el;
+          const cs = getComputedStyle(input);
+          const mark = getComputedStyle(input, "::before");
+
+          return {
+            type: input.type,
+            checked: input.checked,
+            appearance: cs.appearance,
+            ring: cs.borderTopColor === want.borderTopColor,
+            round: cs.borderTopLeftRadius,
+            mark: mark.backgroundColor === want.color,
+            shown:
+              mark.transform === "none" ||
+              mark.transform === "matrix(1, 0, 0, 1, 0, 0)",
+          };
+        });
+
+        probe.remove();
+
+        return out;
+      });
+    }
+
+    it("the demo shows radios and checkboxes in the house style, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        const all = await looks(p);
+        const types = new Set(all.map((c) => c.type));
+
+        expect(types, theme).toEqual(new Set(["radio", "checkbox"]));
+
+        expect(
+          all.some((c) => c.checked),
+          theme,
+        ).toBe(true);
+
+        expect(
+          all.some((c) => !c.checked),
+          theme,
+        ).toBe(true);
+
+        for (const c of all) {
+          expect(c, `${theme} ${c.type}`).toEqual({
+            type: c.type,
+            checked: c.checked,
+            appearance: "none",
+            ring: true,
+            round: c.type === "radio" ? "50%" : "0px",
+            mark: true,
+            shown: c.checked,
+          });
+        }
+      }
+    });
+
+    it("clicking a checkbox's label shows its mark, and clicking again hides it", async () => {
+      const p = await open();
+      const box = '.demo-choices .choice input[type="checkbox"]:not(:checked)';
+
+      const id = await p.$eval(box, (el) => {
+        el.closest("label")?.scrollIntoView({ block: "center" });
+
+        return el.value;
+      });
+
+      const sel = `.demo-choices .choice input[type="checkbox"][value="${id}"]`;
+
+      const shown = (): Promise<boolean> =>
+        p.$eval(sel, (el) => {
+          const t = getComputedStyle(el, "::before").transform;
+
+          return t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)";
+        });
+
+      expect(await shown()).toBe(false);
+
+      await p.$eval(sel, (el) => {
+        (el.closest("label") as HTMLElement).click();
+      });
+
+      expect(await shown()).toBe(true);
+
+      await p.$eval(sel, (el) => {
+        (el.closest("label") as HTMLElement).click();
+      });
+
+      expect(await shown()).toBe(false);
+    });
+
+    it("forced colors get the system controls back", async () => {
+      const p = await open();
+      const cdp = await p.createCDPSession();
+
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+
+      const appearances = await p.$$eval(".demo-choices .choice input", (els) =>
+        els.map((el) => getComputedStyle(el).appearance),
+      );
+
+      expect(appearances.length).toBeGreaterThan(0);
+      expect(new Set(appearances)).toEqual(new Set(["auto"]));
+    });
+  });
+
   describe("consent banner", () => {
     interface ConsentOpen {
       width?: number;

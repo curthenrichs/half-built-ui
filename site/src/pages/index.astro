@@ -910,6 +910,42 @@ const npmPackages = [
               >
             </p>
 
+            <h3>Radio and checkbox</h3>
+            <p>
+              A label with the <code>choice</code> class draws the radio or
+              checkbox it wraps as an ink ring with an accent mark. The radio is
+              round and gets a dot. The checkbox is square and gets a check. A
+              fieldset with the <code>choice-set</code> class groups them.
+            </p>
+            <div class="demo-choices">
+              <fieldset class="choice-set">
+                <legend>Radio</legend>
+                <label class="choice">
+                  <input type="radio" name="demo-radio" value="one" checked />
+                  First option
+                </label>
+                <label class="choice">
+                  <input type="radio" name="demo-radio" value="two" />
+                  Second option
+                </label>
+              </fieldset>
+              <fieldset class="choice-set">
+                <legend>Checkbox</legend>
+                <label class="choice">
+                  <input type="checkbox" value="first" checked />
+                  Checked
+                </label>
+                <label class="choice">
+                  <input type="checkbox" value="second" />
+                  Not checked
+                </label>
+                <label class="choice">
+                  <input type="checkbox" value="third" disabled />
+                  Disabled
+                </label>
+              </fieldset>
+            </div>
+
             <h3>Callout</h3>
             <p>
               Callout sets a passage apart from the body text. It is used for

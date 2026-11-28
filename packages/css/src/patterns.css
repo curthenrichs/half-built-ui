@@ -399,6 +399,83 @@
     outline-offset: -4px;
   }
 
+  /* Choice: the house radio and checkbox, worn by a label that wraps
+     its input. An ink ring at the stroke width in place of the
+     browser's blue control, round for a radio and square for a
+     checkbox, with an accent mark that shows only when checked: a dot
+     for the radio, a check for the checkbox. .choice-set is the
+     fieldset that groups them. Forced colors get the system control
+     back, since the mark is a background. */
+  .choice-set {
+    margin: 0 0 14px;
+    padding: 14px 18px;
+    border: var(--stroke) solid var(--rule);
+  }
+
+  .choice-set legend {
+    padding: 0 6px;
+    font-weight: 700;
+  }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+    cursor: pointer;
+  }
+
+  .choice input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: var(--stroke) solid var(--ink);
+    border-radius: 0;
+    background: var(--surface);
+    cursor: pointer;
+  }
+
+  .choice input[type="radio"] {
+    border-radius: 50%;
+  }
+
+  .choice input::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: var(--accent-1-ink);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+    transform: scale(0);
+  }
+
+  .choice input[type="radio"]::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    clip-path: none;
+  }
+
+  .choice input:checked::before {
+    transform: none;
+  }
+
+  .choice input:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* Only forced-colors browsers apply this, so older ones lose nothing. */
+  /* stylelint-disable-next-line plugin/use-baseline -- forced-colors mode only */
+  @media (forced-colors: active) {
+    .choice input {
+      appearance: auto;
+    }
+  }
+
   /* Plate frame: the plate modal's frame inline (0.15.0). The outer box
      is the modal's zone (.pm-zone's padding) and paints the four 22px
      accent corner strokes as eight solid gradient layers, so the

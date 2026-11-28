@@ -140,6 +140,22 @@ in scoped styles.
   stamped `data-focus="keyboard"` (`scripts/focus-mode.ts`) the input
   rings in `--focus-ring` instead, so no component ever overrides the
   keyboard ring.
+- `.choice` (with `.choice-set`): the house radio and checkbox. A
+  label with `.choice` wraps its input and draws it as an ink ring at
+  `--stroke` with an `--accent-1-ink` mark when checked: round with a
+  dot for a radio, square with a check for a checkbox. A disabled
+  input drops to half opacity. `.choice-set` is the bordered fieldset
+  that groups them, its legend bold. Forced colors get the system
+  control back. `ConsentSettings.astro` wears both.
+
+  ```html
+  <fieldset class="choice-set">
+    <legend>Pick one</legend>
+    <label class="choice"><input type="radio" name="n" value="a" /> A</label>
+    <label class="choice"><input type="checkbox" value="b" /> B</label>
+  </fieldset>
+  ```
+
 - `.plate-frame` (with `.plate-frame-plate` and `.plate-frame-corner`):
   the plate modal's frame inline. The outer box takes the modal zone's
   padding and paints the four 22px `--accent-1` corner strokes from its
