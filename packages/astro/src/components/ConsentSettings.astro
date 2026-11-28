@@ -76,6 +76,45 @@ const {
     align-items: center;
     gap: 10px;
     min-height: 32px;
+    cursor: pointer;
+  }
+
+  /* The house radio: an ink ring at the stroke width with an accent dot
+     when chosen, in place of the browser's blue control. Forced colors
+     get the system control back, since the dot is a background. */
+  .consent-settings-option input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: var(--stroke) solid var(--ink);
+    border-radius: 50%;
+    background: var(--surface);
+    cursor: pointer;
+  }
+
+  .consent-settings-option input::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-1-ink);
+    transform: scale(0);
+  }
+
+  .consent-settings-option input:checked::before {
+    transform: none;
+  }
+
+  /* Only forced-colors browsers apply this, so older ones lose nothing. */
+  /* stylelint-disable-next-line plugin/use-baseline -- forced-colors mode only */
+  @media (forced-colors: active) {
+    .consent-settings-option input {
+      appearance: auto;
+    }
   }
 
   .consent-settings-gpc {

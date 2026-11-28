@@ -1648,6 +1648,43 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
   }, 60_000);
 
+  /* A site named in the policy prose is a link, never bare text. */
+  it("the policy pages name no domain outside a link", async () => {
+    const p = await open();
+
+    for (const path of [
+      "/privacy/",
+      "/cookies/",
+      "/terms/",
+      "/accessibility/",
+    ]) {
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+
+      const bare = await p.evaluate(() => {
+        const main = document.querySelector("main");
+        const found: string[] = [];
+
+        if (!main) return ["no main"];
+
+        const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (n.parentElement?.closest("a, code")) continue;
+
+          for (const m of (n.textContent ?? "").matchAll(
+            /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io)\b/gi,
+          )) {
+            found.push(m[0]);
+          }
+        }
+
+        return found;
+      });
+
+      expect(bare, path).toEqual([]);
+    }
+  }, 60_000);
+
   /* No 404.html once meant Pages answered every unknown URL with the
      homepage and a 200 (a soft 404). The custom page must come back
      with a real 404, render the site chrome, be axe-clean, and stay out
@@ -4722,6 +4759,69 @@ describe.skipIf(!enabled)("browser suite", () => {
 
         expect(written.length).toBeGreaterThan(0);
         expect(KEYS).toEqual(expect.arrayContaining(written));
+      });
+
+      it("the settings radios are drawn in the house style, ink ring and accent dot, and fall back to the system control in forced colors", async () => {
+        const p = await openConsent({ path: "/cookies/" });
+
+        for (const theme of ["light", "dark"] as const) {
+          await p.evaluate((t: string) => {
+            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            else delete document.documentElement.dataset.theme;
+          }, theme);
+
+          const look = await p.$eval(
+            'form[data-consent-settings] input[value="essential"]',
+            (r) => {
+              const probe = document.createElement("span");
+
+              probe.style.color = "var(--accent-1-ink)";
+              probe.style.borderColor = "var(--ink)";
+              document.body.append(probe);
+
+              const want = getComputedStyle(probe);
+              const cs = getComputedStyle(r);
+              const dot = getComputedStyle(r, "::before");
+
+              const out = {
+                appearance: cs.appearance,
+                ring: cs.borderTopColor === want.borderTopColor,
+                round: cs.borderTopLeftRadius,
+                dot: dot.backgroundColor === want.color,
+                shown:
+                  dot.transform === "none" ||
+                  dot.transform === "matrix(1, 0, 0, 1, 0, 0)",
+              };
+
+              probe.remove();
+
+              return out;
+            },
+          );
+
+          expect(look, theme).toEqual({
+            appearance: "none",
+            ring: true,
+            round: "50%",
+            dot: true,
+            shown: true,
+          });
+        }
+
+        /* Puppeteer's emulateMediaFeatures refuses forced-colors; the
+           protocol call underneath takes it. */
+        const cdp = await p.createCDPSession();
+
+        await cdp.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "forced-colors", value: "active" }],
+        });
+
+        expect(
+          await p.$eval(
+            'form[data-consent-settings] input[value="essential"]',
+            (r) => getComputedStyle(r).appearance,
+          ),
+        ).toBe("auto");
       });
 
       it("the privacy page links to the cookies page", async () => {
