@@ -127,6 +127,7 @@ describe("css pins", () => {
       "z-skip-link",
       "z-scroll-top",
       "z-panel",
+      "z-consent",
       "z-popout",
       "z-search-flyout",
       "z-tooltip",
@@ -139,6 +140,19 @@ describe("css pins", () => {
         values[i - 1],
       );
     }
+  });
+
+  it("the consent banner rung sits between panels and popouts", () => {
+    const prims = read("../src/tokens/primitives.css");
+
+    expect(prims).toMatch(/--z-consent: 19;/);
+    expect(prims).toMatch(/--z-popout: 20;/);
+  });
+
+  it("--shadow-up is --shadow cast upward", () => {
+    expect(read("../src/tokens/primitives.css")).toMatch(
+      /--shadow-up:\s+0 -3px 12px -1px rgb\(7 10 25 \/ 20%\),\s+0 -22px 27px -20px rgb\(7 10 25 \/ 20%\);/,
+    );
   });
 
   it("retired tokens are gone from every css file", () => {

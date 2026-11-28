@@ -228,7 +228,8 @@ its values live under `tokens/`:
 - `primitives.css`: the raw palette, strokes (`--stroke-2`,
   `--stroke-3`), spacing (`--frame-pad`, `--column-gap`), the shell
   metrics (`--shell-max`, `--shell-pad`, `--header-clear`),
-  `--dock-bottom`, the z ladder (`--z-*`), motion, and the fluid type
+  `--dock-bottom`, `--shadow` and its upward twin `--shadow-up`, the
+  z ladder (`--z-*`), motion, and the fluid type
   scale. Theme-independent; nothing outside `tokens/` reads a
   primitive. The six brand primitives are the package's only
   third-party theming surface, covered in Theming below.
@@ -271,7 +272,8 @@ in `tokens/primitives.css`:
 | `--z-skip-link`     | 10    | the skip link                                      |
 | `--z-scroll-top`    | 17    | the scroll-to-top button                           |
 | `--z-panel`         | 18    | a consumer's fixed or sticky control panel         |
-| `--z-popout`        | 19    | the popout's anchored box                          |
+| `--z-consent`       | 19    | the consent banner (`ConsentBanner` in @half-built/astro) |
+| `--z-popout`        | 20    | the popout's anchored box                          |
 | (49, 50)            |       | two rungs reserved for a consumer's own floating elements |
 | `--z-search-flyout` | 99    | the header's search flyout and mobile menu         |
 | `--z-tooltip`       | 100   | link tips                                          |
@@ -314,13 +316,13 @@ their own component, but some sit in the root stacking context (the
 PostCard chips and draft stamp, the Step chip), where they can meet a
 page layer. There they always lose to it, and the css pins hold that
 order: `--z-raised` < `--z-raised-top` < `--z-skip-link` <
-`--z-scroll-top` < `--z-panel` < `--z-popout` < `--z-search-flyout` <
+`--z-scroll-top` < `--z-panel` < `--z-consent` < `--z-popout` < `--z-search-flyout` <
 `--z-tooltip`.
 
 **Extending it.** A consumer adds its own rungs by defining
 `--z-<name>` custom properties in its own tokens, placed relative to
 the package ladder (for example `--z-chat-widget: 49`). Pick a value between
-the rungs the layer must sit between; the reserved 49 and 50 rungs are for this: two consumer rungs above the popout (19) and below the search flyout (99). The lint rule accepts any `var(--z-*)`, so a consumer's rungs
+the rungs the layer must sit between; the reserved 49 and 50 rungs are for this: two consumer rungs above the popout (20) and below the search flyout (99). The lint rule accepts any `var(--z-*)`, so a consumer's rungs
 pass with no config. Anything else fails the rule, including `inherit`, `initial`, `unset`, `0`, bare numbers, and negatives. A new layer gets a name, never a `calc()`.
 
 **Enforcement.** The tooling preset's stylelint config allows only
