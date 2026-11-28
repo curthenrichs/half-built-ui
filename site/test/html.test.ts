@@ -64,7 +64,11 @@ describe.skipIf(!enabled)("built html", () => {
       const html = readFileSync(file, "utf-8");
 
       expect(google.exec(html)?.[0], file).toBeUndefined();
-      expect(html.includes("<iframe"), `${file} has an iframe`).toBe(false);
+
+      expect(
+        /<iframe\b/.exec(html)?.[0],
+        `${file} has an iframe`,
+      ).toBeUndefined();
     }
   });
 

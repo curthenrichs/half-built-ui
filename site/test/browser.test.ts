@@ -4503,6 +4503,98 @@ describe.skipIf(!enabled)("browser suite", () => {
       }
     });
 
+    it("the Field component's controls wear the same house box, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        expectHouseFields(
+          await fieldLooks(p, ".demo-fields-component"),
+          `Field ${theme}`,
+        );
+
+        expect(
+          await fieldTexts(p, ".demo-fields-component"),
+          `Field ${theme}`,
+        ).toEqual({ label: true, hint: true, error: true });
+      }
+    });
+
+    /* Field writes the wiring a screen reader needs: each control named
+       by exactly one label, described by its hint and then its error,
+       marked invalid when it has an error, and "(required)" in a
+       required label's text. Read from the served page, which is the
+       built markup with nothing added by script. */
+    it("Field wires labels, hints, errors and required", async () => {
+      const p = await open();
+
+      const facts = await p.$eval(".demo-fields-component", (root) => {
+        const controls = [
+          ...root.querySelectorAll(".field :is(input, select, textarea)"),
+        ];
+
+        const errored = root.querySelector('[aria-invalid="true"]');
+        const id = errored?.id ?? "";
+        const plain = root.querySelector('.field input[type="number"]');
+        const required = root.querySelector(".field [required]");
+
+        return {
+          count: controls.length,
+          labelled: controls.every(
+            (c) =>
+              c.id !== "" &&
+              document.querySelectorAll(`label[for="${c.id}"]`).length === 1,
+          ),
+          kinds: controls.map(
+            (c) =>
+              `${c.tagName.toLowerCase()}:${c.getAttribute("type") ?? ""}:${c.className}`,
+          ),
+          describedBy: errored?.getAttribute("aria-describedby") ?? null,
+          id,
+          hint:
+            root.querySelector(`[id="${id}-hint"].field-hint`)?.textContent ??
+            "",
+          error:
+            root.querySelector(`[id="${id}-error"].field-error`)?.textContent ??
+            "",
+          plainDescribed: plain?.hasAttribute("aria-describedby") ?? true,
+          plainInvalid: plain?.hasAttribute("aria-invalid") ?? true,
+          plainMax: plain?.getAttribute("max") ?? null,
+          requiredLabel:
+            document
+              .querySelector(`label[for="${required?.id ?? ""}"]`)
+              ?.textContent.replace(/\s+/g, " ")
+              .trim() ?? "",
+          options: root.querySelectorAll(".field select option").length,
+        };
+      });
+
+      expect(facts.count).toBeGreaterThanOrEqual(7);
+      expect(facts.labelled).toBe(true);
+
+      expect(facts.kinds).toEqual(
+        expect.arrayContaining([
+          "input:text:field-input",
+          "input:email:field-input",
+          "input:number:field-input",
+          "select::field-select",
+          "textarea::field-textarea",
+          "input:file:field-file",
+          "input:color:field-color",
+        ]),
+      );
+
+      expect(facts.describedBy).toBe(`${facts.id}-hint ${facts.id}-error`);
+      expect(facts.hint.trim()).not.toBe("");
+      expect(facts.error.trim()).not.toBe("");
+      expect(facts.plainDescribed).toBe(false);
+      expect(facts.plainInvalid).toBe(false);
+      expect(facts.plainMax).not.toBeNull();
+      expect(facts.requiredLabel).toMatch(/\(required\)$/);
+      expect(facts.options).toBeGreaterThanOrEqual(2);
+    });
+
     it("a disabled field drops to half opacity", async () => {
       const p = await open();
 

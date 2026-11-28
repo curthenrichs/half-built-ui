@@ -636,6 +636,31 @@ copy props are `legend`, `onLabel`, `offLabel`, `saveLabel`,
 `savedLine` and `gpcLine`. Its radios wear the `.choice` pattern from
 `@half-built/css/patterns.css`.
 
+## Field
+
+`Field.astro` is one labeled form control in the field look from
+`@half-built/css/patterns.css`. It renders the label, an optional
+hint under it, the control, and an optional error line under the
+control, and wires them: the label's `for` names the control, the
+hint and error join `aria-describedby` in that order, and an error
+sets `aria-invalid="true"`. `required` adds "(required)" to the label
+and `required` to the control.
+
+```astro
+<Field label="Email" name="email" type="email" hint="Used only for replies." />
+<Field label="Plan" name="plan" type="select">
+  <option>Free</option>
+  <option>Standard</option>
+</Field>
+```
+
+`type` is `text` (the default), `email`, `number`, `search`, `url`,
+`tel`, `password`, `textarea`, `select`, `file` or `color`. The id
+defaults to `field-<name>`; pass `id` when two fields share a name.
+A select's options go in the default slot, and every other attribute
+(`value`, `min`, `autocomplete`, `rows`...) passes through to the
+control.
+
 ## YouTube embed
 
 `content/YouTubeEmbed.astro` shows one YouTube video and loads nothing

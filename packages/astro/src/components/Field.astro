@@ -1,0 +1,87 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+type FieldType =
+  | "text"
+  | "email"
+  | "number"
+  | "search"
+  | "url"
+  | "tel"
+  | "password"
+  | "textarea"
+  | "select"
+  | "file"
+  | "color";
+
+type Props = {
+  label: string;
+  name: string;
+  type?: FieldType;
+  id?: string;
+  hint?: string;
+  error?: string;
+  required?: boolean;
+  class?: string;
+} & Omit<
+  HTMLAttributes<"input">,
+  "type" | "id" | "name" | "required" | "class"
+>;
+
+const props: Props = Astro.props;
+
+const {
+  label,
+  name,
+  type = "text",
+  id = `field-${name}`,
+  hint,
+  error,
+  required = false,
+  class: className,
+  ...rest
+} = props;
+
+const hintId = hint ? `${id}-hint` : undefined;
+const errorId = error ? `${id}-error` : undefined;
+const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+
+const control = {
+  ...rest,
+  id,
+  name,
+  required: required || undefined,
+  "aria-describedby": describedBy,
+  "aria-invalid": error ? "true" : undefined,
+};
+
+const CLASS_BY_TYPE: Partial<Record<FieldType, string>> = {
+  textarea: "field-textarea",
+  select: "field-select",
+  file: "field-file",
+  color: "field-color",
+};
+
+const fieldClass = CLASS_BY_TYPE[type] ?? "field-input";
+---
+
+{/* One labeled form control in the house field look (the .field
+    classes in @half-built/css patterns.css). The label sits above; an
+    optional hint sits under it; the error line, when set, sits under
+    the control, marks it aria-invalid, and joins the hint in
+    aria-describedby. A select's options go in the default slot; every
+    other attribute passes through to the control. */}
+<div class:list={["field", className]}>
+  <label class="field-label" for={id}>
+    {label}{required && " (required)"}
+  </label>
+  {hint && <span class="field-hint" id={hintId}>{hint}</span>}
+  {type === "textarea" && <textarea class={fieldClass} {...control}></textarea>}
+  {type === "select" && <select class={fieldClass} {...control}>
+    <slot />
+  </select>}
+  {type !== "textarea" && type !== "select" && (
+    <input class={fieldClass} type={type} {...control} />
+  )}
+  {error && <span class="field-error" id={errorId}>{error}</span>}
+</div>

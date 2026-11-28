@@ -25,6 +25,7 @@ import LinkListWidget from "@half-built/astro/components/LinkListWidget.astro";
 import Widget from "@half-built/astro/components/Widget.astro";
 import StatLedger from "@half-built/astro/components/StatLedger.astro";
 import Meter from "@half-built/astro/components/Meter.astro";
+import Field from "@half-built/astro/components/Field.astro";
 import Popout from "@half-built/astro/components/Popout.astro";
 import Subscribe from "@half-built/astro/components/Subscribe.astro";
 import Button from "@half-built/astro/content/Button.astro";
@@ -280,7 +281,8 @@ import MediaText from "@half-built/astro/content/MediaText.astro";
 import Popout from "@half-built/astro/components/Popout.astro";
 import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
 import ConsentBanner from "@half-built/astro/components/ConsentBanner.astro";
-import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";`;
+import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";
+import Field from "@half-built/astro/components/Field.astro";`;
 
 const cssImports = `import "@half-built/css/tokens";
 import "@half-built/css/prose.css";
@@ -1049,6 +1051,56 @@ const npmPackages = [
                   disabled
                 />
               </div>
+            </div>
+
+            <p>
+              The Field component writes the same markup from props and links
+              the label, hint and error line to the control for screen readers.
+              A required field adds "(required)" to its label. A dropdown's
+              options go inside the component.
+            </p>
+            <div class="demo-fields-component">
+              <Field
+                label="Full name"
+                name="demo-name"
+                hint="As it should appear on a badge."
+                autocomplete="name"
+                required
+              />
+              <Field
+                label="Email"
+                name="demo-email"
+                type="email"
+                hint="Used only for replies."
+                error="Sample error. Enter an email address."
+                value="not an address"
+              />
+              <Field
+                label="Quantity"
+                name="demo-quantity"
+                type="number"
+                min="1"
+                max="9"
+                value="1"
+              />
+              <Field label="Plan" name="demo-plan" type="select">
+                <option>Free</option>
+                <option selected>Standard</option>
+                <option>Large</option>
+              </Field>
+              <Field
+                label="Message"
+                name="demo-message"
+                type="textarea"
+                rows="4"
+              />
+              <Field label="Attachment" name="demo-attachment" type="file" />
+              <Field
+                label="Highlight"
+                name="demo-highlight"
+                type="color"
+                value="#2fbf71"
+              />
             </div>
 
             <h3>Callout</h3>
