@@ -54,12 +54,8 @@ const {
 
 const videoId = assertYouTubeId(id);
 const ratio = parseAspect(aspect);
-
-const tall =
-  ratio
-    .split(" / ")
-    .map(Number)
-    .reduce((w, h) => h / w) > 1;
+const [ratioW = 16, ratioH = 9] = ratio.split(" / ").map(Number);
+const tall = ratioH > ratioW;
 ---
 
 <figure
@@ -78,7 +74,10 @@ const tall =
         <Icon name="maximize-2" size={16} strokeWidth={2} />
       </button>
       <div data-plate-frame-content>
-        <div class="yt-frame" style={`aspect-ratio: ${ratio}`}>
+        <div
+          class="yt-frame"
+          style={`--yt-aspect: ${ratio}; --yt-ratio: ${String(ratioW / ratioH)}`}
+        >
           <div class="yt-house">
             {house ? (
               <SmartImage
@@ -123,10 +122,20 @@ const tall =
     margin-inline: auto;
   }
 
+  /* The shape rides custom properties, not an inline aspect-ratio, so
+     the tooling html-validate preset can allow them by name. */
   .yt-frame {
     position: relative;
+    aspect-ratio: var(--yt-aspect, 16 / 9);
     overflow: hidden;
     background: var(--well);
+  }
+
+  /* On the plate modal nothing else gives the box a width (its contents
+     are absolutely positioned), so it takes the largest size that fits
+     the window at its own ratio. */
+  .pm-plate .yt-frame {
+    width: min(88vw, 1100px, calc(80vh * var(--yt-ratio, 1.7778)));
   }
 
   .yt-house {

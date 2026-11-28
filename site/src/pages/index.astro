@@ -14,6 +14,7 @@ import PostCard from "@half-built/astro/components/PostCard.astro";
 import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
 import Pagination from "@half-built/astro/components/Pagination.astro";
 import Icon from "@half-built/astro/components/Icon.astro";
+import YouTubeEmbed from "@half-built/astro/content/YouTubeEmbed.astro";
 import {
   GENAI_BADGE,
   DEMO_BADGE,
@@ -274,9 +275,12 @@ import Step from "@half-built/astro/content/Step.astro";
 import Gallery from "@half-built/astro/content/Gallery.astro";
 import GalleryImage from "@half-built/astro/content/GalleryImage.astro";
 import BlogImage from "@half-built/astro/content/BlogImage.astro";
+import YouTubeEmbed from "@half-built/astro/content/YouTubeEmbed.astro";
 import MediaText from "@half-built/astro/content/MediaText.astro";
 import Popout from "@half-built/astro/components/Popout.astro";
-import AuthorBox from "@half-built/astro/components/AuthorBox.astro";`;
+import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
+import ConsentBanner from "@half-built/astro/components/ConsentBanner.astro";
+import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";`;
 
 const cssImports = `import "@half-built/css/tokens";
 import "@half-built/css/prose.css";
@@ -347,6 +351,15 @@ const plateFrameSample = `<div class="plate-frame" data-plate-label="Sample">
   import { mountPlateFrames } from "@half-built/astro/scripts/plate-frame.ts";
 
   mountPlateFrames(document);
+</script>`;
+
+const youTubeSample = `<YouTubeEmbed id="dQw4w9WgXcQ" title="Sample video" caption="A 16:9 spot." />
+<YouTubeEmbed id="dQw4w9WgXcQ" title="Sample video" aspect="9:16" />
+
+<script>
+  import { mountYouTubeEmbeds } from "@half-built/astro/scripts/youtube-embed.ts";
+
+  mountYouTubeEmbeds(document);
 </script>`;
 
 const npmPackages = [
@@ -782,6 +795,77 @@ const npmPackages = [
             <CodeBlock>
               <Code
                 code={plateFrameSample}
+                lang="astro"
+                theme={codeTheme}
+                transformers={[codeVars]}
+              />
+            </CodeBlock>
+          </div>
+
+          <div class="prose">
+            <h3>Consent banner</h3>
+            <p>
+              The consent banner asks once, with Essential only and All cookies
+              as equal choices, and links to the cookies page. It is sticky at
+              the bottom of the window and settles below the footer at the end
+              of the page. While it shows, its height lifts the scroll-to-top
+              button and the palette knob.
+            </p>
+            <p>
+              <button
+                type="button"
+                class="press-box demo-consent-open"
+                data-consent-open
+              >
+                Show the consent banner
+              </button>
+            </p>
+
+            <h3>YouTube embed</h3>
+            <p>
+              The YouTube embed shows one YouTube video. Nothing loads from
+              Google until All cookies is chosen in the consent banner. Until
+              then the spot shows a stand-in image, a link that reopens the
+              banner and a link to the video on YouTube. After that it shows the
+              video's thumbnail, and the player loads when its play button is
+              pressed. The aspect prop sets the box's shape before anything
+              loads. Several spots go in a Gallery.
+            </p>
+          </div>
+          <div id="youtube-embed-demo" class="prose">
+            <YouTubeEmbed
+              id="dQw4w9WgXcQ"
+              title="Sample video, 16:9"
+              caption="A 16:9 spot."
+              cookiesHref="/cookies/"
+            />
+            <YouTubeEmbed
+              id="dQw4w9WgXcQ"
+              title="Sample video, 9:16"
+              caption="A 9:16 spot."
+              aspect="9:16"
+              cookiesHref="/cookies/"
+            />
+            <Gallery columns={3} caption="Three spots in a Gallery.">
+              <YouTubeEmbed
+                id="dQw4w9WgXcQ"
+                title="Sample video, one"
+                cookiesHref="/cookies/"
+              />
+              <YouTubeEmbed
+                id="dQw4w9WgXcQ"
+                title="Sample video, two"
+                cookiesHref="/cookies/"
+              />
+              <YouTubeEmbed
+                id="dQw4w9WgXcQ"
+                title="Sample video, three"
+                cookiesHref="/cookies/"
+              />
+            </Gallery>
+            <CodeBlock>
+              <Code
+                code={youTubeSample}
                 lang="astro"
                 theme={codeTheme}
                 transformers={[codeVars]}

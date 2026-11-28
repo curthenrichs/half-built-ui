@@ -37,6 +37,16 @@ const enabled = process.env.BROWSER_TESTS === "1";
    answered "essential" value for it. */
 const CONSENT_KEY = "hbui-consent";
 
+/* Every Google host a YouTube embed could reach, and a 1x1 PNG to
+   answer the thumbnail stubs with. */
+const GOOGLE_HOST =
+  /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|google\.com)$/;
+
+const PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
 const ANSWERED_ESSENTIAL = JSON.stringify({
   choice: "essential",
   version: 1,
@@ -4071,6 +4081,9 @@ describe.skipIf(!enabled)("browser suite", () => {
       gpc?: boolean;
       blockScripts?: boolean;
       animate?: boolean;
+      /* Collects every request to a Google host; each one is answered
+         with a stub so the suite never reaches Google. */
+      google?: string[];
     }
 
     async function openConsent(o: ConsentOpen = {}): Promise<Page> {
@@ -4104,16 +4117,32 @@ describe.skipIf(!enabled)("browser suite", () => {
       await routeEcosystem(
         p,
         "fixture",
-        o.blockScripts
-          ? (req) => {
-              if (/\/_astro\/.*\.js/.test(req.url())) {
-                void req.abort();
-                return true;
-              }
+        (req) => {
+          const url = req.url();
 
-              return false;
-            }
-          : undefined,
+          if (o.blockScripts && /\/_astro\/.*\.js/.test(url)) {
+            void req.abort();
+            return true;
+          }
+
+          if (GOOGLE_HOST.test(new URL(url).hostname)) {
+            o.google?.push(url);
+
+            void req.respond(
+              url.includes("ytimg.com")
+                ? { status: 200, contentType: "image/png", body: PIXEL_PNG }
+                : {
+                    status: 200,
+                    contentType: "text/html",
+                    body: "<!doctype html><title>stub</title>",
+                  },
+            );
+
+            return true;
+          }
+
+          return false;
+        },
         "unanswered",
       );
 
@@ -4424,6 +4453,202 @@ describe.skipIf(!enabled)("browser suite", () => {
         ),
       ).toBe("0s");
     });
+
+    /* The YouTube embed demo: five spots (a 16:9, a 9:16 and a Gallery
+       of three), all the same video. */
+    const SPOTS = 5;
+
+    async function toDemo(p: Page): Promise<void> {
+      await p.$eval("#youtube-embed-demo", (el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+      });
+
+      await p.waitForNetworkIdle({ idleTime: 300 });
+    }
+
+    it("no Google request while unanswered or after Essential only", async () => {
+      const google: string[] = [];
+      const p = await openConsent({ google });
+
+      expect(await p.$$eval("[data-yt-spot]", (s) => s.length)).toBe(SPOTS);
+
+      await toDemo(p);
+      expect(google).toEqual([]);
+
+      await choose(p, "essential");
+      await toDemo(p);
+      expect(google).toEqual([]);
+    });
+
+    it("after All cookies the thumbnails load and no player loads until play", async () => {
+      const google: string[] = [];
+      const p = await openConsent({ google });
+
+      await choose(p, "all");
+      await toDemo(p);
+
+      await p.evaluate(() => {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "instant",
+        });
+      });
+
+      await toDemo(p);
+
+      /* The demo's spots share one video, so the browser fetches the
+         one thumbnail URL once and every poster shows it. */
+      expect(
+        google.filter((u) => u.includes("/hqdefault.jpg")).length,
+      ).toBeGreaterThan(0);
+
+      expect(
+        await p.$$eval(
+          ".yt-poster img",
+          (imgs) =>
+            imgs.filter(
+              (img) =>
+                img.getAttribute("src") ===
+                "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+            ).length,
+        ),
+      ).toBe(SPOTS);
+
+      expect(google.filter((u) => u.includes("youtube-nocookie"))).toEqual([]);
+    });
+
+    it("pressing play loads one nocookie iframe with autoplay=1 for that spot only", async () => {
+      const google: string[] = [];
+      const p = await openConsent({ google });
+
+      await choose(p, "all");
+      await toDemo(p);
+      await p.click("[data-yt-spot] [data-yt-play]");
+      await p.waitForSelector("iframe.yt-player");
+
+      expect(await p.$$eval("iframe.yt-player", (f) => f.length)).toBe(1);
+
+      expect(google.filter((u) => u.includes("youtube-nocookie"))).toEqual([
+        "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1",
+      ]);
+    });
+
+    it("the corner box hides while a spot plays inline, and the plate modal plays a popped poster", async () => {
+      const p = await openConsent({ google: [] });
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+      await toDemo(p);
+
+      const cornerShown = (i: number): Promise<boolean> =>
+        p.$$eval(
+          "[data-yt-spot] .yt-corner",
+          (els, n) => getComputedStyle(els[n]).display !== "none",
+          i,
+        );
+
+      expect(await cornerShown(0)).toBe(true);
+      await p.click("[data-yt-spot] [data-yt-play]");
+      expect(await cornerShown(0)).toBe(false);
+
+      const corners = await p.$$("[data-yt-spot] .yt-corner");
+
+      await corners[1]?.evaluate((c) => {
+        c.scrollIntoView({ block: "center", behavior: "instant" });
+      });
+
+      await corners[1]?.click();
+      await p.waitForSelector("dialog[open] [data-yt-play]");
+
+      /* The popped box keeps its shape at a real size: its contents are
+         absolutely positioned, so nothing else gives the plate a width. */
+      const popped = await p.$eval("dialog[open] .yt-frame", (f) => {
+        const r = f.getBoundingClientRect();
+
+        return { w: r.width, h: r.height, vh: window.innerHeight };
+      });
+
+      expect(popped.w).toBeGreaterThan(200);
+      expect(popped.h).toBeLessThanOrEqual(popped.vh);
+      expect(Math.abs(popped.h / popped.w - 16 / 9)).toBeLessThan(0.02);
+
+      await p.click("dialog[open] [data-yt-play]");
+      expect(await p.$("dialog[open] iframe.yt-player")).not.toBeNull();
+    });
+
+    it("going back to essential through the spot's settings link removes thumbnails and players", async () => {
+      const p = await openConsent({ google: [] });
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+      await toDemo(p);
+      await p.click("[data-yt-spot] [data-yt-play]");
+
+      /* The house link is hidden in the all state, so reopen the
+         question the way a footer or demo link would. */
+      await p.evaluate(() => {
+        document
+          .querySelector<HTMLElement>("[data-yt-spot] [data-consent-open]")
+          ?.click();
+      });
+
+      await choose(p, "essential");
+
+      expect(await p.$("iframe.yt-player")).toBeNull();
+      expect(await p.$(".yt-poster")).toBeNull();
+
+      expect(
+        await p.$eval(
+          "[data-yt-spot] .yt-house",
+          (h) => getComputedStyle(h).display,
+        ),
+      ).not.toBe("none");
+    });
+
+    it("a stored all paints the poster frame, not the house text, before any script runs", async () => {
+      const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
+      const p = await openConsent({ stored: all, blockScripts: true });
+
+      expect(
+        await p.$eval(
+          "[data-yt-spot] .yt-house",
+          (h) => getComputedStyle(h).display,
+        ),
+      ).toBe("none");
+    });
+
+    it("has no WCAG 2.2 AA violations in the YouTube demo, house and poster states, both themes", async () => {
+      const p = await openConsent({ google: [] });
+
+      for (const theme of ["light", "dark"] as const) {
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        await settleFrames(p);
+
+        const house = await runAxe(p);
+
+        expect(house, report(`${theme} house`, house)).toEqual([]);
+      }
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+
+      for (const theme of ["light", "dark"] as const) {
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        await settleFrames(p);
+
+        const poster = await runAxe(p);
+
+        expect(poster, report(`${theme} poster`, poster)).toEqual([]);
+      }
+    }, 120_000);
 
     for (const path of ["/", "/privacy/"]) {
       for (const theme of ["light", "dark"] as const) {

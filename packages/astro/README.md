@@ -668,6 +668,10 @@ import { mountYouTubeEmbeds } from "@half-built/astro/scripts/youtube-embed.ts";
 mountYouTubeEmbeds(document);
 ```
 
+The box's shape rides `--yt-aspect` and `--yt-ratio` inline; the tooling
+html-validate preset allows both, and a consumer keeping a local copy of
+`htmlvalidate.json` must add them to its `no-inline-style` allowlist.
+
 `mountPlateFrames` now claims each frame, so the embed island and a
 site-wide `mountPlateFrames(document)` can both run.
 

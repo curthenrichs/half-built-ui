@@ -52,6 +52,22 @@ describe.skipIf(!enabled)("built html", () => {
     expect(failures).toEqual([]);
   });
 
+  /* Nothing on a built page fetches from Google: a YouTube embed's
+     thumbnail and player are added by script only after the reader
+     allows all cookies. A plain link to the watch page is fine, since
+     nothing is requested until the reader follows it. */
+  it("no built page has a src, srcset or iframe pointing at a Google host", () => {
+    const google =
+      /(?:src|srcset|data-src)="[^"]*(?:youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|google\.com)/;
+
+    for (const file of htmlFiles(DIST)) {
+      const html = readFileSync(file, "utf-8");
+
+      expect(google.exec(html)?.[0], file).toBeUndefined();
+      expect(html.includes("<iframe"), `${file} has an iframe`).toBe(false);
+    }
+  });
+
   /* Crawlers follow hrefs, so no lightbox link may point at a raster
      original: the href is the page's own webp rendition and the
      original rides in data-lb-original for the lightbox script. SVGs

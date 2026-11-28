@@ -14,7 +14,9 @@
           "overflow-x",
           "font-style",
           "--meter-fill",
-          "--meter-segments"
+          "--meter-segments",
+          "--yt-aspect",
+          "--yt-ratio"
         ]
       }
     ],
