@@ -14,14 +14,18 @@
    "Enlarged view"), and data-plate-class adds classes to the modal's
    plate and data-zone-class to its zone, for consumer sizing. */
 import { buildPlateModal, type PlateModalRefs } from "./plate-modal";
+import { claim, release } from "./core/island";
 
 function mountOne(frame: HTMLElement): { destroy(): void } {
   const content = frame.querySelector("[data-plate-frame-content]");
   const btn = frame.querySelector(".plate-frame-corner");
 
+  /* Claimed per frame, so a second mount (the site's and the YouTube
+     embed's) is a no-op rather than a second click handler. */
   if (
     !(content instanceof HTMLElement) ||
-    !(btn instanceof HTMLButtonElement)
+    !(btn instanceof HTMLButtonElement) ||
+    !claim(frame, "plate-frame")
   ) {
     return {
       destroy() {
@@ -82,6 +86,7 @@ function mountOne(frame: HTMLElement): { destroy(): void } {
       putBack();
       pm?.dialog.remove();
       pm = undefined;
+      release(frame, "plate-frame");
     },
   };
 }

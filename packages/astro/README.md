@@ -619,6 +619,46 @@ the reader's next move: a click outside, Escape, or its Hide button,
 never a timer. Any element with `data-consent-open` reopens the
 question.
 
+## YouTube embed
+
+`content/YouTubeEmbed.astro` shows one YouTube video and loads nothing
+from Google until the reader allows all cookies (see Consent).
+
+```astro
+<YouTubeEmbed id="dQw4w9WgXcQ" title="What the clip shows" caption="..." aspect="9:16" />
+```
+
+- `id` and `title` are required; the title names the play button and
+  the player. A bad `id` or `aspect` fails the build with the value in
+  the message.
+- `aspect` is any `"W:H"` (default `"16:9"`); the box takes that shape
+  before anything loads. A vertical video sizes to its content.
+- `house` is an optional image for the essential-only state; without
+  it a Lucide play glyph stands in.
+- Essential only (or unanswered): the house image and "Video on
+  YouTube. Change your cookie settings to watch it here, or watch on
+  YouTube". The settings link reopens the consent banner; pass
+  `cookiesHref` so it reaches the cookies page with JavaScript off.
+  The YouTube link is a plain link to the watch page in a new tab.
+- All cookies: the thumbnail from `i.ytimg.com` and a play button.
+  Pressing play loads `youtube-nocookie.com/embed/<id>?autoplay=1`;
+  the press is the engagement, and nothing else ever plays. Going back
+  to essential removes the thumbnail and the player.
+- The spot is a plate frame. Once a poster is up its corner box pops
+  it onto the plate modal, and pressing play there plays it large.
+- Several spots go in `Gallery`; the lightbox only collects image
+  links, so its arrows skip them.
+
+Mount the island once per page:
+
+```ts
+import { mountYouTubeEmbeds } from "@half-built/astro/scripts/youtube-embed.ts";
+mountYouTubeEmbeds(document);
+```
+
+`mountPlateFrames` now claims each frame, so the embed island and a
+site-wide `mountPlateFrames(document)` can both run.
+
 ## Import notes
 
 Wildcard subpath imports need explicit file extensions under

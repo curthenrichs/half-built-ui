@@ -75,6 +75,23 @@ describe("mountPlateFrames", () => {
     expect(document.activeElement).toBe(btn);
   });
 
+  it("a second mount is a no-op: one click pops once and builds one plate", () => {
+    const again = mountPlateFrames(document);
+    const { frame, btn, content } = parts();
+
+    btn.click();
+
+    expect(document.querySelectorAll("dialog")).toHaveLength(1);
+    expect(frame.classList.contains("is-popped")).toBe(true);
+    q("dialog", HTMLDialogElement).close();
+    expect(frame.contains(content)).toBe(true);
+    again.destroy();
+
+    /* The first mount still owns the frame after the no-op's destroy. */
+    btn.click();
+    expect(frame.classList.contains("is-popped")).toBe(true);
+  });
+
   it("builds the plate once and reuses it", () => {
     const { btn } = parts();
     btn.click();
