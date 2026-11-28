@@ -619,6 +619,18 @@ the reader's next move: a click outside, Escape, or its Hide button,
 never a timer. Any element with `data-consent-open` reopens the
 question.
 
+## Consent settings
+
+`ConsentSettings.astro` is the control for a site's cookies page:
+"Allow additional cookies" or "Essential only", and a save button.
+Give it the banner's `storageKey` (and `version`) and mount
+`scripts/consent-settings.ts`. It saves through the same consent
+module, so the stamp, `consentchange` and an open banner agree, and it
+follows changes made elsewhere. Under Global Privacy Control it shows
+`gpcLine` and still lets the reader choose additional cookies. The
+copy props are `legend`, `onLabel`, `offLabel`, `saveLabel`,
+`savedLine` and `gpcLine`.
+
 ## YouTube embed
 
 `content/YouTubeEmbed.astro` shows one YouTube video and loads nothing

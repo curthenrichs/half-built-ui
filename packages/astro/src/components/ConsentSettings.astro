@@ -1,0 +1,100 @@
+---
+/* The settings control for a site's cookies page: essential only, or
+   additional cookies allowed. It saves through the same consent module
+   as ConsentBanner, so the stamp, the consentchange event and an open
+   banner all agree. Mount scripts/consent-settings.ts. Use the same
+   storageKey and version as the banner. Every word is a prop. */
+interface Props {
+  storageKey: string;
+  version?: number;
+  legend?: string;
+  onLabel?: string;
+  offLabel?: string;
+  saveLabel?: string;
+  savedLine?: string;
+  gpcLine?: string;
+}
+
+const {
+  storageKey,
+  version = 1,
+  legend = "Additional cookies",
+  onLabel = "Allow additional cookies",
+  offLabel = "Essential only",
+  saveLabel = "Save cookie settings",
+  savedLine = "Your cookie settings were saved.",
+  gpcLine = "Your browser is sending Global Privacy Control, so additional cookies are off unless you turn them on here.",
+} = Astro.props;
+---
+
+<form
+  class="consent-settings"
+  data-consent-settings
+  data-storage-key={storageKey}
+  data-version={version}
+  data-saved-line={savedLine}
+>
+  <fieldset class="consent-settings-set">
+    <legend class="consent-settings-legend">{legend}</legend>
+    <label class="consent-settings-option">
+      <input type="radio" name="consent-choice" value="all" />
+      {onLabel}
+    </label>
+    <label class="consent-settings-option">
+      <input type="radio" name="consent-choice" value="essential" checked />
+      {offLabel}
+    </label>
+  </fieldset>
+  <p class="consent-settings-gpc" data-consent-gpc hidden>{gpcLine}</p>
+  <button
+    type="submit"
+    class="press-box press-box-shaded consent-settings-save"
+  >
+    {saveLabel}
+  </button>
+  <p class="consent-settings-saved" role="status" data-consent-saved></p>
+</form>
+
+<style>
+  .consent-settings {
+    margin: 1.5em 0;
+  }
+
+  .consent-settings-set {
+    margin: 0 0 14px;
+    padding: 14px 18px;
+    border: var(--stroke) solid var(--rule);
+  }
+
+  .consent-settings-legend {
+    padding: 0 6px;
+    font-weight: 700;
+  }
+
+  .consent-settings-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+  }
+
+  .consent-settings-gpc {
+    margin: 0 0 14px;
+    font-size: var(--font-size-sm);
+  }
+
+  .consent-settings-save {
+    padding: 8px 14px;
+    font-size: var(--font-size-sm);
+  }
+
+  .consent-settings-saved {
+    margin: 10px 0 0;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+  }
+
+  .consent-settings-saved:empty {
+    display: none;
+  }
+</style>

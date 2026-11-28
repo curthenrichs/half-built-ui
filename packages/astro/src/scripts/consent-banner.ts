@@ -21,6 +21,7 @@
 import { claim, release, type Island, type IslandHandle } from "./core/island";
 import { docOf } from "./core/dom";
 import {
+  CONSENT_EVENT,
   effectiveConsent,
   gpcOn,
   readConsent,
@@ -178,8 +179,12 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     measure();
   };
 
+  let choosing = false;
+
   const choose = (choice: ConsentChoice): void => {
+    choosing = true;
     saveConsent(doc, opts, choice);
+    choosing = false;
     removeSkip();
 
     if (verb) {
@@ -225,6 +230,15 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
 
   stampConsent(doc, effectiveConsent(opts));
 
+  /* Answered somewhere else on the page (the cookies page's settings):
+     the open question has nothing left to ask. Attached after the
+     mount's own stamp, and the banner's own choice is skipped. */
+  const onChange = (): void => {
+    if (!choosing && !banner.hidden && !ask.hidden) hide(false);
+  };
+
+  doc.addEventListener(CONSENT_EVENT, onChange);
+
   if (!gpcOn(win?.navigator) && readConsent(opts) === null) showAsk();
   else measure();
 
@@ -234,6 +248,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
 
       banner.removeEventListener("click", onBannerClick);
       doc.removeEventListener("click", onOpen);
+      doc.removeEventListener(CONSENT_EVENT, onChange);
       removeDismiss();
       removeSkip();
       stopWatch();
