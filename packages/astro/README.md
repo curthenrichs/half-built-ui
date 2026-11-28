@@ -559,6 +559,26 @@ preset allows both. A consumer keeping a local copy of
 (`invalid`, `pending`, `sent`, `failed`). The lines ride the form as
 `data-messages`, so the self-mounting script picks them up per form.
 
+## Consent
+
+`scripts/consent.ts` holds the reader's cookie choice: one record,
+`{ choice: "essential" | "all", version, date, gpc? }`, under a storage
+key the consumer supplies. A stored version that doesn't match the
+consumer's `version` reads as unanswered, so bumping it asks everyone
+again. With no answer the state is `"essential"`. A browser sending
+Global Privacy Control counts as essential unless the reader chose
+`"all"` while it was on (the record then carries `gpc: true`).
+
+The state lives on `<html data-consent-state="essential|all">`, and
+every change fires `consentchange` (a `CustomEvent` whose `detail` is
+the choice) on the document. Another tab's change arrives through the
+`storage` event.
+
+Pass `consentStorageKey` (and `consentVersion`, default 1) to `Shell`
+to stamp the state before paint, so anything keyed on it renders in
+the right state with no flash. Without the prop nothing about consent
+runs.
+
 ## Import notes
 
 Wildcard subpath imports need explicit file extensions under

@@ -6,6 +6,11 @@ interface Props {
   skipLabel?: string;
   scrollTopLabel?: string;
   themeStorageKey: string;
+  /* Optional: the consumer's consent storage key. Set it to get the
+     data-consent-state stamp below; leave it out and nothing about
+     consent runs. consentVersion matches the banner's version prop. */
+  consentStorageKey?: string;
+  consentVersion?: number;
 }
 
 const {
@@ -13,7 +18,11 @@ const {
   skipLabel = "Skip to content",
   scrollTopLabel = "Scroll to top",
   themeStorageKey,
+  consentStorageKey,
+  consentVersion = 1,
 } = Astro.props;
+
+const consentKey = consentStorageKey;
 ---
 
 <!doctype html>
@@ -44,6 +53,37 @@ const {
         }
       })();
     </script>
+    {/* Consent stamp, the same shape as the theme stamp: before paint,
+        so YouTube spots render in the right state with no flash. It
+        repeats readConsent and effectiveConsent from scripts/consent.ts
+        in ES5, because an inline head script cannot import; the consent
+        stamp test runs this text against effectiveConsent to keep the
+        two in step. It reads storage only and never writes. */}
+    {consentStorageKey && <script
+      is:inline
+      define:vars={{ consentKey, consentVersion }}
+    >
+      (function () {
+        var state = "essential";
+        var rec = null;
+        try {
+          rec = JSON.parse(localStorage.getItem(consentKey));
+        } catch (e) {
+          rec = null;
+        }
+        var gpc = navigator.globalPrivacyControl === true;
+        if (
+          rec &&
+          (rec.choice === "all" || rec.choice === "essential") &&
+          rec.version === consentVersion &&
+          typeof rec.date === "string" &&
+          (!gpc || rec.gpc === true)
+        ) {
+          state = rec.choice;
+        }
+        document.documentElement.dataset.consentState = state;
+      })();
+    </script>}
     <slot name="head" />
   </head>
   <body>
