@@ -4259,6 +4259,83 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   });
 
+  describe("form controls", () => {
+    async function setTheme(p: Page, t: "light" | "dark"): Promise<void> {
+      await p.evaluate((theme: string) => {
+        if (theme === "dark") document.documentElement.dataset.theme = "dark";
+        else delete document.documentElement.dataset.theme;
+      }, t);
+    }
+
+    it("an unclassed native control takes the first accent's ink, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const same = await p.evaluate(() => {
+          const box = document.createElement("input");
+          const probe = document.createElement("span");
+
+          box.type = "checkbox";
+          probe.style.color = "var(--accent-1-ink)";
+          document.body.append(box, probe);
+
+          const got = getComputedStyle(box).accentColor;
+          const want = getComputedStyle(probe).color;
+
+          box.remove();
+          probe.remove();
+
+          return { got, want };
+        });
+
+        expect(same.got, theme).toBe(same.want);
+      }
+    });
+
+    it("selected text is the second accent with its on-accent text, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const look = await p.evaluate(() => {
+          const para = document.querySelector("main p") ?? document.body;
+          const probe = document.createElement("span");
+
+          probe.style.backgroundColor = "var(--accent-2)";
+          probe.style.color = "var(--on-accent-2)";
+          document.body.append(probe);
+
+          const want = getComputedStyle(probe);
+          const sel = getComputedStyle(para, "::selection");
+
+          const out = {
+            ground: sel.backgroundColor === want.backgroundColor,
+            text: sel.color === want.color,
+            ink: sel.color,
+            fill: sel.backgroundColor,
+          };
+
+          probe.remove();
+
+          return out;
+        });
+
+        expect({ ground: look.ground, text: look.text }, theme).toEqual({
+          ground: true,
+          text: true,
+        });
+
+        expect(
+          contrastRatio(look.ink, look.fill),
+          `${theme} selection: ${look.ink} on ${look.fill}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  });
+
   describe("consent banner", () => {
     interface ConsentOpen {
       width?: number;

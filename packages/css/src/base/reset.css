@@ -6,8 +6,23 @@
     box-sizing: border-box;
   }
 
+  /* accent-color is the fallback for any native control a consumer
+     adds without a house class (a stray checkbox, a range, a progress
+     bar): the first accent's legible ink in place of browser blue. It
+     inherits, so the root sets it once. */
   html {
     scroll-behavior: smooth;
+
+    /* stylelint-disable-next-line plugin/use-baseline -- older browsers keep their own blue */
+    accent-color: var(--accent-1-ink);
+  }
+
+  /* Selected text: the second accent with the text already tuned to sit
+     on it, so a palette change carries through. */
+  /* stylelint-disable-next-line plugin/use-baseline -- older browsers keep their own highlight */
+  ::selection {
+    background: var(--accent-2);
+    color: var(--on-accent-2);
   }
 
   body {
