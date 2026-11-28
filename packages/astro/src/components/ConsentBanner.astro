@@ -1,0 +1,209 @@
+---
+/* The cookie consent banner. Mount it in Shell's footer slot, after
+   the Footer: it is sticky at the viewport bottom while the page
+   scrolls, and at the end of the page it settles below the footer in
+   its own space, so the footer needs no padding for it. Pair it with
+   Shell's consentStorageKey (same key, same version) for the stamp
+   before paint, and mount scripts/consent-banner.ts.
+
+   Every word is a prop: the package carries no site's voice. The
+   defaults are the blog's copy. The body's link goes to the consumer's
+   cookies page, as does the confirmation's. */
+interface Props {
+  storageKey: string;
+  version?: number;
+  cookiesHref: string;
+  title?: string;
+  body?: string;
+  linkLabel?: string;
+  essentialLabel?: string;
+  allLabel?: string;
+  essentialDone?: string;
+  allDone?: string;
+  changeLead?: string;
+  changeLabel?: string;
+  changeTail?: string;
+  hideLabel?: string;
+  skipLabel?: string;
+}
+
+const {
+  storageKey,
+  version = 1,
+  cookiesHref,
+  title = "Half-Built Cookies",
+  body = "This site uses a few essential cookies to work. Other cookies only load if you allow them.",
+  linkLabel = "View cookies",
+  essentialLabel = "Essential only",
+  allLabel = "All cookies",
+  essentialDone = "You've chosen essential cookies only.",
+  allDone = "You've allowed all cookies.",
+  changeLead = "You can",
+  changeLabel = "change your cookie settings",
+  changeTail = "at any time.",
+  hideLabel = "Hide cookie message",
+  skipLabel = "Skip to cookie choices",
+} = Astro.props;
+---
+
+<section
+  id="consent-banner"
+  class="consent-banner"
+  aria-labelledby="consent-title"
+  tabindex="-1"
+  data-consent-banner
+  data-storage-key={storageKey}
+  data-version={version}
+  data-skip-label={skipLabel}
+  data-essential-done={essentialDone}
+  data-all-done={allDone}
+  hidden
+>
+  <div class="consent-inner shell" data-consent-ask>
+    <div class="consent-copy">
+      <h2 id="consent-title" class="consent-title">{title}</h2>
+      <p class="consent-text">{body} <a href={cookiesHref}>{linkLabel}</a></p>
+    </div>
+    <div class="consent-actions">
+      <button
+        type="button"
+        class="press-box press-box-shaded consent-btn"
+        data-consent="essential"
+      >
+        {essentialLabel}
+      </button>
+      <button
+        type="button"
+        class="press-box press-box-shaded consent-btn"
+        data-consent="all"
+      >
+        {allLabel}
+      </button>
+    </div>
+  </div>
+  <div
+    class="consent-inner shell consent-done"
+    data-consent-done
+    role="status"
+    tabindex="-1"
+    hidden
+  >
+    <p class="consent-text">
+      <span data-consent-verb></span>
+      {changeLead} <a href={cookiesHref}>{changeLabel}</a>
+      {changeTail}
+    </p>
+    <button
+      type="button"
+      class="press-box press-box-shaded consent-btn"
+      data-consent-hide
+    >
+      {hideLabel}
+    </button>
+  </div>
+</section>
+
+<style>
+  /* The Subscribe panel's roles: amber ground and dark rule by day, dark
+     ground and amber rule by night. Two rules across the top, each the
+     site's standard stroke with a 3px gap of ground between them: the
+     border is the top one, an inset shadow line the second. The band
+     spans the page like the footer; its content sits in the shell. */
+  .consent-banner {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--z-consent);
+    background: var(--panel-bg);
+    color: var(--panel-ink);
+    border-top: var(--stroke) solid var(--panel-rule);
+    box-shadow:
+      inset 0 3px 0 var(--panel-bg),
+      inset 0 calc(3px + var(--stroke)) 0 var(--panel-rule),
+      var(--shadow-up);
+    transition:
+      transform 0.2s ease,
+      opacity 0.2s ease;
+  }
+
+  .consent-banner[hidden] {
+    display: none;
+  }
+
+  .consent-banner:focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: -3px;
+  }
+
+  .consent-banner.is-leaving {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+
+  .consent-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-block: 20px 14px;
+  }
+
+  .consent-inner[hidden] {
+    display: none;
+  }
+
+  .consent-done:focus {
+    outline: none;
+  }
+
+  .consent-copy {
+    flex: 1 1 380px;
+  }
+
+  .consent-title {
+    margin: 0 0 4px;
+    font-family: var(--font-body);
+    font-size: var(--font-size-base);
+  }
+
+  .consent-text {
+    margin: 0;
+    font-size: var(--font-size-sm);
+  }
+
+  .consent-banner a {
+    color: inherit;
+  }
+
+  /* The two choices: same class, same size, side by side at every
+     width, so neither outweighs the other. */
+  .consent-actions {
+    display: flex;
+    gap: 10px;
+  }
+
+  .consent-btn {
+    padding: 8px 14px;
+    font-size: var(--font-size-sm);
+  }
+
+  @media (--bp-phone) {
+    .consent-inner {
+      padding-block: 18px 12px;
+    }
+
+    .consent-actions {
+      width: 100%;
+    }
+
+    .consent-actions .consent-btn {
+      flex: 1 1 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .consent-banner {
+      transition: none;
+    }
+  }
+</style>

@@ -1,0 +1,342 @@
+// @vitest-environment jsdom
+/* The consent banner island against a fixture that mirrors
+   ConsentBanner.astro's markup. The browser suite on the demo site
+   covers the real component: layout, sticky, focus not obscured, axe. */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { mountConsentBanner } from "../src/scripts/consent-banner";
+import type { IslandHandle } from "../src/scripts/core/island";
+
+const KEY = "banner-test";
+
+const FIXTURE = `
+<div id="page">
+  <a class="skip-link screen-reader-text" href="#primary-content">Skip to content</a>
+  <div id="primary-content"><p>Text</p><button type="button" id="outside">Outside</button>
+    <a href="#" id="reopen" data-consent-open>cookie settings</a></div>
+  <section id="consent-banner" class="consent-banner" aria-labelledby="consent-title"
+    tabindex="-1" data-consent-banner data-storage-key="${KEY}" data-version="1"
+    data-skip-label="Skip to cookie choices"
+    data-essential-done="You've chosen essential cookies only."
+    data-all-done="You've allowed all cookies." hidden>
+    <div class="consent-inner shell" data-consent-ask>
+      <h2 id="consent-title">Half-Built Cookies</h2>
+      <p>Body. <a href="/cookies/">View cookies</a></p>
+      <button type="button" data-consent="essential">Essential only</button>
+      <button type="button" data-consent="all">All cookies</button>
+    </div>
+    <div class="consent-inner shell consent-done" data-consent-done role="status" tabindex="-1" hidden>
+      <p><span data-consent-verb></span> You can <a href="/cookies/">change your cookie settings</a> at any time.</p>
+      <button type="button" data-consent-hide>Hide cookie message</button>
+    </div>
+  </section>
+</div>`;
+
+const q = (sel: string): HTMLElement => {
+  const el = document.querySelector<HTMLElement>(sel);
+
+  if (!el) throw new Error(`missing ${sel}`);
+
+  return el;
+};
+
+const banner = () => q("[data-consent-banner]");
+const ask = () => q("[data-consent-ask]");
+const done = () => q("[data-consent-done]");
+
+const skip = () =>
+  document.querySelector<HTMLAnchorElement>('a[href="#consent-banner"]');
+
+function setGpc(on: boolean | undefined): void {
+  Object.defineProperty(navigator, "globalPrivacyControl", {
+    value: on,
+    configurable: true,
+  });
+}
+
+function store(choice: string): void {
+  localStorage.setItem(
+    KEY,
+    JSON.stringify({ choice, version: 1, date: "2026-11-27" }),
+  );
+}
+
+let observed: (() => void)[] = [];
+
+class FakeResizeObserver {
+  constructor(private cb: () => void) {
+    observed.push(cb);
+  }
+
+  observe(): void {
+    this.cb();
+  }
+
+  disconnect(): void {
+    observed = observed.filter((c) => c !== this.cb);
+  }
+}
+
+let handle: IslandHandle | undefined;
+
+function mount(): IslandHandle {
+  handle = mountConsentBanner(document);
+
+  return handle;
+}
+
+beforeEach(() => {
+  document.body.innerHTML = FIXTURE;
+  localStorage.clear();
+  delete document.documentElement.dataset.consentState;
+  document.documentElement.style.removeProperty("--consent-h");
+  setGpc(undefined);
+  observed = [];
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+});
+
+afterEach(() => {
+  handle?.destroy();
+  handle = undefined;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("consent banner", () => {
+  it("shows the question when unanswered and GPC is off", () => {
+    mount();
+
+    expect(banner().hidden).toBe(false);
+    expect(ask().hidden).toBe(false);
+    expect(done().hidden).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+  });
+
+  it("stays hidden when answered", () => {
+    store("all");
+    mount();
+
+    expect(banner().hidden).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("all");
+  });
+
+  it("stays hidden when GPC is on", () => {
+    setGpc(true);
+    mount();
+
+    expect(banner().hidden).toBe(true);
+  });
+
+  it('adds "Skip to cookie choices" as #page\'s first child while open; activating it focuses the banner', () => {
+    mount();
+
+    const link = skip();
+
+    expect(link?.textContent).toBe("Skip to cookie choices");
+    expect(q("#page").firstElementChild).toBe(link);
+
+    link?.click();
+    expect(document.activeElement).toBe(banner());
+  });
+
+  it("choosing All saves, swaps to the confirmation with role=status, focuses it, and removes the skip link", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+
+    const rec = JSON.parse(localStorage.getItem(KEY) ?? "{}") as {
+      choice?: string;
+    };
+
+    expect(rec.choice).toBe("all");
+    expect(document.documentElement.dataset.consentState).toBe("all");
+    expect(ask().hidden).toBe(true);
+    expect(done().hidden).toBe(false);
+    expect(done().getAttribute("role")).toBe("status");
+    expect(document.activeElement).toBe(done());
+
+    expect(q("[data-consent-verb]").textContent).toBe(
+      "You've allowed all cookies.",
+    );
+
+    expect(skip()).toBeNull();
+  });
+
+  it('choosing Essential shows "You\'ve chosen essential cookies only."', () => {
+    mount();
+    q('button[data-consent="essential"]').click();
+
+    expect(q("[data-consent-verb]").textContent).toBe(
+      "You've chosen essential cookies only.",
+    );
+
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+  });
+
+  it("the confirmation does not close on a timer", () => {
+    vi.useFakeTimers();
+    mount();
+    q('button[data-consent="all"]').click();
+    vi.advanceTimersByTime(120000);
+
+    expect(banner().hidden).toBe(false);
+    expect(done().hidden).toBe(false);
+  });
+
+  it("a pointerdown outside closes it and leaves focus alone", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+
+    const outside = q("#outside");
+
+    outside.focus();
+    outside.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+    expect(banner().hidden).toBe(true);
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it("a pointerdown inside the confirmation keeps it open", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+    done().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+
+    expect(banner().hidden).toBe(false);
+  });
+
+  it("Escape closes it and focuses #primary-content without scrolling", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+
+    const main = q("#primary-content");
+    const focus = vi.spyOn(main, "focus");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
+    expect(banner().hidden).toBe(true);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(main);
+  });
+
+  it("Hide closes it and focuses #primary-content", () => {
+    mount();
+    q('button[data-consent="essential"]').click();
+    q("[data-consent-hide]").click();
+
+    expect(banner().hidden).toBe(true);
+    expect(document.activeElement).toBe(q("#primary-content"));
+  });
+
+  it("Escape does nothing while the question is open", () => {
+    mount();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
+    expect(banner().hidden).toBe(false);
+  });
+
+  it("--consent-h is the banner height while open and 0px after close", () => {
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.matches("[data-consent-banner]") ? 96 : 0;
+      },
+    });
+
+    mount();
+
+    expect(document.documentElement.style.getPropertyValue("--consent-h")).toBe(
+      "96px",
+    );
+
+    q('button[data-consent="all"]').click();
+    q("[data-consent-hide]").click();
+    for (const cb of observed) cb();
+
+    expect(document.documentElement.style.getPropertyValue("--consent-h")).toBe(
+      "0px",
+    );
+
+    delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
+  });
+
+  it("with motion allowed it slides out first, then hides after the transition", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    mount();
+    q('button[data-consent="all"]').click();
+    q("[data-consent-hide]").click();
+
+    expect(banner().classList.contains("is-leaving")).toBe(true);
+    expect(banner().hidden).toBe(false);
+
+    expect(document.documentElement.style.getPropertyValue("--consent-h")).toBe(
+      "0px",
+    );
+
+    vi.advanceTimersByTime(220);
+    expect(banner().hidden).toBe(true);
+    expect(banner().classList.contains("is-leaving")).toBe(false);
+  });
+
+  it("a [data-consent-open] click reopens the question and focuses the banner", () => {
+    store("essential");
+    mount();
+    expect(banner().hidden).toBe(true);
+
+    q("#reopen").click();
+
+    expect(banner().hidden).toBe(false);
+    expect(ask().hidden).toBe(false);
+    expect(done().hidden).toBe(true);
+    expect(document.activeElement).toBe(banner());
+  });
+
+  it("a storage event with an answer hides an open banner", () => {
+    mount();
+    store("all");
+    window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+
+    expect(banner().hidden).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("all");
+    expect(skip()).toBeNull();
+  });
+
+  it("with storage throwing, choosing still hides the question and stamps", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+
+    mount();
+    expect(banner().hidden).toBe(false);
+
+    q('button[data-consent="all"]').click();
+
+    expect(ask().hidden).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("all");
+  });
+
+  it("mounting twice is a no-op", () => {
+    mount();
+
+    const second = mountConsentBanner(document);
+
+    expect(document.querySelectorAll('a[href="#consent-banner"]')).toHaveLength(
+      1,
+    );
+
+    second.destroy();
+  });
+
+  it("destroy removes listeners and the skip link", () => {
+    store("essential");
+    mount().destroy();
+    handle = undefined;
+
+    expect(skip()).toBeNull();
+    q("#reopen").click();
+    expect(banner().hidden).toBe(true);
+  });
+});

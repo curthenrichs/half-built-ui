@@ -1,0 +1,244 @@
+/* The consent banner island (ConsentBanner.astro). The banner renders
+   hidden; this reveals it only when the question is unanswered and the
+   browser sends no Global Privacy Control, so a returning reader never
+   sees it flash.
+
+   While the question is open:
+   - a "Skip to cookie choices" link is the first thing in the tab
+     order (prepended into #page), and moves focus to the banner;
+   - --consent-h on <html> carries the banner's live height, which
+     feeds scroll-padding-bottom (so focus is never hidden behind it,
+     WCAG 2.4.11) and lifts bottom-docked controls.
+
+   After a choice the question swaps for the confirmation (role=status),
+   which takes focus. It closes on the reader's next move: a pointer
+   down outside it, Escape, or its Hide button. Never on a timer (WCAG
+   2.2.1). Escape and Hide hand focus to the main content; a click
+   outside leaves focus where the reader put it.
+
+   Any [data-consent-open] element in the document reopens the question
+   (the YouTube spot's "cookie settings" link). */
+import { claim, release, type Island, type IslandHandle } from "./core/island";
+import { docOf } from "./core/dom";
+import {
+  effectiveConsent,
+  gpcOn,
+  readConsent,
+  saveConsent,
+  stampConsent,
+  watchConsentStorage,
+  type ConsentChoice,
+  type ConsentOptions,
+} from "./consent";
+
+export interface ConsentBannerOptions {
+  /* The element the skip link is prepended into (Shell's #page). */
+  pageId?: string;
+  /* Where focus goes when the confirmation closes by key or button. */
+  mainId?: string;
+}
+
+const LEAVE_MS = 220;
+
+export const mountConsentBanner: Island<ConsentBannerOptions> = (
+  root,
+  options = {},
+): IslandHandle => {
+  const { pageId = "page", mainId = "primary-content" } = options;
+  const doc = docOf(root);
+  const win = doc.defaultView;
+  const banner = root.querySelector<HTMLElement>("[data-consent-banner]");
+  const ask = banner?.querySelector<HTMLElement>("[data-consent-ask]");
+  const done = banner?.querySelector<HTMLElement>("[data-consent-done]");
+  const verb = banner?.querySelector<HTMLElement>("[data-consent-verb]");
+  const storageKey = banner?.dataset.storageKey;
+
+  if (
+    !banner ||
+    !ask ||
+    !done ||
+    !storageKey ||
+    !claim(banner, "consent-banner")
+  ) {
+    return {
+      destroy() {
+        /* nothing mounted */
+      },
+    };
+  }
+
+  const opts: ConsentOptions = {
+    storageKey,
+    version: Number(banner.dataset.version ?? "1") || 1,
+  };
+
+  const html = doc.documentElement;
+  let skip: HTMLAnchorElement | null = null;
+  let leaveTimer: number | undefined;
+
+  const measure = (): void => {
+    const h = banner.hidden ? 0 : banner.offsetHeight;
+
+    html.style.setProperty("--consent-h", `${String(h)}px`);
+  };
+
+  const observer =
+    typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+
+  observer?.observe(banner);
+
+  const addSkip = (): void => {
+    if (skip) return;
+
+    skip = doc.createElement("a");
+    skip.className = "skip-link screen-reader-text";
+    skip.href = `#${banner.id || "consent-banner"}`;
+    skip.textContent = banner.dataset.skipLabel ?? "Skip to cookie choices";
+
+    skip.addEventListener("click", (e) => {
+      e.preventDefault();
+      banner.focus();
+    });
+
+    doc.getElementById(pageId)?.prepend(skip);
+  };
+
+  const removeSkip = (): void => {
+    skip?.remove();
+    skip = null;
+  };
+
+  /* No matchMedia (an old or headless engine): skip the animation. */
+  const reducedMotion = (): boolean =>
+    !win ||
+    typeof win.matchMedia !== "function" ||
+    win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const onOutside = (e: Event): void => {
+    if (!banner.contains(e.target as Node)) hide(false);
+  };
+
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === "Escape") hide(true);
+  };
+
+  const addDismiss = (): void => {
+    doc.addEventListener("pointerdown", onOutside, true);
+    doc.addEventListener("keydown", onKey);
+  };
+
+  const removeDismiss = (): void => {
+    doc.removeEventListener("pointerdown", onOutside, true);
+    doc.removeEventListener("keydown", onKey);
+  };
+
+  function hide(returnFocus: boolean): void {
+    if (!banner) return;
+
+    removeDismiss();
+    removeSkip();
+
+    if (returnFocus) {
+      const main = doc.getElementById(mainId);
+
+      if (main) {
+        if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+
+        main.focus({ preventScroll: true });
+      }
+    }
+
+    const finish = (): void => {
+      banner.hidden = true;
+      banner.classList.remove("is-leaving");
+      measure();
+    };
+
+    html.style.setProperty("--consent-h", "0px");
+
+    if (reducedMotion()) {
+      finish();
+
+      return;
+    }
+
+    banner.classList.add("is-leaving");
+    leaveTimer = win?.setTimeout(finish, LEAVE_MS);
+  }
+
+  const showAsk = (): void => {
+    if (leaveTimer !== undefined) win?.clearTimeout(leaveTimer);
+
+    removeDismiss();
+    banner.classList.remove("is-leaving");
+    banner.hidden = false;
+    ask.hidden = false;
+    done.hidden = true;
+    addSkip();
+    measure();
+  };
+
+  const choose = (choice: ConsentChoice): void => {
+    saveConsent(doc, opts, choice);
+    removeSkip();
+
+    if (verb) {
+      verb.textContent =
+        (choice === "all"
+          ? banner.dataset.allDone
+          : banner.dataset.essentialDone) ?? "";
+    }
+
+    ask.hidden = true;
+    done.hidden = false;
+    done.focus({ preventScroll: true });
+    measure();
+    addDismiss();
+  };
+
+  const onBannerClick = (e: Event): void => {
+    const t = e.target as Element;
+    const btn = t.closest<HTMLElement>("[data-consent]");
+    const value = btn?.dataset.consent;
+
+    if (value === "all" || value === "essential") choose(value);
+
+    if (t.closest("[data-consent-hide]")) hide(true);
+  };
+
+  const onOpen = (e: Event): void => {
+    const t = e.target;
+
+    if (!(t instanceof Element) || !t.closest("[data-consent-open]")) return;
+
+    e.preventDefault();
+    showAsk();
+    banner.focus({ preventScroll: true });
+  };
+
+  banner.addEventListener("click", onBannerClick);
+  doc.addEventListener("click", onOpen);
+
+  const stopWatch = watchConsentStorage(doc, opts, () => {
+    if (!banner.hidden && !ask.hidden) hide(false);
+  });
+
+  stampConsent(doc, effectiveConsent(opts));
+
+  if (!gpcOn(win?.navigator) && readConsent(opts) === null) showAsk();
+  else measure();
+
+  return {
+    destroy(): void {
+      if (leaveTimer !== undefined) win?.clearTimeout(leaveTimer);
+
+      banner.removeEventListener("click", onBannerClick);
+      doc.removeEventListener("click", onOpen);
+      removeDismiss();
+      removeSkip();
+      stopWatch();
+      observer?.disconnect();
+      release(banner, "consent-banner");
+    },
+  };
+};

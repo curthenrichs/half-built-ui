@@ -579,6 +579,46 @@ to stamp the state before paint, so anything keyed on it renders in
 the right state with no flash. Without the prop nothing about consent
 runs.
 
+## Consent banner
+
+`ConsentBanner.astro` asks once, with "Essential only" and "All
+cookies" as equal choices, and links to the consumer's cookies page.
+Mount it in `Shell`'s `footer` slot after the `Footer`, give `Shell`
+the same `consentStorageKey`, and mount the island:
+
+```astro
+<Shell themeStorageKey="my-theme" consentStorageKey="my-consent">
+  ...
+  <Footer slot="footer" ... />
+  <ConsentBanner slot="footer" storageKey="my-consent" cookiesHref="/cookies/" />
+  <Fragment slot="scripts">
+    <script>
+      import { mountConsentBanner } from "@half-built/astro/scripts/consent-banner.ts";
+      mountConsentBanner(document);
+    </script>
+  </Fragment>
+</Shell>
+```
+
+Every line of copy is a prop (`title`, `body`, `linkLabel`,
+`essentialLabel`, `allLabel`, `essentialDone`, `allDone`,
+`changeLead`, `changeLabel`, `changeTail`, `hideLabel`, `skipLabel`);
+the defaults are the blog's. `version` must match `Shell`'s
+`consentVersion`.
+
+It is sticky at the viewport bottom and settles below the footer at
+the end of the page. While it shows, `--consent-h` on `<html>` holds
+its height: the css package's `scroll-padding-bottom` and
+`a.scroll-top` read it, and a consumer's own bottom-docked controls
+should add it to their offset (see the css README, Bottom-docked
+controls). It renders hidden and appears only while the question is
+unanswered and the browser sends no Global Privacy Control. While it
+is open, a "Skip to cookie choices" link leads the tab order. After a
+choice the confirmation (`role="status"`) takes focus and closes on
+the reader's next move: a click outside, Escape, or its Hide button,
+never a timer. Any element with `data-consent-open` reopens the
+question.
+
 ## Import notes
 
 Wildcard subpath imports need explicit file extensions under

@@ -400,6 +400,14 @@ plus its inset and a line of air, in the same media block that pins
 the cluster; the astro package's `Footer` reserves that much below its
 last link so the page scrolls on far enough to clear the cluster.
 
+`--consent-h` is the consent banner's live height (set on `<html>` by
+the astro package's banner island, `0px` once it is gone). The banner
+is sticky after the footer, so it brings its own room and never adds
+to `--dock-bottom`. What it does need is for floating controls to sit
+above it: `a.scroll-top` adds it to its offset and `html` uses it as
+`scroll-padding-bottom`, and a consumer's own bottom-docked control
+does the same, `bottom: calc(<its offset> + var(--consent-h, 0px))`.
+
 ## Theming
 
 The entire third-party theming surface is six primitives: two brand

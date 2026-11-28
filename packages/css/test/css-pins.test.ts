@@ -149,6 +149,16 @@ describe("css pins", () => {
     expect(prims).toMatch(/--z-popout: 20;/);
   });
 
+  it("focus scrolls clear of the consent banner, and return-to-top rides above it", () => {
+    expect(read("../src/base/shell.css")).toMatch(
+      /html \{\s*scroll-padding-bottom: var\(--consent-h, 0px\);/,
+    );
+
+    expect(read("../src/base/scroll-top.css")).toMatch(
+      /bottom: calc\(53px \+ var\(--consent-h, 0px\)\);/,
+    );
+  });
+
   it("--shadow-up is --shadow cast upward", () => {
     expect(read("../src/tokens/primitives.css")).toMatch(
       /--shadow-up:\s+0 -3px 12px -1px rgb\(7 10 25 \/ 20%\),\s+0 -22px 27px -20px rgb\(7 10 25 \/ 20%\);/,
