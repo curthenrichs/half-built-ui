@@ -19,40 +19,49 @@ import { CONSENT_STORAGE_KEY } from "../lib/consent-key";
         <p>Last updated: November 28, 2026</p>
         <p>
           This page lists everything <a href="/">ui.half-built-robots.com</a>
-          keeps in the browser, and holds the cookie settings. The
-          <a href="/privacy/">privacy policy</a> covers the rest.
+          keeps in the browser and holds the cookie settings. The
+          <a href="/privacy/">privacy policy</a> covers everything else the site
+          collects.
         </p>
 
         <h2>Cookie settings</h2>
-        <ConsentSettings storageKey={CONSENT_STORAGE_KEY} />
         <p>
-          Essential only keeps the site to the values below. Allowing additional
-          cookies lets the YouTube embed demo load thumbnails and YouTube's
-          player. Switching back to Essential only takes the thumbnails and
-          players off the page. Cookies YouTube already set stay in the browser
-          until they are cleared there.
+          The site uses only essential cookies and storage unless additional
+          cookies are allowed. Choosing All cookies in the cookie banner, or
+          Allow additional cookies below, lets the YouTube embed demo load video
+          thumbnails and YouTube's player. Choosing Essential only takes the
+          thumbnails and players off the page again. Cookies YouTube already set
+          stay in the browser until they are cleared there.
         </p>
         <p>
           A browser that sends Global Privacy Control starts at Essential only,
-          and the cookie banner doesn't ask. Additional cookies can still be
-          turned on here.
+          and the cookie banner does not ask. Additional cookies can still be
+          allowed here.
         </p>
+        <ConsentSettings storageKey={CONSENT_STORAGE_KEY} />
 
         <h2>Essential</h2>
         <p>
-          Always on. The site needs these to work, and none of them is used for
-          ads or tracking.
+          Essential cookies and storage are always on. The site needs them to
+          work, and none of them is used for ads or tracking.
+        </p>
+        <p>Cloudflare's bot protection sets one cookie:</p>
+        <ul>
+          <li>
+            <code>cf_clearance</code>: records that the browser passed
+            Cloudflare's bot check, so it is not challenged again. It lasts up
+            to a year, and only Cloudflare can read it.
+          </li>
+        </ul>
+        <p>
+          The site keeps four values in local storage, and none of them is sent
+          anywhere:
         </p>
         <ul>
           <li>
-            <code>cf_clearance</code> (cookie, set by Cloudflare): records that
-            the browser passed Cloudflare's bot check, so it isn't challenged
-            again. It lasts up to a year and only Cloudflare can read it.
-          </li>
-          <li>
             <code>{CONSENT_STORAGE_KEY}</code>: the cookie choice from the
-            banner or this page. Kept until it's changed or the browser's data
-            for this site is cleared.
+            banner or this page. It stays until the choice changes or the
+            browser's data for this site is cleared.
           </li>
           <li>
             <code>{THEME_STORAGE_KEY}</code>: the light or dark mode choice.
@@ -66,26 +75,21 @@ import { CONSENT_STORAGE_KEY } from "../lib/consent-key";
             related sites, kept for a day.
           </li>
         </ul>
-        <p>
-          The last four live in local storage. None of them is sent anywhere.
-        </p>
 
         <h2>Additional</h2>
-        <p>Off unless allowed.</p>
-        <ul>
-          <li>
-            YouTube (run by Google): when the demo's player loads, YouTube may
-            set cookies and keep values in local storage, such as
-            <code>yt-remote-device-id</code>, and Google receives the visitor's
-            IP address. The demo uses
-            <a href="https://support.google.com/youtube/answer/171780"
-              >youtube-nocookie.com</a
-            >, which waits until play to set cookies. Google keeps them under
-            <a href="https://policies.google.com/privacy"
-              >Google's privacy policy</a
-            >.
-          </li>
-        </ul>
+        <p>
+          YouTube's cookies are the only additional cookies, and they are off
+          unless allowed. When the demo's player loads, YouTube (run by Google)
+          may set cookies and keep values in local storage, such as
+          <code>yt-remote-device-id</code>, and Google receives the visitor's IP
+          address. The demo embeds from
+          <a href="https://support.google.com/youtube/answer/171780"
+            >youtube-nocookie.com</a
+          >, which waits until play to set cookies. Google keeps them under
+          <a href="https://policies.google.com/privacy"
+            >Google's privacy policy</a
+          >.
+        </p>
       </div>
     </article>
   </main>

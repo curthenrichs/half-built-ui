@@ -4720,6 +4720,12 @@ describe.skipIf(!enabled)("browser suite", () => {
         p: Page,
         choice: "essential" | "all",
       ): Promise<void> {
+        /* Centered first: with the banner up, the bottom of the window
+           sits under it, the way a reader would scroll it into view. */
+        await p.$eval("form[data-consent-settings]", (f) => {
+          f.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
         await p.click(`form[data-consent-settings] input[value="${choice}"]`);
         await p.click("form[data-consent-settings] button[type=submit]");
       }
