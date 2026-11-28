@@ -156,6 +156,30 @@ in scoped styles.
   </fieldset>
   ```
 
+- Fields: `.field-input` (text, email, number, search, url, tel,
+  password), `.field-select`, `.field-textarea`, `.field-file` and
+  `.field-color`. Each is the joined field's box standing alone:
+  square, an ink rule at `--stroke`, the `--well` ground, small body
+  type, and the site's keyboard ring. The dropdown's chevron is two
+  gradient triangles in `--ink`, so it follows the theme; forced colors
+  get the system dropdown back. The file picker's button is a press
+  box. The color picker is a flat swatch inside the ink rule. A
+  control with `aria-invalid="true"` takes `--error-ink` on its rule,
+  and a disabled one drops to half opacity. Number spinners stay
+  native, themed by `color-scheme`. `.field` stacks a `.field-label`
+  (bold), an optional `.field-hint` (muted, small), the control, and a
+  `.field-error` line (`--error-ink`, small, bold). `Field.astro` in
+  `@half-built/astro` writes this markup with the ARIA wiring.
+
+  ```html
+  <div class="field">
+    <label class="field-label" for="email">Email</label>
+    <span class="field-hint" id="email-hint">Used only for replies.</span>
+    <input class="field-input" id="email" name="email" type="email"
+      aria-describedby="email-hint" />
+  </div>
+  ```
+
 - `.plate-frame` (with `.plate-frame-plate` and `.plate-frame-corner`):
   the plate modal's frame inline. The outer box takes the modal zone's
   padding and paints the four 22px `--accent-1` corner strokes from its

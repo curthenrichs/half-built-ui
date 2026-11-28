@@ -946,6 +946,111 @@ const npmPackages = [
               </fieldset>
             </div>
 
+            <h3>Form fields</h3>
+            <p>
+              The field classes draw text fields, dropdowns, text areas, file
+              pickers and color pickers in the same square box as the search
+              field. A <code>field</code> wrapper stacks the label, an optional
+              hint, the control and an error line. A control with
+              <code>aria-invalid="true"</code> gets a red border. These are
+              written as plain markup.
+            </p>
+            <div class="demo-fields-plain">
+              <div class="field">
+                <label class="field-label" for="demo-plain-name">Name</label>
+                <span class="field-hint" id="demo-plain-name-hint"
+                  >A hint sits under the label.</span
+                >
+                <input
+                  class="field-input"
+                  id="demo-plain-name"
+                  name="demo-plain-name"
+                  type="text"
+                  placeholder="Sample text"
+                  aria-describedby="demo-plain-name-hint"
+                />
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-email">Email</label>
+                <input
+                  class="field-input"
+                  id="demo-plain-email"
+                  name="demo-plain-email"
+                  type="email"
+                  value="not an address"
+                  aria-invalid="true"
+                  aria-describedby="demo-plain-email-error"
+                />
+                <span class="field-error" id="demo-plain-email-error"
+                  >Sample error. Enter an email address.</span
+                >
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-count">Count</label>
+                <input
+                  class="field-input"
+                  id="demo-plain-count"
+                  name="demo-plain-count"
+                  type="number"
+                  value="3"
+                  min="0"
+                  max="10"
+                />
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-size">Size</label>
+                <select
+                  class="field-select"
+                  id="demo-plain-size"
+                  name="demo-plain-size"
+                >
+                  <option>Small</option>
+                  <option selected>Medium</option>
+                  <option>Large</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-notes">Notes</label>
+                <textarea
+                  class="field-textarea"
+                  id="demo-plain-notes"
+                  name="demo-plain-notes"
+                  rows="3"
+                  placeholder="Longer sample text"
+                ></textarea>
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-file">File</label>
+                <input
+                  class="field-file"
+                  id="demo-plain-file"
+                  name="demo-plain-file"
+                  type="file"
+                />
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-color">Color</label>
+                <input
+                  class="field-color"
+                  id="demo-plain-color"
+                  name="demo-plain-color"
+                  type="color"
+                  value="#3c8cff"
+                />
+              </div>
+              <div class="field">
+                <label class="field-label" for="demo-plain-off">Disabled</label>
+                <input
+                  class="field-input"
+                  id="demo-plain-off"
+                  name="demo-plain-off"
+                  type="text"
+                  value="Cannot be edited"
+                  disabled
+                />
+              </div>
+            </div>
+
             <h3>Callout</h3>
             <p>
               Callout sets a passage apart from the body text. It is used for

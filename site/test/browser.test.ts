@@ -4334,6 +4334,203 @@ describe.skipIf(!enabled)("browser suite", () => {
         ).toBeGreaterThanOrEqual(4.5);
       }
     });
+
+    interface FieldLook {
+      cls: string;
+      tag: string;
+      type: string;
+      stroke: boolean;
+      ring: boolean;
+      well: boolean;
+      radius: string;
+      fills: boolean;
+      opacity: string;
+      appearance: string;
+      chevron: boolean;
+      fileRing: boolean;
+      fileRadius: string;
+    }
+
+    /* Every house field under root, measured against probes of the
+       theme tokens, so a dark theme or a palette edit cannot pass on a
+       hard-coded color. */
+    async function fieldLooks(p: Page, root: string): Promise<FieldLook[]> {
+      return p.$$eval(
+        `${root} :is(.field-input, .field-select, .field-textarea, .field-file, .field-color)`,
+        (els) => {
+          const probe = document.createElement("span");
+
+          probe.style.border = "var(--stroke) solid var(--ink)";
+          probe.style.backgroundColor = "var(--well)";
+          probe.style.color = "var(--error-ink)";
+          document.body.append(probe);
+
+          const want = getComputedStyle(probe);
+          const stroke = want.borderTopWidth;
+          const ink = want.borderTopColor;
+          const well = want.backgroundColor;
+          const error = want.color;
+
+          const out = els.map((el) => {
+            const cs = getComputedStyle(el);
+            const file = getComputedStyle(el, "::file-selector-button");
+            const field = el.closest(".field");
+            const invalid = el.getAttribute("aria-invalid") === "true";
+
+            const cls =
+              [...el.classList].find((c) => c.startsWith("field-")) ?? "";
+
+            return {
+              cls,
+              tag: el.tagName.toLowerCase(),
+              type: el.getAttribute("type") ?? "",
+              stroke: cs.borderTopWidth === stroke,
+              ring: cs.borderTopColor === (invalid ? error : ink),
+              well: cls === "field-color" || cs.backgroundColor === well,
+              radius: cs.borderTopLeftRadius,
+              fills:
+                cls === "field-color" ||
+                (field !== null &&
+                  Math.abs(
+                    el.getBoundingClientRect().width - field.clientWidth,
+                  ) < 1),
+              opacity: cs.opacity,
+              appearance: cs.appearance,
+              chevron: cs.backgroundImage !== "none",
+              fileRing: cls !== "field-file" || file.borderTopColor === ink,
+              fileRadius:
+                cls === "field-file" ? file.borderTopLeftRadius : "0px",
+            };
+          });
+
+          probe.remove();
+
+          return out;
+        },
+      );
+    }
+
+    async function fieldTexts(
+      p: Page,
+      root: string,
+    ): Promise<{ label: boolean; hint: boolean; error: boolean }> {
+      return p.$eval(root, (r) => {
+        const probe = document.createElement("span");
+
+        probe.style.color = "var(--ink-muted)";
+        probe.style.borderColor = "var(--error-ink)";
+        document.body.append(probe);
+
+        const want = getComputedStyle(probe);
+        const label = r.querySelector(".field-label");
+        const hint = r.querySelector(".field-hint");
+        const error = r.querySelector(".field-error");
+
+        const out = {
+          label:
+            label !== null && Number(getComputedStyle(label).fontWeight) >= 700,
+          hint: hint !== null && getComputedStyle(hint).color === want.color,
+          error:
+            error !== null &&
+            getComputedStyle(error).color === want.borderTopColor,
+        };
+
+        probe.remove();
+
+        return out;
+      });
+    }
+
+    function expectHouseFields(all: FieldLook[], label: string): void {
+      const classes = new Set(all.map((f) => f.cls));
+
+      expect(classes, label).toEqual(
+        new Set([
+          "field-input",
+          "field-select",
+          "field-textarea",
+          "field-file",
+          "field-color",
+        ]),
+      );
+
+      for (const f of all) {
+        const what = `${label} ${f.cls} ${f.type}`;
+
+        expect(
+          {
+            stroke: f.stroke,
+            ring: f.ring,
+            well: f.well,
+            radius: f.radius,
+            fills: f.fills,
+            fileRing: f.fileRing,
+            fileRadius: f.fileRadius,
+          },
+          what,
+        ).toEqual({
+          stroke: true,
+          ring: true,
+          well: true,
+          radius: "0px",
+          fills: true,
+          fileRing: true,
+          fileRadius: "0px",
+        });
+
+        if (f.cls === "field-select") {
+          expect(f.appearance, what).toBe("none");
+          expect(f.chevron, what).toBe(true);
+        }
+      }
+    }
+
+    it("the plain-markup fields wear the house box, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const all = await fieldLooks(p, ".demo-fields-plain");
+
+        expectHouseFields(all, theme);
+
+        expect(await fieldTexts(p, ".demo-fields-plain"), theme).toEqual({
+          label: true,
+          hint: true,
+          error: true,
+        });
+      }
+    });
+
+    it("a disabled field drops to half opacity", async () => {
+      const p = await open();
+
+      const opacities = await p.$$eval(
+        ".demo-fields-plain :is(.field-input, .field-select, .field-textarea, .field-file):disabled",
+        (els) => els.map((el) => getComputedStyle(el).opacity),
+      );
+
+      expect(opacities.length).toBeGreaterThan(0);
+      expect(new Set(opacities)).toEqual(new Set(["0.5"]));
+    });
+
+    it("forced colors get the system dropdown back", async () => {
+      const p = await open();
+      const cdp = await p.createCDPSession();
+
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+
+      const look = await p.$eval(".demo-fields-plain .field-select", (el) => {
+        const cs = getComputedStyle(el);
+
+        return { appearance: cs.appearance, border: cs.borderTopStyle };
+      });
+
+      expect(look).toEqual({ appearance: "auto", border: "solid" });
+    });
   });
 
   describe("consent banner", () => {
