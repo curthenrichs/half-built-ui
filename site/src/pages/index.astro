@@ -647,6 +647,8 @@ const npmPackages = [
               Meter is a segmented bar that shows a count against its total. It
               needs no script, and a screen reader announces it as a meter with
               its reading. A value outside the range stops at the nearest end.
+              The bar has 10 segments unless told otherwise, and
+              <code>segments=&#123;0&#125;</code> draws it without ticks.
             </p>
           </div>
           <div class="demo-meter-stack">
@@ -658,6 +660,7 @@ const npmPackages = [
               valueText="Over the top"
             />
             <Meter label="Sample empty total" value={5} max={0} segments={4} />
+            <Meter label="Sample smooth" value={7} max={10} segments={0} />
             <Meter label="Sample missing value" value={Number.NaN} max={10} />
           </div>
 

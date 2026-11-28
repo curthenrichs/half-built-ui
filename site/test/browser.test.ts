@@ -384,6 +384,25 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(missing.fill).toBe(0);
   });
 
+  it("a Meter with segments={0} draws no ticks, and the segmented ones keep theirs", async () => {
+    const p = await open();
+
+    const ticks = await p.$$eval("#components [role='meter']", (els) =>
+      Object.fromEntries(
+        els.map((el) => [
+          el.getAttribute("aria-label") ?? "",
+          getComputedStyle(el, "::after").backgroundImage !== "none" &&
+            getComputedStyle(el, "::after").content !== "none",
+        ]),
+      ),
+    );
+
+    expect(ticks).toMatchObject({
+      "Sample progress": true,
+      "Sample smooth": false,
+    });
+  });
+
   it("keeps the Meter fill visible in forced colors", async () => {
     const p = await open();
 

@@ -549,7 +549,8 @@ It is a `<dl>` and stacks into one column at phone width.
 ## Meter
 
 `components/Meter.astro` is a segmented bar with `role="meter"`. Props:
-`value`, `max`, `label`, `segments` (default 10), `valueText` (default
+`value`, `max`, `label`, `segments` (default 10; 0 draws a plain bar
+with no ticks), `valueText` (default
 the clamped value of `max`, such as "3 of 10"), and `class`. The value is
 clamped to `0..max`, and a non-finite value reads as empty. It sets
 `--meter-fill` and `--meter-segments` inline; the tooling html-validate
