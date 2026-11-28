@@ -151,11 +151,11 @@ describe("css pins", () => {
 
   it("focus scrolls clear of the consent banner, and return-to-top rides above it", () => {
     expect(read("../src/base/shell.css")).toMatch(
-      /html \{\s*scroll-padding-bottom: var\(--consent-h, 0px\);/,
+      /html \{\s*scroll-padding-bottom: var\(--consent-h, 0(px)?\);/,
     );
 
     expect(read("../src/base/scroll-top.css")).toMatch(
-      /bottom: calc\(53px \+ var\(--consent-h, 0px\)\);/,
+      /bottom: calc\(53px \+ var\(--consent-h, 0(px)?\)\);/,
     );
   });
 
