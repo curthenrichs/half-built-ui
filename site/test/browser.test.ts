@@ -4595,6 +4595,45 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(facts.options).toBeGreaterThanOrEqual(2);
     });
 
+    it("the palette editor's pickers are flat house swatches, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const looks = await p.$$eval(
+          "#palette-base-1, #palette-base-2",
+          (els) => {
+            const probe = document.createElement("span");
+
+            probe.style.border = "var(--stroke) solid var(--ink)";
+            document.body.append(probe);
+
+            const want = getComputedStyle(probe);
+
+            const out = els.map((el) => {
+              const cs = getComputedStyle(el);
+
+              return {
+                radius: cs.borderTopLeftRadius,
+                stroke: cs.borderTopWidth === want.borderTopWidth,
+                ring: cs.borderTopColor === want.borderTopColor,
+              };
+            });
+
+            probe.remove();
+
+            return out;
+          },
+        );
+
+        expect(looks, theme).toEqual([
+          { radius: "0px", stroke: true, ring: true },
+          { radius: "0px", stroke: true, ring: true },
+        ]);
+      }
+    });
+
     it("a disabled field drops to half opacity", async () => {
       const p = await open();
 
