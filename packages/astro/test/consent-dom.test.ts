@@ -184,4 +184,23 @@ describe("consent state", () => {
     expect(answered).not.toHaveBeenCalled();
     stop();
   });
+
+  it("watchConsentStorage restamps when another tab clears all of storage", () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ choice: "all", version: 1, date: "x" }),
+    );
+
+    document.documentElement.dataset.consentState = "all";
+
+    const answered = vi.fn();
+    const stop = watchConsentStorage(document, OPTS, answered);
+
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+    expect(answered).not.toHaveBeenCalled();
+    stop();
+  });
 });
