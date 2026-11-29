@@ -27,7 +27,10 @@ export default withGuidepup({
   retries: 1,
   timeout: 3 * 60 * 1000,
   reportSlowTests: null,
-  reporter: [["list"]],
+  /* On GitHub the github reporter turns each failure, message and
+     all, into a check-run annotation: readable without downloading the
+     logs or the phrase artifact. */
+  reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : [["list"]],
   use: {
     baseURL: `http://localhost:${String(PORT)}`,
     trace: "retain-on-failure",
