@@ -26,7 +26,8 @@ type Props = {
 } & Omit<
   HTMLAttributes<"input">,
   "type" | "id" | "name" | "required" | "class"
->;
+> &
+  Pick<HTMLAttributes<"textarea">, "rows" | "cols" | "wrap">;
 
 const props: Props = Astro.props;
 
