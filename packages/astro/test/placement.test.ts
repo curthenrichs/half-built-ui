@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { placeTip } from "../src/scripts/core/placement";
+import { EDGE, placeTip } from "../src/scripts/core/placement";
 
 describe("placeTip", () => {
   const VP = { width: 800, height: 600 };
@@ -52,6 +52,18 @@ describe("placeTip", () => {
   it("end alignment pins the tip's right edge 2px out from the anchor's right", () => {
     expect(placeTip(A, { width: 100, height: 30 }, VP, "above", "end").x).toBe(
       160 + 2 - 100,
+    );
+  });
+
+  it("EDGE is 12px and is the default clamp against both viewport edges", () => {
+    expect(EDGE).toBe(12);
+
+    const tip = { width: 100, height: 30 };
+
+    expect(placeTip({ ...A, left: 0, right: 4 }, tip, VP).x).toBe(EDGE);
+
+    expect(placeTip({ ...A, left: 795, right: 799 }, tip, VP).x).toBe(
+      VP.width - EDGE - tip.width,
     );
   });
 
