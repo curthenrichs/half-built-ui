@@ -72,7 +72,7 @@
   .boxed-label-straddle-compact {
     left: 10px;
     padding: 3px 8px;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
   }
 
   /* Icon box: 30x30 bordered interactive square (social icons, magnifier). */
@@ -263,7 +263,7 @@
     color: var(--accent-1);
     font-weight: 700;
     letter-spacing: 0.2em;
-    text-shadow: 0 2px 10px rgb(0 0 0 / 65%);
+    text-shadow: var(--shadow-text);
   }
 
   /* Rule box: the plain bordered prose container at frame padding
@@ -287,7 +287,7 @@
   .micro-label {
     font-size: var(--font-size-xs);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
   }
 
   /* Joined field: a text entry and its action button fused in one
@@ -329,7 +329,7 @@
     min-width: 0;
     border: 0;
     border-radius: 0;
-    padding: 10px 12px;
+    padding: var(--field-pad);
     background: transparent;
     color: var(--field-text, var(--field-ink, var(--ink)));
     font-family: var(--font-body);
@@ -388,7 +388,7 @@
     font-size: var(--font-size-sm);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
     cursor: pointer;
     position: relative;
     z-index: var(--z-raised);
@@ -430,8 +430,8 @@
     display: grid;
     place-content: center;
     flex: none;
-    width: 18px;
-    height: 18px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     margin: 0;
     border: var(--stroke) solid var(--rule);
     border-radius: 0;
@@ -465,7 +465,7 @@
 
   .choice input:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: var(--opacity-disabled);
   }
 
   /* Only forced-colors browsers apply this, so older ones lose nothing. */
@@ -515,7 +515,7 @@
     margin: 0;
     border: var(--stroke) solid var(--rule);
     border-radius: 0;
-    padding: 10px 12px;
+    padding: var(--field-pad);
     background-color: var(--well);
     color: var(--ink);
     font-family: var(--font-body);
@@ -575,7 +575,7 @@
     font: inherit;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
     cursor: pointer;
   }
 
@@ -631,7 +631,7 @@
     appearance: none;
     display: block;
     width: 100%;
-    height: 18px;
+    height: var(--control-sm);
     margin: 6px 0;
     border: var(--stroke) solid var(--rule);
     border-radius: 0;
@@ -753,7 +753,7 @@
 
   .field-range:disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: var(--opacity-disabled);
   }
 
   /* The fill and ticks are backgrounds, which forced colors drop. */
@@ -782,7 +782,7 @@
     .field-color
   ):disabled {
     cursor: not-allowed;
-    opacity: 0.5;
+    opacity: var(--opacity-disabled);
   }
 
   /* The chevron is a background, which forced colors drop: the system
@@ -805,7 +805,7 @@
      stay in step with it, phone rule included. */
   .plate-frame {
     position: relative;
-    padding: 26px 30px;
+    padding: var(--plate-pad);
     max-width: 100%;
     box-sizing: border-box;
     background-image:
@@ -848,8 +848,8 @@
 
   .plate-frame-corner {
     position: absolute;
-    top: -17px;
-    right: -17px;
+    top: var(--corner-straddle);
+    right: var(--corner-straddle);
     z-index: var(--z-raised);
   }
 
@@ -862,7 +862,7 @@
   /* Phone: the corners crowd the edges, as in the modal. */
   @media (--bp-phone) {
     .plate-frame {
-      padding: 16px 9px;
+      padding: var(--plate-pad-phone);
       background-image: none;
     }
 
@@ -890,7 +890,7 @@
 
   .img-frame > img {
     display: block;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   .img-frame::before {
@@ -920,7 +920,7 @@
       var(--band);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   .img-frame[data-loading]::before {
@@ -945,7 +945,7 @@
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   [data-loading] > .img-loading {

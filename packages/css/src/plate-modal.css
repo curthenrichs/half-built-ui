@@ -36,7 +36,7 @@
 
   .pm-dialog::backdrop {
     background: var(--veil);
-    backdrop-filter: blur(7px);
+    backdrop-filter: blur(var(--veil-blur));
   }
 
   /* The page must not scroll under an open modal; plate-modal.ts sets
@@ -55,7 +55,7 @@
   .pm-zone {
     position: relative;
     margin: auto;
-    padding: 26px 30px;
+    padding: var(--plate-pad);
     max-width: 100%;
     box-sizing: border-box;
   }
@@ -110,7 +110,7 @@
      is content-box, so the 8px padding and 2px border sit outside it. */
   .pm-label {
     position: absolute;
-    padding: 2px 8px;
+    padding: var(--label-pad);
     z-index: var(--z-raised);
     white-space: nowrap;
     overflow: hidden;
@@ -120,7 +120,7 @@
   /* Top-left leaves the close box's corner free; the bottom pair share
      the bottom rule, so each gets half less its inset and a gap. */
   .pm-label-tl {
-    top: -12px;
+    top: var(--label-straddle);
     left: 25px;
     max-width: calc(100% - 25px - 70px);
   }
@@ -131,20 +131,20 @@
   }
 
   .pm-label-bl {
-    bottom: -12px;
+    bottom: var(--label-straddle);
     left: 25px;
   }
 
   .pm-label-br {
-    bottom: -12px;
+    bottom: var(--label-straddle);
     right: 25px;
   }
 
   /* The close box is an .icon-box; only its straddle offset is here. */
   .pm-close {
     position: absolute;
-    top: -17px;
-    right: -17px;
+    top: var(--corner-straddle);
+    right: var(--corner-straddle);
     z-index: var(--z-raised);
   }
 
@@ -152,7 +152,7 @@
      2026-08-20, mirrored from the lightbox). */
   @media (--bp-phone) {
     .pm-zone {
-      padding: 16px 9px;
+      padding: var(--plate-pad-phone);
     }
 
     .pm-corner {

@@ -121,8 +121,8 @@ const {
       inset 0 calc(3px + var(--stroke)) 0 var(--panel-rule),
       var(--shadow-up);
     transition:
-      transform 0.2s ease,
-      opacity 0.2s ease;
+      transform var(--transition-dock),
+      opacity var(--transition-dock);
   }
 
   .consent-banner[hidden] {

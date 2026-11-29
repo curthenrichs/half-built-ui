@@ -52,7 +52,7 @@
      2026-08-23). */
   .pp-transport {
     position: absolute;
-    bottom: -17px;
+    bottom: var(--corner-straddle);
     left: 50%;
     transform: translateX(-50%);
     display: flex;

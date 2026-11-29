@@ -367,7 +367,7 @@ describe("css pins", () => {
     const card = read("../../astro/src/components/PostCard.astro");
 
     expect(card).toMatch(
-      /\.post-item-image a :global\(img\)\s*\{[^}]*transition:[^;]*opacity 0\.35s ease/,
+      /\.post-item-image a :global\(img\)\s*\{[^}]*transition:[^;]*var\(--transition-fade\)/,
     );
   });
 });

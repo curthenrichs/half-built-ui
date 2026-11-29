@@ -5140,10 +5140,15 @@ describe.skipIf(!enabled)("browser suite", () => {
           (document
             .querySelector(".site-knob > summary")
             ?.getBoundingClientRect().bottom ?? 0),
-        rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+        inset: parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--floater-bottom",
+          ),
+        ),
       }));
 
-      expect(Math.round(after.gap)).toBe(Math.round(after.rem));
+      /* Back at the floater inset (the package's --floater-bottom). */
+      expect(Math.round(after.gap)).toBe(Math.round(after.inset));
     });
 
     it("at the end of the page the banner sits below the footer and the footer's last link is uncovered", async () => {

@@ -55,7 +55,7 @@
     max-width: none;
     border: 0;
     cursor: grab;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   /* Nothing to show yet: the viewbox keeps its own mat and border and
@@ -203,7 +203,7 @@
       display: flex;
       justify-content: space-between;
       gap: 14px;
-      border-top: 1px solid var(--hairline);
+      border-top: var(--hairline-width) solid var(--hairline);
       padding-top: 6px;
       font-size: var(--font-size-xs);
       letter-spacing: 0.1em;

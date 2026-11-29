@@ -45,11 +45,12 @@ function patternClasses(): string[] {
   return [...names].sort();
 }
 
-/* Every color role the light theme defines (--stroke is a width). */
+/* Every color role the light theme defines (the --stroke roles are
+   widths). */
 function lightRoles(): string[] {
   return [...css("tokens/theme-light.css").matchAll(/^ {4}(--[a-z0-9-]+):/gm)]
     .map((m) => m[1])
-    .filter((r) => r !== "" && r !== "--stroke");
+    .filter((r) => r !== "" && !r.startsWith("--stroke"));
 }
 
 describe.skipIf(!enabled)("demo coverage", () => {

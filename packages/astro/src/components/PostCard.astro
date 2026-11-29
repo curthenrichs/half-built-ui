@@ -124,7 +124,7 @@ const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
        image arrives as the loading frame leaves. */
     transition:
       transform 0.5s ease-in-out,
-      opacity 0.35s ease;
+      var(--transition-fade);
   }
 
   .post-item:hover .post-item-image :global(img) {

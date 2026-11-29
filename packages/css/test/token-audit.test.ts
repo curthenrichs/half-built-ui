@@ -77,4 +77,113 @@ describe("token audit", () => {
       /outline:\s*var\(--stroke\) solid var\(--accent-1-ink\)/,
     );
   });
+
+  /* Literals that recurred across files with one meaning now live in
+     one primitive each; the files that repeated them read the token. */
+  const SHARED: [
+    token: string,
+    value: string,
+    literal: RegExp,
+    files: string[],
+  ][] = [
+    [
+      "--corner-straddle",
+      "-17px",
+      /-17px/,
+      ["patterns.css", "plate-modal.css", "popout.css", "path-player.css"],
+    ],
+    ["--label-straddle", "-12px", /-12px/, ["plate-modal.css", "popout.css"]],
+    [
+      "--plate-pad",
+      "26px 30px",
+      /26px 30px/,
+      ["patterns.css", "plate-modal.css"],
+    ],
+    [
+      "--plate-pad-phone",
+      "16px 9px",
+      /16px 9px/,
+      ["patterns.css", "plate-modal.css"],
+    ],
+    ["--veil-blur", "7px", /blur\(7px\)/, ["plate-modal.css", "popout.css"]],
+    [
+      "--label-pad",
+      "2px 8px",
+      /padding: 2px 8px/,
+      ["code.css", "plate-modal.css", "popout.css"],
+    ],
+    ["--field-pad", "10px 12px", /10px 12px/, ["patterns.css"]],
+    [
+      "--tracking-label",
+      "0.08em",
+      /0\.08em/,
+      [
+        "patterns.css",
+        "code.css",
+        "../../astro/src/components/content/Button.astro",
+      ],
+    ],
+    ["--opacity-disabled", "0.5", /opacity: 0\.5;/, ["patterns.css"]],
+    [
+      "--transition-dock",
+      "0.2s ease",
+      /0\.2s ease/,
+      ["base/scroll-top.css", "../../astro/src/components/ConsentBanner.astro"],
+    ],
+    [
+      "--transition-fade",
+      "opacity 0.35s ease",
+      /opacity 0\.35s ease/,
+      [
+        "lightbox.css",
+        "patterns.css",
+        "../../astro/src/components/PostCard.astro",
+      ],
+    ],
+    [
+      "--shadow-text",
+      "0 2px 10px rgb(0 0 0 / 65%)",
+      /rgb\(0 0 0 \/ 65%\)/,
+      ["patterns.css"],
+    ],
+    [
+      "--hairline-width",
+      "1px",
+      /1px solid var\(--(hairline|code-line|divider-faint)\)/,
+      [
+        "code.css",
+        "prose.css",
+        "lightbox.css",
+        "../../astro/src/components/Footer.astro",
+        "../../astro/src/components/Widget.astro",
+      ],
+    ],
+    [
+      "--control-sm",
+      "18px",
+      /(width|height): 18px/,
+      [
+        "patterns.css",
+        "../../astro/src/components/Meter.astro",
+        "../../astro/src/components/content/Palette.astro",
+      ],
+    ],
+  ];
+
+  it.each(SHARED)(
+    "%s holds %s, and its files read the token",
+    (token, value, literal, files) => {
+      const prims = read("../src/tokens/primitives.css");
+      const escaped = value.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+
+      expect(prims).toMatch(new RegExp(`${token}:\\s*${escaped};`));
+
+      for (const f of files) {
+        const text = read(`../src/${f}`);
+
+        expect(text, f).not.toMatch(literal);
+        expect(text, f).toContain(`var(${token})`);
+      }
+    },
+  );
 });

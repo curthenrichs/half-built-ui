@@ -23,7 +23,7 @@
     border: var(--stroke) solid var(--rule);
     transition:
       var(--transition),
-      bottom 0.2s ease;
+      bottom var(--transition-dock);
   }
 
   a.scroll-top:hover {

@@ -61,8 +61,8 @@ const { entries, class: className, label = "Palette" } = Astro.props;
 <style>
   .palette-chip {
     display: inline-block;
-    width: 18px;
-    height: 18px;
+    width: var(--control-sm);
+    height: var(--control-sm);
     border: var(--stroke) solid var(--rule);
     vertical-align: middle;
   }
