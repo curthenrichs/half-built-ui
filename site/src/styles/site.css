@@ -133,6 +133,72 @@
     min-width: 11em;
   }
 
+  /* The Used for column holds sentences: on a phone the table scrolls
+     rather than squeezing it to a word a line. */
+  .demo-pattern-table td:nth-child(3),
+  .demo-pattern-table th:nth-child(3) {
+    min-width: 16em;
+  }
+
+  /* The primitives ledger: each value beside a swatch of itself, on one
+     line, so the alpha values do not wrap and stretch their rows (the
+     table scrolls sideways instead). */
+  .demo-primitives td {
+    white-space: nowrap;
+  }
+
+  .demo-swatch-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .demo-swatch {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: var(--stroke) solid var(--rule);
+  }
+
+  .demo-meter {
+    margin: 0;
+  }
+
+  .demo-meter figcaption {
+    margin-top: 4px;
+  }
+
+  .demo-pattern-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .demo-pattern-row .press-box,
+  .demo-pattern-table .button-row .press-box,
+  .demo-pattern-join .field-join-button {
+    padding: 4px 8px;
+    font-size: var(--font-size-xs);
+  }
+
+  .demo-pattern-box {
+    padding: 6px 10px;
+  }
+
+  .demo-pattern-stage {
+    position: relative;
+    min-height: 40px;
+  }
+
+  .demo-pattern-join {
+    max-width: 14em;
+  }
+
+  .demo-pattern-choices {
+    margin: 0;
+    padding: 4px 10px;
+  }
+
   /* The straddle specimen: room above for the label and an empty box
      under it. */
   .demo-straddle-specimen {

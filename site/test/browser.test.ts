@@ -28,7 +28,7 @@ import {
   desktopPage,
   phonePage,
 } from "@half-built/tooling/test-kit/browser-server.ts";
-import { SECTIONS } from "../src/data/sections";
+import { SECTIONS, SECTION_TOC } from "../src/data/sections";
 import { SITE_NAME } from "../src/data/site";
 import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
 import { PALETTE_STORAGE_KEY } from "../src/lib/palette-key";
@@ -2734,12 +2734,18 @@ describe.skipIf(!enabled)("browser suite", () => {
       els.map((el) => el.getAttribute("href") ?? ""),
     );
 
-    expect(hrefs).toEqual(SECTIONS.map((s) => `#${s.id}`));
+    /* The sections, with Components' groups nested under it. */
+    const ids = SECTION_TOC.flatMap((s) => [
+      s.id,
+      ...s.children.map((c) => c.id),
+    ]);
+
+    expect(hrefs).toEqual(ids.map((id) => `#${id}`));
 
     const missing = await p.evaluate(
-      (ids: string[]) =>
-        ids.filter((id) => document.getElementById(id) === null),
-      SECTIONS.map((s) => s.id),
+      (all: string[]) =>
+        all.filter((id) => document.getElementById(id) === null),
+      ids,
     );
 
     expect(

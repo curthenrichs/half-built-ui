@@ -1,11 +1,17 @@
 ---
-interface Props {
+import type { HTMLAttributes } from "astro/types";
+
+/* Any other attribute (data-*, aria-*, id, disabled) passes through to
+   the rendered button or link. */
+type Props = {
   variant?: "plain" | "shaded" | "accent-1" | "accent-2";
   size?: "md" | "lg";
   href?: string;
   type?: "button" | "submit";
   class?: string;
-}
+} & Omit<HTMLAttributes<"button">, "type" | "class">;
+
+const props: Props = Astro.props;
 
 const {
   variant = "plain",
@@ -13,7 +19,8 @@ const {
   href,
   type = "button",
   class: className,
-} = Astro.props;
+  ...rest
+} = props;
 
 const classes = [
   "button",
@@ -27,9 +34,13 @@ const classes = [
 ---
 
 {href ? (
-  <a class:list={[...classes, className]} href={href}><slot /></a>
+  <a class:list={[...classes, className]} href={href} {...rest}><slot /></a>
 ) : (
-  <button class:list={[...classes, className]} type={type}><slot /></button>
+  <button
+    class:list={[...classes, className]}
+    type={type}
+    {...rest}
+  ><slot /></button>
 )}
 
 <style>

@@ -3,7 +3,7 @@ import { Code } from "astro:components";
 import Base from "../layouts/Base.astro";
 import Rail from "../components/Rail.astro";
 import Toc from "@half-built/astro/components/Toc.astro";
-import { SECTION_TOC } from "../data/sections";
+import { SECTION_TOC, componentGroup } from "../data/sections";
 import Imports from "../components/Imports.astro";
 import EditorNote from "@half-built/astro/content/EditorNote.astro";
 import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
@@ -176,9 +176,31 @@ const linkListItems: LinkListItem[] = [
 ];
 
 const tokenEntries = [
-  { role: "--ink", token: "--ink", note: "Body text and rules" },
   { role: "--surface", token: "--surface", note: "The page ground" },
+  { role: "--ink", token: "--ink", note: "Body text and rules" },
   { role: "--rule", token: "--rule", note: "Borders and frames" },
+  {
+    role: "--on-ink",
+    token: "--on-ink",
+    note: "Text on an ink fill, such as a held press box",
+  },
+  {
+    role: "--ink-muted",
+    token: "--ink-muted",
+    note: "Quiet text: hints, captions, placeholders",
+  },
+  {
+    role: "--band",
+    token: "--band",
+    note: "Light bands: the meter and slider tracks, the loading frame",
+  },
+  { role: "--hairline", token: "--hairline", note: "Faint dividers" },
+  {
+    role: "--divider-faint",
+    token: "--divider-faint",
+    note: "The faintest dividers",
+  },
+  { role: "--well", token: "--well", note: "The ground inside a text field" },
   { role: "--accent-1", token: "--accent-1", note: "Accent 1 lines and fills" },
   {
     role: "--accent-1-ink",
@@ -192,9 +214,27 @@ const tokenEntries = [
     note: "Accent 2 as readable text",
   },
   {
+    role: "--on-accent-1",
+    token: "--on-accent-1",
+    note: "Text on an accent 1 fill",
+  },
+  {
+    role: "--on-accent-2",
+    token: "--on-accent-2",
+    note: "Text on an accent 2 fill, and selected text",
+  },
+  {
     role: "--error-ink",
     token: "--error-ink",
-    note: "The error callout's line and label",
+    note: "Error text and the invalid field's rule",
+  },
+  { role: "--code-bg", token: "--code-bg", note: "The code block's ground" },
+  { role: "--code-fg", token: "--code-fg", note: "Plain text in code" },
+  { role: "--code-line", token: "--code-line", note: "The code block's rules" },
+  {
+    role: "--code-token-keyword",
+    token: "--code-token-keyword",
+    note: "Keywords in code",
   },
   {
     role: "--code-token-function",
@@ -205,6 +245,66 @@ const tokenEntries = [
     role: "--code-token-string",
     token: "--code-token-string",
     note: "Strings and constants in code",
+  },
+  {
+    role: "--code-token-comment",
+    token: "--code-token-comment",
+    note: "Comments in code",
+  },
+  {
+    role: "--veil",
+    token: "--veil",
+    note: "The veil over the page behind a modal",
+  },
+  {
+    role: "--mat-line",
+    token: "--mat-line",
+    note: "The lightbox viewbox's mat",
+  },
+  {
+    role: "--track-x",
+    token: "--track-x",
+    note: "The path player's first track",
+  },
+  {
+    role: "--track-y",
+    token: "--track-y",
+    note: "The path player's second track",
+  },
+  {
+    role: "--track-z",
+    token: "--track-z",
+    note: "The path player's third track",
+  },
+  {
+    role: "--panel-bg",
+    token: "--panel-bg",
+    note: "The subscribe panel's ground",
+  },
+  {
+    role: "--panel-ink",
+    token: "--panel-ink",
+    note: "Text on the subscribe panel",
+  },
+  {
+    role: "--panel-rule",
+    token: "--panel-rule",
+    note: "Rules on the subscribe panel",
+  },
+  {
+    role: "--panel-error",
+    token: "--panel-error",
+    note: "Error text on the subscribe panel",
+  },
+  {
+    role: "--panel-ring",
+    token: "--panel-ring",
+    note: "The subscribe field's click highlight",
+  },
+  {
+    role: "--focus-ring",
+    token: "--focus-ring",
+    note: "The keyboard focus ring",
   },
 ];
 
@@ -596,7 +696,13 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h3>Pagination</h3>
+            <h3 id={componentGroup("navigation").id}>
+              {componentGroup("navigation").title}
+            </h3>
+          </div>
+
+          <div class="prose">
+            <h4 id="pagination">Pagination</h4>
             <p>
               Pagination is the numbered row at the bottom of an archive page.
               It renders nothing when there is only one page.
@@ -605,7 +711,7 @@ const npmPackages = [
           <Pagination current={2} total={4} base="#" />
 
           <div class="prose">
-            <h3>Post navigation</h3>
+            <h4 id="post-navigation">Post navigation</h4>
             <p>
               PostNavigation is the pair of links at the end of a post. The
               newer post is on the left and the older post is on the right. This
@@ -615,7 +721,15 @@ const npmPackages = [
           <PostNavigation prev={prevPost} next={nextPost} />
 
           <div class="prose">
-            <h3>Link list widget and Widget</h3>
+            <h3 id={componentGroup("widgets").id}>
+              {componentGroup("widgets").title}
+            </h3>
+          </div>
+
+          <div class="prose">
+            <h4 id="link-list-widget-and-widget">
+              Link list widget and Widget
+            </h4>
             <p>
               Widget is a heading above arbitrary content. LinkListWidget is a
               Widget filled with a list of links and their counts.
@@ -632,7 +746,7 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h3>Stat ledger</h3>
+            <h4 id="stat-ledger">Stat ledger</h4>
             <p>
               StatLedger sets a few figures side by side in one ruled box, a
               label over each value. One figure can take the accent. It is a
@@ -650,7 +764,7 @@ const npmPackages = [
           />
 
           <div class="prose">
-            <h3>Meter</h3>
+            <h4 id="meter">Meter</h4>
             <p>
               Meter is a segmented bar that shows a count against its total. It
               needs no script, and a screen reader announces it as a meter with
@@ -660,95 +774,56 @@ const npmPackages = [
             </p>
           </div>
           <div class="demo-meter-stack">
-            <Meter label="Sample progress" value={3} max={10} />
-            <Meter
-              label="Sample overshoot"
-              value={14}
-              max={10}
-              valueText="Over the top"
-            />
-            <Meter label="Sample empty total" value={5} max={0} segments={4} />
-            <Meter label="Sample smooth" value={7} max={10} segments={0} />
-            <Meter label="Sample missing value" value={Number.NaN} max={10} />
+            <figure class="demo-meter">
+              <Meter label="Sample progress" value={3} max={10} />
+              <figcaption class="caption">
+                3 of 10, in the default 10 segments.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample overshoot"
+                value={14}
+                max={10}
+                valueText="Over the top"
+              />
+              <figcaption class="caption">
+                14 of 10 stops at the end and reads "Over the top".
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample empty total"
+                value={5}
+                max={0}
+                segments={4}
+              />
+              <figcaption class="caption">
+                A total of 0 reads as empty, here in 4 segments.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter label="Sample smooth" value={7} max={10} segments={0} />
+              <figcaption class="caption">
+                7 of 10 with segments set to 0: a plain bar.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter label="Sample missing value" value={Number.NaN} max={10} />
+              <figcaption class="caption">
+                A missing value reads as empty.
+              </figcaption>
+            </figure>
           </div>
 
           <div class="prose">
-            <h3>Popout</h3>
-            <p>
-              Popout holds a short note behind a cell in a data table. It is for
-              detail that is worth keeping but does not need its own column. On
-              a wide screen it opens below its trigger, or above it when there
-              is no room below. It closes automatically when the trigger scrolls
-              out of view, when keyboard focus leaves it, or when the window
-              crosses into phone width. On a phone it opens as a sheet from the
-              bottom of the screen, with the row name as its caption. The layout
-              loads <code>popout.css</code> and calls <code>mountPopouts</code>
-              once.
-            </p>
-            <section class="table-scroll" tabindex="0" aria-label="Popout demo">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Row</th>
-                    <th>Value</th>
-                    <th>Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Row one</td>
-                    <td>42</td>
-                    <td>
-                      <Popout label="Row one" id="demo-popout-1">
-                        A note can contain a
-                        <a
-                          href="https://www.npmjs.com/package/@half-built/astro"
-                          >link</a
-                        >
-                        and <code>inline code</code>.
-                      </Popout>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Row two</td>
-                    <td>7</td>
-                    <td>
-                      <Popout label="Row two" id="demo-popout-2">
-                        Only one popout is open at a time. Opening this one
-                        closes the other.
-                      </Popout>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Row three</td>
-                    <td>19</td>
-                    <td></td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-            <div class="demo-popout-sample">
-              <CodeBlock>
-                <Code
-                  code={popoutLayoutSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-              <CodeBlock>
-                <Code
-                  code={popoutMarkupSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-            </div>
+            <h3 id={componentGroup("media").id}>
+              {componentGroup("media").title}
+            </h3>
           </div>
 
           <div class="prose">
-            <h3>Path player</h3>
+            <h4 id="path-player">Path player</h4>
             <p>
               The path player opens in the plate modal and adds playback
               controls and a timeline. The caller supplies the samples, the
@@ -774,7 +849,7 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h3>Plate frame</h3>
+            <h4 id="plate-frame">Plate frame</h4>
             <p>
               The plate frame puts the plate modal's frame around content on the
               page. The button in its corner opens that content full size in the
@@ -816,25 +891,7 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h3>Consent banner</h3>
-            <p>
-              The consent banner asks once, with Essential only and All cookies
-              as equal choices, and links to the cookies page. It is sticky at
-              the bottom of the window and settles below the footer at the end
-              of the page. While it shows, its height lifts the scroll-to-top
-              button and the palette knob.
-            </p>
-            <p>
-              <button
-                type="button"
-                class="press-box demo-consent-open"
-                data-consent-open
-              >
-                Show the consent banner
-              </button>
-            </p>
-
-            <h3>YouTube embed</h3>
+            <h4 id="youtube-embed">YouTube embed</h4>
             <p>
               The YouTube embed shows one YouTube video. Nothing loads from
               Google until All cookies is chosen in the consent banner. Until
@@ -851,6 +908,7 @@ const npmPackages = [
               title="Sample video, 16:9"
               caption="A 16:9 spot."
               cookiesHref="/cookies/"
+              class="demo-yt-narrow"
             />
             <YouTubeEmbed
               id="j5a0jTc9S10"
@@ -887,7 +945,83 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h3>Subscribe</h3>
+            <h4 id="gallery">Gallery</h4>
+            <Gallery
+              columns={3}
+              caption="Three placeholder images in a bracket frame."
+            >
+              <GalleryImage
+                src={placeholderSquare}
+                alt="Placeholder geometric figure, one"
+                caption="Image one"
+              />
+              <GalleryImage
+                src={placeholderSquare}
+                alt="Placeholder geometric figure, two"
+                caption="Image two"
+              />
+              <GalleryImage
+                src={placeholderSquare}
+                alt="Placeholder geometric figure, three"
+                caption="Image three"
+              />
+            </Gallery>
+          </div>
+
+          <div class="prose">
+            <h4 id="blog-image">Blog image</h4>
+            <BlogImage
+              src={placeholderWideRaster}
+              alt="Wide placeholder image"
+              caption="A full-width figure with a caption and the AI Art badge."
+              badges={[GENAI_BADGE]}
+            />
+            <BlogImage
+              src={placeholderSquare}
+              alt="Square placeholder image"
+              caption="A narrow figure, capped at 495px wide."
+              narrow
+            />
+            <figure class="demo-img-loading-figure">
+              <span class="img-frame demo-img-loading"></span>
+              <figcaption class="caption">
+                SmartImage shows this frame while its image downloads. Here it
+                is held on for the demo.
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="prose">
+            <h4 id="media-text">Media text</h4>
+            <MediaText src={placeholderWide} alt="Wide placeholder image">
+              <p>
+                MediaText puts media on one side and prose on the other. This is
+                the caption slot. It holds a short paragraph rather than a
+                single line. On a phone the image stacks above the prose, which
+                is centered like a figure caption.
+              </p>
+            </MediaText>
+            <MediaText
+              src={placeholderSquare}
+              alt="Square placeholder image"
+              mediaSide="right"
+              natural
+            >
+              <p>
+                The natural variant shows the image at its own size instead of
+                filling its side.
+              </p>
+            </MediaText>
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("forms").id}>
+              {componentGroup("forms").title}
+            </h3>
+          </div>
+
+          <div class="prose">
+            <h4 id="subscribe">Subscribe</h4>
             <p>
               Subscribe is a standard form with a method and an action, so it
               submits with JavaScript turned off. Its text is in named slots and
@@ -908,7 +1042,7 @@ const npmPackages = [
           </Subscribe>
 
           <div class="prose">
-            <h3>Button</h3>
+            <h4 id="button">Button</h4>
             <p>Button has four variants and two sizes.</p>
             <p class="button-row">
               <Button variant="plain">Plain</Button>
@@ -922,8 +1056,10 @@ const npmPackages = [
                 >Centered call to action</Button
               >
             </p>
+          </div>
 
-            <h3>Radio and checkbox</h3>
+          <div class="prose">
+            <h4 id="radio-and-checkbox">Radio and checkbox</h4>
             <p>
               A label with the <code>choice</code> class draws the radio or
               checkbox it wraps as an ink ring with an accent mark. The radio is
@@ -958,8 +1094,10 @@ const npmPackages = [
                 </label>
               </fieldset>
             </div>
+          </div>
 
-            <h3>Form fields</h3>
+          <div class="prose">
+            <h4 id="form-fields">Form fields</h4>
             <p>
               Field draws a text field, dropdown, text area, file picker or
               color picker in the same square box as the search field, and a
@@ -1050,8 +1188,35 @@ const npmPackages = [
                 transformers={[codeVars]}
               />
             </CodeBlock>
+          </div>
 
-            <h3>Callout</h3>
+          <div class="prose">
+            <h3 id={componentGroup("feedback").id}>
+              {componentGroup("feedback").title}
+            </h3>
+          </div>
+
+          <div class="prose">
+            <h4 id="consent-banner-demo">Consent banner</h4>
+            <p>
+              The consent banner asks once, with Essential only and All cookies
+              as equal choices, and links to the cookies page. It is sticky at
+              the bottom of the window and settles below the footer at the end
+              of the page. While it shows, its height lifts the scroll-to-top
+              button and the palette knob.
+            </p>
+            <p>
+              <Button
+                variant="accent-1"
+                class="demo-consent-open"
+                data-consent-open
+                >Show the consent banner</Button
+              >
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="callout">Callout</h4>
             <p>
               Callout sets a passage apart from the body text. It is used for
               caveats and warnings the reader should not skip. The type sets the
@@ -1072,8 +1237,10 @@ const npmPackages = [
               >A success callout in the second accent.</Callout
             >
             <Callout type="error">An error callout in red.</Callout>
+          </div>
 
-            <h3>Editor's note</h3>
+          <div class="prose">
+            <h4 id="editors-note">Editor's note</h4>
             <p>
               EditorNote is a note to the author that only renders on a dev
               server. A production build outputs nothing for it, so it can stay
@@ -1084,8 +1251,91 @@ const npmPackages = [
               >A demo note, forced visible. It is the only component in the
               system with a dashed rule.</EditorNote
             >
+          </div>
 
-            <h3>Author box</h3>
+          <div class="prose">
+            <h3 id={componentGroup("content-blocks").id}>
+              {componentGroup("content-blocks").title}
+            </h3>
+          </div>
+
+          <div class="prose">
+            <h4 id="popout">Popout</h4>
+            <p>
+              Popout holds a short note behind a cell in a data table. It is for
+              detail that is worth keeping but does not need its own column. On
+              a wide screen it opens below its trigger, or above it when there
+              is no room below. It closes automatically when the trigger scrolls
+              out of view, when keyboard focus leaves it, or when the window
+              crosses into phone width. On a phone it opens as a sheet from the
+              bottom of the screen, with the row name as its caption. The layout
+              loads <code>popout.css</code> and calls <code>mountPopouts</code>
+              once.
+            </p>
+            <section class="table-scroll" tabindex="0" aria-label="Popout demo">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Row</th>
+                    <th>Value</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Row one</td>
+                    <td>42</td>
+                    <td>
+                      <Popout label="Row one" id="demo-popout-1">
+                        A note can contain a
+                        <a
+                          href="https://www.npmjs.com/package/@half-built/astro"
+                          >link</a
+                        >
+                        and <code>inline code</code>.
+                      </Popout>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Row two</td>
+                    <td>7</td>
+                    <td>
+                      <Popout label="Row two" id="demo-popout-2">
+                        Only one popout is open at a time. Opening this one
+                        closes the other.
+                      </Popout>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Row three</td>
+                    <td>19</td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+            <div class="demo-popout-sample">
+              <CodeBlock>
+                <Code
+                  code={popoutLayoutSample}
+                  lang="astro"
+                  theme={codeTheme}
+                  transformers={[codeVars]}
+                />
+              </CodeBlock>
+              <CodeBlock>
+                <Code
+                  code={popoutMarkupSample}
+                  lang="astro"
+                  theme={codeTheme}
+                  transformers={[codeVars]}
+                />
+              </CodeBlock>
+            </div>
+          </div>
+
+          <div class="prose">
+            <h4 id="author-box">Author box</h4>
             <p>
               AuthorBox credits the author of a post. It shows the author's name
               as a link and a short bio, under a boxed label on its top rule.
@@ -1103,8 +1353,12 @@ const npmPackages = [
               url="/"
               bio="Placeholder bio text that runs long on purpose, standing in for an author who wrote more than a line or two about themselves, so the box shows how a long biography wraps at a narrow width without widening the column."
             />
+          </div>
 
-            <h3>When published and Post link</h3>
+          <div class="prose">
+            <h4 id="when-published-and-post-link">
+              When published and Post link
+            </h4>
             <p>
               Both components take the site's post collection as a prop and do
               not read any content themselves. <code>PostLink</code> resolves a
@@ -1155,16 +1409,20 @@ const npmPackages = [
                 This fallback stands in while the draft is unpublished.
               </p>
             </WhenPublished>
+          </div>
 
-            <h3>Group</h3>
+          <div class="prose">
+            <h4 id="group">Group</h4>
             <Group
               ><p>
                 Group is a boxed prose container. It uses the same box as
                 Callout without the label or tint.
               </p></Group
             >
+          </div>
 
-            <h3>Code block</h3>
+          <div class="prose">
+            <h4 id="code-block">Code block</h4>
             <CodeBlock filename="example.py">
               <Code
                 code={codeSample}
@@ -1173,18 +1431,24 @@ const npmPackages = [
                 transformers={[codeVars]}
               />
             </CodeBlock>
+          </div>
 
-            <h3>Spacer</h3>
+          <div class="prose">
+            <h4 id="spacer">Spacer</h4>
             <p>A fixed-height spacer sits below this paragraph.</p>
             <Spacer size={60} />
             <p>Normal flow resumes here, after the spacer.</p>
+          </div>
 
-            <h3>Quote</h3>
+          <div class="prose">
+            <h4 id="quote">Quote</h4>
             <Quote by="Demo Author" when="2026"
               >A quoted line, with an attribution footer.</Quote
             >
+          </div>
 
-            <h3>Walkthrough and Step</h3>
+          <div class="prose">
+            <h4 id="walkthrough-and-step">Walkthrough and Step</h4>
             <Walkthrough numbered>
               <Step src={placeholderSquare} alt="Placeholder step photo, one"
                 >First step. One placeholder photo beside its text.</Step
@@ -1196,70 +1460,6 @@ const npmPackages = [
                 image.</Step
               >
             </Walkthrough>
-
-            <h3>Gallery</h3>
-            <Gallery
-              columns={3}
-              caption="Three placeholder images in a bracket frame."
-            >
-              <GalleryImage
-                src={placeholderSquare}
-                alt="Placeholder geometric figure, one"
-                caption="Image one"
-              />
-              <GalleryImage
-                src={placeholderSquare}
-                alt="Placeholder geometric figure, two"
-                caption="Image two"
-              />
-              <GalleryImage
-                src={placeholderSquare}
-                alt="Placeholder geometric figure, three"
-                caption="Image three"
-              />
-            </Gallery>
-
-            <h3>Blog image</h3>
-            <BlogImage
-              src={placeholderWideRaster}
-              alt="Wide placeholder image"
-              caption="A full-width figure with a caption and the AI Art badge."
-              badges={[GENAI_BADGE]}
-            />
-            <BlogImage
-              src={placeholderSquare}
-              alt="Square placeholder image"
-              caption="A narrow figure, capped at 495px wide."
-              narrow
-            />
-            <figure class="demo-img-loading-figure">
-              <span class="img-frame demo-img-loading"></span>
-              <figcaption class="caption">
-                SmartImage shows this frame while its image downloads. Here it
-                is held on for the demo.
-              </figcaption>
-            </figure>
-
-            <h3>Media text</h3>
-            <MediaText src={placeholderTall} alt="Tall placeholder image">
-              <p>
-                MediaText puts media on one side and prose on the other. This is
-                the caption slot. It holds a short paragraph rather than a
-                single line. On a phone the image stacks above the prose, which
-                is centered like a figure caption.
-              </p>
-            </MediaText>
-            <MediaText
-              src={placeholderSquare}
-              alt="Square placeholder image"
-              mediaSide="right"
-              natural
-            >
-              <p>
-                The natural variant shows the image at its own size instead of
-                filling its side.
-              </p>
-            </MediaText>
           </div>
         </section>
 
@@ -1340,7 +1540,7 @@ const npmPackages = [
               tabindex="0"
               aria-label="Color primitives"
             >
-              <table>
+              <table class="demo-primitives">
                 <thead>
                   <tr>
                     <th>Family</th>
@@ -1351,7 +1551,19 @@ const npmPackages = [
                   {rampRows.map((row) => <tr>
                     <td>{row.family}</td>
                     {row.cells.map((cell) => <td>
-                      {cell ? <code>{cell}</code> : ""}
+                      {cell ? (
+                        <span class="demo-swatch-cell">
+                          <span
+                            class="demo-swatch"
+                            data-swatch
+                            aria-hidden="true"
+                            style={`background-color:${cell}`}
+                          ></span>
+                          <code>{cell}</code>
+                        </span>
+                      ) : (
+                        ""
+                      )}
                     </td>)}
                   </tr>)}
                 </tbody>
@@ -1443,7 +1655,10 @@ const npmPackages = [
                         >
                       </div>
                     </td>
-                    <td><code>.boxed-label-straddle</code></td>
+                    <td>
+                      <code>.boxed-label-straddle</code
+                      ><br /><code>.boxed-label-straddle-compact</code>
+                    </td>
                     <td>
                       Boxed label centered on its box's top rule. Used for the
                       editor note, callout, and author box labels, and in its
@@ -1486,6 +1701,235 @@ const npmPackages = [
                       a quote.
                     </td>
                   </tr>
+                  <tr>
+                    <td>
+                      <span class="demo-pattern-row"
+                        ><button type="button" class="press-box">Press</button
+                        ><button
+                          type="button"
+                          class="press-box press-box-shaded"
+                        >
+                          Shaded
+                        </button
+                        ><button
+                          type="button"
+                          class="press-box press-box-accent press-box-accent-1"
+                        >
+                          Accent
+                        </button></span
+                      >
+                    </td>
+                    <td>
+                      <code>.press-box</code><br /><code>.press-box-shaded</code
+                      ><br /><code>.press-box-accent</code
+                      ><br /><code>.press-box-accent-1</code
+                      ><br /><code>.press-box-accent-2</code>
+                    </td>
+                    <td>
+                      Bordered light box that inverts to ink while held. The
+                      shaded box sits on a light ink ground, and the accent box
+                      wears an accent's line, ink and tint. Button renders all
+                      of them.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="button-row"
+                        ><button type="button" class="press-box">One</button
+                        ><button type="button" class="press-box">
+                          Two
+                        </button></span
+                      >
+                    </td>
+                    <td>
+                      <code>.button-row</code
+                      ><br /><code>.button-row-center</code>
+                    </td>
+                    <td>
+                      A wrapping row of buttons with a 10px gap. The center
+                      modifier centers a single call to action.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="bracket-frame demo-pattern-box">Frame</div>
+                    </td>
+                    <td><code>.bracket-frame</code></td>
+                    <td>
+                      Top and bottom rules with edge verticals that fade through
+                      the middle. The layout's signature enclosure.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="rule-box demo-pattern-box">Box</div>
+                    </td>
+                    <td><code>.rule-box</code></td>
+                    <td>
+                      A plain bordered box at frame padding. Used for Group and
+                      the box under Callout.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="rule-box tint-overlay demo-pattern-box">
+                        Tint
+                      </div>
+                    </td>
+                    <td><code>.tint-overlay</code></td>
+                    <td>
+                      Fills the element with ink at low opacity, without a
+                      second color. Used for the current nav item and the footer
+                      bar.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="demo-pattern-stage">
+                        <span class="draft-stamp">Draft</span>
+                      </div>
+                    </td>
+                    <td><code>.draft-stamp</code></td>
+                    <td>
+                      The accent DRAFT overlay on a post's hero and its archive
+                      card, shown only in draft preview builds.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <nav class="back-link" aria-label="Back link sample">
+                        <a href="#components">Back to Components</a>
+                      </nav>
+                    </td>
+                    <td><code>.back-link</code></td>
+                    <td>The return-to-parent link under posts and pages.</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="field-join demo-pattern-join">
+                        <input
+                          class="field-join-input"
+                          type="search"
+                          aria-label="Joined field sample"
+                          placeholder="Search"
+                        /><button
+                          type="button"
+                          class="field-join-button press-box press-box-shaded"
+                        >
+                          Go
+                        </button>
+                      </div>
+                    </td>
+                    <td>
+                      <code>.field-join</code
+                      ><br /><code>.field-join-input</code
+                      ><br /><code>.field-join-button</code>
+                    </td>
+                    <td>
+                      A text entry and its button fused into one bordered box.
+                      Used for the search and subscribe forms.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <fieldset class="choice-set demo-pattern-choices">
+                        <legend>Choice</legend>
+                        <label class="choice"
+                          ><input
+                            type="radio"
+                            name="demo-pattern-choice"
+                            checked
+                          />
+                          Radio</label
+                        ><label class="choice"
+                          ><input type="checkbox" checked /> Checkbox</label
+                        >
+                      </fieldset>
+                    </td>
+                    <td><code>.choice-set</code><br /><code>.choice</code></td>
+                    <td>
+                      The house radio and checkbox, worn by the label that wraps
+                      each input, and the fieldset that groups them.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="field">
+                        <label class="field-label" for="demo-pattern-field"
+                          >Label</label
+                        ><span class="field-hint">Hint</span
+                        ><input
+                          class="field-input"
+                          id="demo-pattern-field"
+                          type="text"
+                          placeholder="Text"
+                        /><span class="field-error">Error</span>
+                      </div>
+                    </td>
+                    <td>
+                      <code>.field</code><br /><code>.field-label</code
+                      ><br /><code>.field-hint</code
+                      ><br /><code>.field-error</code
+                      ><br /><code>.field-input</code
+                      ><br /><code>.field-select</code
+                      ><br /><code>.field-textarea</code
+                      ><br /><code>.field-file</code
+                      ><br /><code>.field-color</code>
+                    </td>
+                    <td>
+                      Form fields: the label, hint and error stack, and each
+                      control in the joined field's box standing alone. Field
+                      renders them.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <input
+                        class="field-range field-range-segmented"
+                        type="range"
+                        min="0"
+                        max="4"
+                        value="2"
+                        aria-label="Slider sample"
+                      />
+                    </td>
+                    <td>
+                      <code>.field-range</code
+                      ><br /><code>.field-range-segmented</code>
+                    </td>
+                    <td>
+                      The slider, drawn as Meter's bar with a square knob. The
+                      segmented modifier adds Meter's ticks.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <a href="#plate-frame">See Plate frame</a>
+                    </td>
+                    <td>
+                      <code>.plate-frame</code
+                      ><br /><code>.plate-frame-plate</code
+                      ><br /><code>.plate-frame-corner</code>
+                    </td>
+                    <td>
+                      The plate modal's frame inline, with a corner box that
+                      opens the content full size.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <a href="#blog-image">See Blog image</a>
+                    </td>
+                    <td>
+                      <code>.img-frame</code><br /><code>.img-loading</code
+                      ><br /><code>.img-loading-prompt</code
+                      ><br /><code>.img-loading-dots</code>
+                    </td>
+                    <td>
+                      The image loading state: the bracket frame and its loading
+                      line while an image downloads.
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </section>
@@ -1519,7 +1963,15 @@ const npmPackages = [
 
   /* The pinned loading specimen stands in for a wide image's box. */
   .demo-img-loading-figure {
-    margin: 20px 0;
+    max-width: 495px;
+    margin: 20px auto;
+  }
+
+  /* The 16:9 spot at the narrow figure's width, so the demo shows the
+     shape without a full-column video box. */
+  :global(.demo-yt-narrow) {
+    max-width: 495px;
+    margin-inline: auto;
   }
 
   .demo-img-loading {

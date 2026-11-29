@@ -8,7 +8,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test:browser": "vitest run test/browser.test.ts test/html.test.ts test/engines.test.ts",
+    "test:browser": "vitest run test/browser.test.ts test/html.test.ts test/engines.test.ts test/demo-coverage.test.ts",
     "check": "astro check"
   },
   "dependencies": {
