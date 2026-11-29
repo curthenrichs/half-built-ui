@@ -4504,17 +4504,17 @@ describe.skipIf(!enabled)("browser suite", () => {
       }
     }
 
-    it("the plain-markup fields wear the house box, light and dark", async () => {
+    it("the fields wear the house box, light and dark", async () => {
       const p = await open();
 
       for (const theme of ["light", "dark"] as const) {
         await setTheme(p, theme);
 
-        const all = await fieldLooks(p, ".demo-fields-plain");
+        const all = await fieldLooks(p, ".demo-fields");
 
         expectHouseFields(all, theme);
 
-        expect(await fieldTexts(p, ".demo-fields-plain"), theme).toEqual({
+        expect(await fieldTexts(p, ".demo-fields"), theme).toEqual({
           label: true,
           hint: true,
           error: true,
@@ -4522,33 +4522,10 @@ describe.skipIf(!enabled)("browser suite", () => {
       }
     });
 
-    it("the Field component's controls wear the same house box, light and dark", async () => {
-      const p = await open();
-
-      for (const theme of ["light", "dark"] as const) {
-        await setTheme(p, theme);
-
-        expectHouseFields(
-          await fieldLooks(p, ".demo-fields-component"),
-          `Field ${theme}`,
-        );
-
-        expect(
-          await fieldTexts(p, ".demo-fields-component"),
-          `Field ${theme}`,
-        ).toEqual({ label: true, hint: true, error: true });
-      }
-    });
-
-    /* Field writes the wiring a screen reader needs: each control named
-       by exactly one label, described by its hint and then its error,
-       marked invalid when it has an error, and "(required)" in a
-       required label's text. Read from the served page, which is the
-       built markup with nothing added by script. */
     it("Field wires labels, hints, errors and required", async () => {
       const p = await open();
 
-      const facts = await p.$eval(".demo-fields-component", (root) => {
+      const facts = await p.$eval(".demo-fields", (root) => {
         const controls = [
           ...root.querySelectorAll(".field :is(input, select, textarea)"),
         ];
@@ -4657,7 +4634,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       const p = await open();
 
       const opacities = await p.$$eval(
-        ".demo-fields-plain :is(.field-input, .field-select, .field-textarea, .field-file):disabled",
+        ".demo-fields :is(.field-input, .field-select, .field-textarea, .field-file):disabled",
         (els) => els.map((el) => getComputedStyle(el).opacity),
       );
 
@@ -4673,7 +4650,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         features: [{ name: "forced-colors", value: "active" }],
       });
 
-      const look = await p.$eval(".demo-fields-plain .field-select", (el) => {
+      const look = await p.$eval(".demo-fields .field-select", (el) => {
         const cs = getComputedStyle(el);
 
         return { appearance: cs.appearance, border: cs.borderTopStyle };

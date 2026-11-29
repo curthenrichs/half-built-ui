@@ -164,7 +164,10 @@ not loaded; its swap to the full original stays silent.
   alone. `Field.astro` writes the field markup from props and wires the
   label, hint, error and required state; the owner chose classes plus
   the component over either alone. Number spinners stay native, since
-  Firefox cannot restyle them without removing them. Anything a
+  browsers allow hiding them but not restyling them, so they do not
+  match the dropdown's chevron. A house stepper (two buttons and a
+  script) was offered; the owner left them native (2026-11-28). The
+  demo says so. Anything a
   consumer adds without a class falls back to `accent-color:
   var(--accent-1-ink)` in `base/reset.css`, and selected text is
   `--accent-2` with `--on-accent-2` (owner's pick of the second

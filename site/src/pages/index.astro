@@ -340,6 +340,14 @@ import "@half-built/css/path-player.css";
   button.addEventListener("click", () => player.open(button));
 </script>`;
 
+const fieldMarkupSample = `<div class="field">
+  <label class="field-label" for="email">Email</label>
+  <span class="field-hint" id="email-hint">Used only for replies.</span>
+  <input class="field-input" id="email" name="email" type="email"
+    aria-invalid="true" aria-describedby="email-hint email-error" />
+  <span class="field-error" id="email-error">Enter an email address.</span>
+</div>`;
+
 const plateFrameSample = `<div class="plate-frame" data-plate-label="Sample">
   <div class="plate-frame-plate bracket-frame">
     <button type="button" class="icon-box plate-frame-corner" aria-label="Enlarge sample">
@@ -953,121 +961,23 @@ const npmPackages = [
 
             <h3>Form fields</h3>
             <p>
-              The field classes draw text fields, dropdowns, text areas, file
-              pickers and color pickers in the same square box as the search
-              field. A <code>field</code> wrapper stacks the label, an optional
-              hint, the control and an error line. A control with
-              <code>aria-invalid="true"</code> gets a red border. These are
-              written as plain markup.
+              Field draws a text field, dropdown, text area, file picker or
+              color picker in the same square box as the search field, with its
+              label above, an optional hint and an error line. It links the hint
+              and error to the control for screen readers, gives a control with
+              an error a red border, and adds "(required)" to a required field's
+              label. A dropdown's options go inside the component. The number
+              field keeps the browser's own arrows, which do not match the
+              dropdown's chevron: browsers only allow hiding them, not restyling
+              them.
             </p>
-            <div class="demo-fields-plain">
-              <div class="field">
-                <label class="field-label" for="demo-plain-name">Name</label>
-                <span class="field-hint" id="demo-plain-name-hint"
-                  >A hint sits under the label.</span
-                >
-                <input
-                  class="field-input"
-                  id="demo-plain-name"
-                  name="demo-plain-name"
-                  type="text"
-                  placeholder="Sample text"
-                  aria-describedby="demo-plain-name-hint"
-                />
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-email">Email</label>
-                <input
-                  class="field-input"
-                  id="demo-plain-email"
-                  name="demo-plain-email"
-                  type="email"
-                  value="not an address"
-                  aria-invalid="true"
-                  aria-describedby="demo-plain-email-error"
-                />
-                <span class="field-error" id="demo-plain-email-error"
-                  >Sample error. Enter an email address.</span
-                >
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-count">Count</label>
-                <input
-                  class="field-input"
-                  id="demo-plain-count"
-                  name="demo-plain-count"
-                  type="number"
-                  value="3"
-                  min="0"
-                  max="10"
-                />
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-size">Size</label>
-                <select
-                  class="field-select"
-                  id="demo-plain-size"
-                  name="demo-plain-size"
-                >
-                  <option>Small</option>
-                  <option selected>Medium</option>
-                  <option>Large</option>
-                </select>
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-notes">Notes</label>
-                <textarea
-                  class="field-textarea"
-                  id="demo-plain-notes"
-                  name="demo-plain-notes"
-                  rows="3"
-                  placeholder="Longer sample text"
-                ></textarea>
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-file">File</label>
-                <input
-                  class="field-file"
-                  id="demo-plain-file"
-                  name="demo-plain-file"
-                  type="file"
-                />
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-color">Color</label>
-                <input
-                  class="field-color"
-                  id="demo-plain-color"
-                  name="demo-plain-color"
-                  type="color"
-                  value="#3c8cff"
-                />
-              </div>
-              <div class="field">
-                <label class="field-label" for="demo-plain-off">Disabled</label>
-                <input
-                  class="field-input"
-                  id="demo-plain-off"
-                  name="demo-plain-off"
-                  type="text"
-                  value="Cannot be edited"
-                  disabled
-                />
-              </div>
-            </div>
-
-            <p>
-              The Field component writes the same markup from props and links
-              the label, hint and error line to the control for screen readers.
-              A required field adds "(required)" to its label. A dropdown's
-              options go inside the component.
-            </p>
-            <div class="demo-fields-component">
+            <div class="demo-fields">
               <Field
                 label="Full name"
                 name="demo-name"
                 hint="As it should appear on a badge."
                 autocomplete="name"
+                placeholder="Sample text"
                 required
               />
               <Field
@@ -1096,6 +1006,7 @@ const npmPackages = [
                 name="demo-message"
                 type="textarea"
                 rows="4"
+                placeholder="Longer sample text"
               />
               <Field label="Attachment" name="demo-attachment" type="file" />
               <Field
@@ -1104,7 +1015,22 @@ const npmPackages = [
                 type="color"
                 value="#2fbf71"
               />
+              <Field
+                label="Disabled"
+                name="demo-disabled"
+                value="Cannot be edited"
+                disabled
+              />
             </div>
+            <p>Without the component, the same classes go on plain markup:</p>
+            <CodeBlock>
+              <Code
+                code={fieldMarkupSample}
+                lang="html"
+                theme={codeTheme}
+                transformers={[codeVars]}
+              />
+            </CodeBlock>
 
             <h3>Callout</h3>
             <p>

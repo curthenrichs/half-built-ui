@@ -166,7 +166,8 @@ in scoped styles.
   box. The color picker is a flat swatch inside the ink rule. A
   control with `aria-invalid="true"` takes `--error-ink` on its rule,
   and a disabled one drops to half opacity. Number spinners stay
-  native, themed by `color-scheme`. `.field` stacks a `.field-label`
+  native, themed by `color-scheme`; browsers allow hiding them but not
+  restyling them, so they do not match the dropdown's chevron. `.field` stacks a `.field-label`
   (bold), an optional `.field-hint` (muted, small), the control, and a
   `.field-error` line (`--error-ink`, small, bold). `Field.astro` in
   `@half-built/astro` writes this markup with the ARIA wiring.
