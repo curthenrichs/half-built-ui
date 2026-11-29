@@ -32,9 +32,11 @@
     --gray-750: #3a3a3a;
     --gray-400: #9a9a9a;
 
-    /* Brand ramps, the entire third-party theming surface. Family 1 is
-       the ecosystem amber by default, family 2 its cyan complement; the
-       names are hue-neutral because a consumer may override all six.
+    /* Brand ramps, the core of the palette override (with the code kin
+       below and the four code chrome roles; the css README, Theming).
+       Family 1 is the ecosystem amber by default, family 2 its cyan
+       complement; the names are hue-neutral because a consumer may
+       override every stop.
        500 is the base, 700 its AA text ink on the light paper, 600 the
        chart kin, 300 the light kin legible as text on the dark ground.
        The 700 stops also carry the light theme's non-text graphical
