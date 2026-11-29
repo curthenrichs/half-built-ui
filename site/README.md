@@ -19,6 +19,20 @@ It is the reference site at `ui.half-built-robots.com`, live on
 Cloudflare Pages since 2026-09-07. `main` deploys to production and
 `dev` builds the preview.
 
+## Pages and consent
+
+Besides the demo, the site has its own privacy, cookies,
+accessibility and terms pages, linked from the footer's Rules column.
+It adopts the consent banner like any consumer, under the
+`hbui-consent` key, and `/cookies/` holds the settings control and the
+list of everything the site keeps in the browser. The browser suite
+fails if the site writes a storage key that list does not name, so a
+new key means a new entry there.
+
+`src/layouts/Base.astro` mounts the islands the pages use, the
+consent banner, the settings control and the slider fill among them;
+a new island in the packages is demoed only once it is mounted there.
+
 ## Development
 
 From the repo root:

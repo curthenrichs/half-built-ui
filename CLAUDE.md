@@ -89,6 +89,10 @@ local working files, gitignored and never committed.
 - html-validate cannot `extends` the package's JSON preset (upstream
   import-attribute gap); consumers keep a local copy of
   `htmlvalidate.json`.
+  So a component that sets a new inline property (`--meter-*`,
+  `--yt-*`, `--range-segments`) adds it to the preset's
+  `no-inline-style` allowlist and says in its README that local copies
+  need it too; the blog's copy is updated at its pin bump.
 - The css breakpoints are `@custom-media`; consumers wire
   postcss-custom-media plus postcss-global-data fed the breakpoints
   file (recipe in `packages/css/README.md`).
