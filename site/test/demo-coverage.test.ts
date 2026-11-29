@@ -395,6 +395,55 @@ describe.skipIf(!enabled)("demo coverage", () => {
     await p.close();
   });
 
+  /* Bug report (owner, 2026-11-28): groups collapsed at phone width
+     stayed hidden after the window widened to desktop, where they have
+     no toggle. */
+  it("footer groups collapsed on a phone show again at desktop width, and the phone defaults come back", async () => {
+    /* A real window resize, not phonePage: changing Puppeteer's mobile
+       emulation reloads the page, which would hide the bug. */
+    const p = await open();
+
+    await p.setViewport({ width: 390, height: 844 });
+    await p.reload({ waitUntil: "networkidle0" });
+
+    const state = (): Promise<{ open: boolean; linksShown: boolean }[]> =>
+      p.$$eval(".footer-sitemap-collapsible", (ds) =>
+        ds.map((d) => ({
+          open: d.hasAttribute("open"),
+          linksShown: [...d.querySelectorAll("a")].every(
+            (a) => a.getBoundingClientRect().height > 0,
+          ),
+        })),
+      );
+
+    /* Close every group the way a reader would on a phone. */
+    await p.$$eval(".footer-sitemap-collapsible[open]", (ds) => {
+      for (const d of ds) d.removeAttribute("open");
+    });
+
+    expect((await state()).every((g) => !g.open)).toBe(true);
+
+    await p.setViewport({ width: 1440, height: 900 });
+
+    const desk = await state();
+
+    expect(desk.length).toBeGreaterThan(0);
+    expect(desk).toEqual(desk.map(() => ({ open: true, linksShown: true })));
+
+    await p.setViewport({ width: 390, height: 844 });
+
+    const phone = await p.$$eval(".footer-sitemap-collapsible", (ds) =>
+      ds.map((d) => ({
+        open: d.hasAttribute("open"),
+        phoneOpen: d.hasAttribute("data-phone-open"),
+      })),
+    );
+
+    await p.close();
+
+    for (const g of phone) expect(g.open).toBe(g.phoneOpen);
+  });
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 

@@ -110,16 +110,29 @@ const year = new Date().getFullYear();
            script decides layout. Inline so it
            runs before the footer paints; without script the groups stay
            open, which is the graceful state.
-           The value rides define:vars from core/breakpoints.ts. */
-        if (window.matchMedia(`(max-width: ${bpPhoneMax}px)`).matches) {
+           The value rides define:vars from core/breakpoints.ts.
+           Crossing the breakpoint re-applies the state for the new width:
+           desktop has no toggle, so every group opens there, and back on
+           a phone the defaults return (a group closed on a phone stayed
+           hidden on desktop, owner report 2026-11-28). */
+        const phone = window.matchMedia(`(max-width: ${bpPhoneMax}px)`);
+        const applyFooterGroups = (isPhone) => {
           document
-            .querySelectorAll(
-              ".footer-sitemap-collapsible:not([data-phone-open])",
-            )
+            .querySelectorAll(".footer-sitemap-collapsible")
             .forEach((d) => {
-              d.removeAttribute("open");
+              if (!isPhone || d.hasAttribute("data-phone-open")) {
+                d.setAttribute("open", "");
+              } else {
+                d.removeAttribute("open");
+              }
             });
-        }
+        };
+
+        if (phone.matches) applyFooterGroups(true);
+
+        phone.addEventListener("change", (e) => {
+          applyFooterGroups(e.matches);
+        });
       </script>
     </div>
   </div>
