@@ -432,7 +432,8 @@ describe.skipIf(!enabled)("accessibility tree", () => {
 
     expect(level).toMatchObject({
       value: 2,
-      description: "With segments set, the slider shows Meter's ticks.",
+      description:
+        "With segments set, the slider shows Meter's ticks, numbered here.",
     });
 
     await p.focus('.demo-fields input[name="demo-volume"]');
