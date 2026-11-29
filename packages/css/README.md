@@ -273,7 +273,16 @@ in scoped styles.
   at the value's share; Firefox also paints it natively. Add
   `.field-range-segmented` and `--range-segments` (default 10) for
   Meter's ticks over the fill. Forced colors get the system slider
-  back.
+  back. The ticks follow the knob's travel, half a knob in from each
+  end, so each sits at a stop, and none is drawn against the bar's
+  end.
+- `.scale` (with `.scale-knob`): labels under a Meter or a slider. Each
+  `span` sits at `--scale-at`, a fraction of the bar from 0 to 1;
+  `data-edge="start"` and `data-edge="end"` make the end labels hug the
+  bar's edges. `.scale-knob` insets the middle labels by half the
+  slider's knob so they sit under its stops. `Meter.astro` and
+  `Field.astro` render it from their `tickLabels`, `minLabel` and
+  `maxLabel` props.
 
 - `.plate-frame` (with `.plate-frame-plate` and `.plate-frame-corner`):
   the plate modal's frame inline. The outer box takes the modal zone's

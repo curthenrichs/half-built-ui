@@ -641,7 +641,15 @@ It is a `<dl>` and stacks into one column at phone width.
 | `label` | `string` | required | The meter's accessible name. |
 | `segments` | `number` | `10` | The tick count. `0` draws a plain bar with no ticks. |
 | `valueText` | `string` | the clamped value of `max`, such as "3 of 10" | `aria-valuetext`. |
+| `tickLabels` | `boolean` | `false` | Numbers every segment boundary, ends included, in a scale under the bar. Needs `segments`. |
+| `minLabel` | `string` | none | A label under the bar's start, with or without segments. Replaces the 0 when ticks are numbered. |
+| `maxLabel` | `string` | none | A label under the bar's end, with or without segments. Replaces the top number when ticks are numbered. |
 | `class` | `string` | none | Extra class. |
+
+The ticks divide the bar evenly with none drawn against its right end.
+The scale is the `.scale` pattern from `@half-built/css`, rendered
+after the bar and `aria-hidden`, since the meter already carries its
+value; each label sets `--scale-at` inline.
 
 It sets `--meter-fill` and `--meter-segments` inline; the tooling
 html-validate preset allows both. A consumer keeping a local copy of
@@ -667,7 +675,10 @@ sets `aria-invalid="true"`.
 | `hint` | `string` | none | A line under the label, joined to `aria-describedby`. |
 | `error` | `string` | none | A line under the control, joined to `aria-describedby`; sets `aria-invalid="true"`. |
 | `required` | `boolean` | `false` | Adds "(required)" to the label and `required` to the control. |
-| `segments` | `number` | none | For `range` only: Meter's ticks. `0` draws a plain bar, as on Meter. |
+| `segments` | `number` | none | For `range` only: Meter's ticks, placed at the knob's stops. `0` draws a plain bar, as on Meter. |
+| `tickLabels` | `boolean` | `false` | For `range` only: numbers every tick from `min` to `max` (the input's own, default 0 and 100) in a scale under the slider. Needs `segments`. |
+| `minLabel` | `string` | none | For `range` only: a label under the start, with or without segments. |
+| `maxLabel` | `string` | none | For `range` only: a label under the end, with or without segments. |
 | `value` | input value | none | A text area's starting text, and any other control's value. |
 | `class` | `string` | none | Extra class on the wrapper. |
 
@@ -1725,6 +1736,7 @@ and the `ICON_*` strings.
 
 Some components set inline styles: `Meter` (`--meter-fill`,
 `--meter-segments`), `Field` with `segments` (`--range-segments`),
+`Meter` and `Field` scale labels (`--scale-at`),
 `YouTubeEmbed` (`--yt-aspect`, `--yt-ratio`), `Gallery`
 (`--gallery-cols`), `Spacer` (`height`), `CategoryCard`
 (`background-image`), `Palette` (`background-color`), and `PostCard`

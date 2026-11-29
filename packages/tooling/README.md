@@ -229,6 +229,7 @@ highlighting, writes it inline:
 | `--meter-fill` | `Meter` | The filled share, in percent. |
 | `--meter-segments` | `Meter` | The segment tick count. |
 | `--range-segments` | `Field` (`type="range"`) | The slider's tick count (`ticks`). |
+| `--scale-at` | `Meter`, `Field` (`type="range"`) | Where each scale label sits along the bar. |
 | `--yt-aspect` | `YouTubeEmbed` | The frame's aspect ratio, as `w / h`. |
 | `--yt-ratio` | `YouTubeEmbed` | The same ratio as one number, for size math. |
 
