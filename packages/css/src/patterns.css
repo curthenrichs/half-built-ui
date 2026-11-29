@@ -629,17 +629,70 @@
     cursor: pointer;
   }
 
+  /* The ticks follow the knob's travel, half a knob (8px) in from each
+     end, so a tick sits where the knob stops. The tick layer starts 9px
+     in and ends 9px short; its period is (layer + 2px) / segments, the
+     travel divided evenly, so each 2px tick centers on a stop and the
+     last one, which would land on the bar's end, falls outside the
+     layer. */
   .field-range-segmented {
-    background:
+    background-color: var(--band);
+    background-image:
       repeating-linear-gradient(
         to right,
-        transparent 0 calc(100% / var(--range-segments, 10) - 2px),
-        var(--rule) calc(100% / var(--range-segments, 10) - 2px)
-          calc(100% / var(--range-segments, 10))
+        transparent 0 calc((100% + 2px) / var(--range-segments, 10) - 2px),
+        var(--rule) calc((100% + 2px) / var(--range-segments, 10) - 2px)
+          calc((100% + 2px) / var(--range-segments, 10))
       ),
-      linear-gradient(var(--accent-1-ink), var(--accent-1-ink)) 0 0 /
-        var(--range-fill, 0%) 100% no-repeat,
-      var(--band);
+      linear-gradient(var(--accent-1-ink), var(--accent-1-ink));
+    background-position:
+      9px 0,
+      0 0;
+    background-size:
+      calc(100% - 18px) 100%,
+      var(--range-fill, 0%) 100%;
+    background-repeat: no-repeat;
+  }
+
+  /* Scale: labels under a Meter or a slider. Each span sits at
+     --scale-at, a fraction of the bar; the end labels hug the bar's
+     edges instead of centering over them. .scale-knob insets the
+     middle labels by half the slider's knob so they sit under the
+     knob's stops. Meter.astro and Field.astro render it, aria-hidden,
+     since the control already carries its value. */
+  .scale {
+    position: relative;
+    height: 1.5em;
+    margin-top: 4px;
+    color: var(--ink-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+  }
+
+  .scale span {
+    position: absolute;
+    top: 0;
+    left: calc(
+      var(--scale-inset, 0px) + (100% - 2 * var(--scale-inset, 0px)) *
+        var(--scale-at, 0)
+    );
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .scale span[data-edge="start"] {
+    left: 0;
+    transform: none;
+  }
+
+  .scale span[data-edge="end"] {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  .scale-knob {
+    --scale-inset: 8px;
   }
 
   .field-range::-webkit-slider-runnable-track {

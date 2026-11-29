@@ -16,6 +16,7 @@ import {
   desktopPage,
   phonePage,
 } from "@half-built/tooling/test-kit/browser-server.ts";
+import sharp from "sharp";
 import { SECTION_TOC } from "../src/data/sections";
 
 const enabled = process.env.BROWSER_TESTS === "1";
@@ -263,6 +264,135 @@ describe.skipIf(!enabled)("demo coverage", () => {
     })();
 
     expect(hook).toBe(true);
+  });
+
+  /* A bar's scale: each label's box against the bar. inset is the
+     slider's half-knob, since its ticks and labels follow the knob's
+     travel; a Meter's run edge to edge. */
+  async function scaleBoxes(
+    p: Page,
+    bar: string,
+  ): Promise<{
+    left: number;
+    width: number;
+    labels: { left: number; right: number; center: number; at: number }[];
+  }> {
+    return p.$eval(bar, (el) => {
+      const r = el.getBoundingClientRect();
+      const scale = el.closest(".field, figure")?.querySelector(".scale");
+
+      return {
+        left: r.left,
+        width: r.width,
+        labels: [...(scale?.querySelectorAll("span") ?? [])].map((s) => {
+          const b = s.getBoundingClientRect();
+
+          return {
+            left: b.left,
+            right: b.right,
+            center: b.left + b.width / 2,
+            at: Number(s.dataset.at),
+          };
+        }),
+      };
+    });
+  }
+
+  function expectScale(
+    box: Awaited<ReturnType<typeof scaleBoxes>>,
+    count: number,
+    inset: number,
+  ): void {
+    expect(box.labels.length).toBe(count);
+
+    const first = box.labels[0];
+    const last = box.labels[box.labels.length - 1];
+
+    expect(Math.abs(first.left - box.left)).toBeLessThanOrEqual(2);
+
+    expect(Math.abs(last.right - (box.left + box.width))).toBeLessThanOrEqual(
+      2,
+    );
+
+    for (const l of box.labels.slice(1, -1)) {
+      const want = box.left + inset + l.at * (box.width - 2 * inset);
+
+      expect(Math.abs(l.center - want), JSON.stringify(l)).toBeLessThanOrEqual(
+        3,
+      );
+    }
+  }
+
+  it("a Meter can number its ticks, and min and max labels work without segments", async () => {
+    const p = await open();
+
+    expectScale(
+      await scaleBoxes(
+        p,
+        "#components [role='meter'][aria-label='Sample scale']",
+      ),
+      5,
+      0,
+    );
+
+    expectScale(
+      await scaleBoxes(
+        p,
+        "#components [role='meter'][aria-label='Sample ends']",
+      ),
+      2,
+      0,
+    );
+
+    await p.close();
+  });
+
+  it("a slider can number its ticks under the knob's travel, and take min and max labels", async () => {
+    const p = await open();
+
+    expectScale(await scaleBoxes(p, "#field-demo-level"), 6, 8);
+    expectScale(await scaleBoxes(p, "#field-demo-volume"), 2, 8);
+
+    await p.close();
+  });
+
+  /* The last tick fell on the bar's right border and doubled it. Read
+     the pixels just inside the right border against a mid-segment pixel
+     of the same empty band. */
+  it("no tick is drawn against the right end of a segmented bar", async () => {
+    const p = await open();
+
+    for (const sel of [
+      "#components [role='meter'][aria-label='Sample empty total']",
+      "#field-demo-level",
+    ]) {
+      const el = await p.$(sel);
+
+      if (!el) throw new Error(`missing ${sel}`);
+
+      await el.scrollIntoView();
+
+      const png = await el.screenshot({ type: "png" });
+
+      const { data, info } = await sharp(png)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      const px = (x: number): string => {
+        const y = Math.floor(info.height / 2);
+        const i = (y * info.width + x) * info.channels;
+
+        return `${String(data[i])},${String(data[i + 1])},${String(data[i + 2])}`;
+      };
+
+      /* 2px border, then the 2px where the last tick used to sit. */
+      const nearEnd = px(info.width - 4);
+      const band = px(info.width - 24);
+
+      expect(nearEnd, sel).toBe(band);
+    }
+
+    await p.close();
   });
 
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {

@@ -809,6 +809,31 @@ const npmPackages = [
               </figcaption>
             </figure>
             <figure class="demo-meter">
+              <Meter
+                label="Sample scale"
+                value={6}
+                max={8}
+                segments={4}
+                tickLabels
+              />
+              <figcaption class="caption">
+                6 of 8 with its ticks numbered.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample ends"
+                value={30}
+                max={100}
+                segments={0}
+                minLabel="Empty"
+                maxLabel="Full"
+              />
+              <figcaption class="caption">
+                A plain bar with min and max labels.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
               <Meter label="Sample missing value" value={Number.NaN} max={10} />
               <figcaption class="caption">
                 A missing value reads as empty.
@@ -1161,6 +1186,8 @@ const npmPackages = [
                 min="0"
                 max="10"
                 value="6"
+                minLabel="Quiet"
+                maxLabel="Loud"
               />
               <Field
                 label="Level"
@@ -1170,7 +1197,8 @@ const npmPackages = [
                 max="5"
                 value="2"
                 segments={5}
-                hint="With segments set, the slider shows Meter's ticks."
+                tickLabels
+                hint="With segments set, the slider shows Meter's ticks, numbered here."
               />
               <Field
                 label="Disabled"
@@ -1900,6 +1928,17 @@ const npmPackages = [
                     <td>
                       The slider, drawn as Meter's bar with a square knob. The
                       segmented modifier adds Meter's ticks.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <a href="#meter">See Meter</a>
+                    </td>
+                    <td><code>.scale</code><br /><code>.scale-knob</code></td>
+                    <td>
+                      Labels under a Meter or a slider: numbered ticks and min
+                      and max labels. The knob modifier sets them under the
+                      slider knob's stops.
                     </td>
                   </tr>
                   <tr>

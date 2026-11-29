@@ -16,6 +16,7 @@
           "--meter-fill",
           "--meter-segments",
           "--range-segments",
+          "--scale-at",
           "--yt-aspect",
           "--yt-ratio"
         ]

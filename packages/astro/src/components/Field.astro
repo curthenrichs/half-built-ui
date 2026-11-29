@@ -1,6 +1,7 @@
 ---
 import type { HTMLAttributes } from "astro/types";
 import { mergeStyle, rangeTicks } from "../lib/field";
+import { scaleMarks } from "../lib/scale";
 
 type FieldType =
   | "text"
@@ -25,6 +26,9 @@ type Props = {
   error?: string;
   required?: boolean;
   segments?: number;
+  tickLabels?: boolean;
+  minLabel?: string;
+  maxLabel?: string;
   class?: string;
 } & Omit<
   HTMLAttributes<"input">,
@@ -43,6 +47,9 @@ const {
   error,
   required = false,
   segments,
+  tickLabels = false,
+  minLabel,
+  maxLabel,
   class: className,
   ...rest
 } = props;
@@ -77,6 +84,21 @@ const fieldClass = CLASS_BY_TYPE[type] ?? "field-input";
 /* A slider can carry Meter's ticks: segments sets how many, and 0
    draws a plain bar, as on Meter. */
 const ticks = rangeTicks(type, segments);
+
+/* A slider's scale: numbered ticks and min/max labels, under the
+   knob's stops. min and max default to the range input's own 0 and
+   100. */
+const marks =
+  type === "range"
+    ? scaleMarks({
+        min: Number(rest.min ?? 0),
+        max: Number(rest.max ?? 100),
+        segments: ticks,
+        tickLabels,
+        minLabel,
+        maxLabel,
+      })
+    : [];
 
 const controlClass =
   ticks === undefined ? fieldClass : `${fieldClass} field-range-segmented`;
@@ -119,5 +141,14 @@ const controlStyle = mergeStyle(
       {...control}
     />
   )}
+  {marks.length > 0 && <div class="scale scale-knob" aria-hidden="true">
+    {marks.map((m) => <span
+      data-at={m.at}
+      data-edge={m.edge}
+      style={`--scale-at: ${String(m.at)};`}
+    >
+      {m.text}
+    </span>)}
+  </div>}
   {error && <span class="field-error" id={errorId}>{error}</span>}
 </div>

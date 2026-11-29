@@ -1,10 +1,15 @@
 ---
+import { scaleMarks } from "../lib/scale";
+
 interface Props {
   value: number;
   max: number;
   label: string;
   segments?: number;
   valueText?: string;
+  tickLabels?: boolean;
+  minLabel?: string;
+  maxLabel?: string;
   class?: string;
 }
 
@@ -14,6 +19,9 @@ const {
   label,
   segments = 10,
   valueText,
+  tickLabels = false,
+  minLabel,
+  maxLabel,
   class: className,
 } = Astro.props;
 
@@ -25,6 +33,15 @@ const ticks = Number.isFinite(segments)
   : 10;
 
 const share = top > 0 ? (now / top) * 100 : 0;
+
+const marks = scaleMarks({
+  min: 0,
+  max: top,
+  segments: ticks,
+  tickLabels,
+  minLabel,
+  maxLabel,
+});
 ---
 
 {/* A segmented progress bar. role="meter" carries the value for
@@ -49,6 +66,15 @@ const share = top > 0 ? (now / top) * 100 : 0;
 >
   <div class="meter-fill"></div>
 </div>
+{marks.length > 0 && <div class="scale" aria-hidden="true">
+  {marks.map((m) => <span
+    data-at={m.at}
+    data-edge={m.edge}
+    style={`--scale-at: ${String(m.at)};`}
+  >
+    {m.text}
+  </span>)}
+</div>}
 
 <style>
   .meter {
@@ -64,14 +90,18 @@ const share = top > 0 ? (now / top) * 100 : 0;
     background: var(--accent-1-ink);
   }
 
+  /* The tick layer ends 2px short of the right edge and its period is
+     (layer + 2px) / segments, the bar divided evenly: every tick lands
+     on a segment boundary, and the last one, which would sit against
+     the right border and double it, falls outside the layer. */
   .meter::after {
     position: absolute;
-    inset: 0;
+    inset: 0 2px 0 0;
     background: repeating-linear-gradient(
       to right,
-      transparent 0 calc(100% / var(--meter-segments, 10) - 2px),
-      var(--rule) calc(100% / var(--meter-segments, 10) - 2px)
-        calc(100% / var(--meter-segments, 10))
+      transparent 0 calc((100% + 2px) / var(--meter-segments, 10) - 2px),
+      var(--rule) calc((100% + 2px) / var(--meter-segments, 10) - 2px)
+        calc((100% + 2px) / var(--meter-segments, 10))
     );
     content: "";
     pointer-events: none;
