@@ -156,6 +156,20 @@ not loaded; its swap to the full original stays silent.
   change: `.site-header-wrapper` dropped its `z-index: 1`, since that
   low-rung context capped the mobile menu and search flyout under a
   consumer's fixed panel. See the css README, Stacking.
+- Form controls (owner, 2026-11-28: "the UI site is a general tool").
+  Every native control has a house look in `patterns.css`, as classes
+  that work in any markup: `.choice` and `.choice-set` for radios and
+  checkboxes, and the `.field-*` classes for text, number, dropdown,
+  text area, file and color, each the joined field's box standing
+  alone. `Field.astro` writes the field markup from props and wires the
+  label, hint, error and required state; the owner chose classes plus
+  the component over either alone. Number spinners stay native, since
+  Firefox cannot restyle them without removing them. Anything a
+  consumer adds without a class falls back to `accent-color:
+  var(--accent-1-ink)` in `base/reset.css`, and selected text is
+  `--accent-2` with `--on-accent-2` (owner's pick of the second
+  accent). `ConsentSettings` and the demo's palette pickers wear the
+  classes; each control is demoed and pinned by the browser suite.
 - The browser floor is Chrome and Edge 99, Firefox 98, and Safari 15.4
   on macOS and iOS, with Android Chrome and Firefox at their desktop
   versions (owner, 2026-11-21). It is the `@layer` floor, set one month
