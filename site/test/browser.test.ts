@@ -4919,6 +4919,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       path?: string;
       stored?: string;
       gpc?: boolean;
+      /* A phone-class page (touch, mobile viewport) at 390px. */
+      phone?: boolean;
       blockScripts?: boolean;
       /* Counts the module scripts blockScripts aborted, so a head-stamp
          test can prove the bundle was really requested and refused. */
@@ -4932,7 +4934,9 @@ describe.skipIf(!enabled)("browser suite", () => {
     async function openConsent(o: ConsentOpen = {}): Promise<Page> {
       if (!browser) throw new Error("no browser (beforeAll failed)");
 
-      const p = await desktopPage(browser, o.width, o.height);
+      const p = o.phone
+        ? await phonePage(browser)
+        : await desktopPage(browser, o.width, o.height);
 
       page = p;
 
@@ -5817,5 +5821,861 @@ describe.skipIf(!enabled)("browser suite", () => {
         }, 120_000);
       }
     }
+
+    it("has no WCAG 2.2 AA violations at phone width with the banner open, then the confirmation, both themes", async () => {
+      for (const theme of ["light", "dark"] as const) {
+        const p = await openConsent({ phone: true });
+
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        await settleFrames(p);
+
+        const shown = await runAxe(p);
+
+        expect(shown, report(`phone ${theme} banner open`, shown)).toEqual([]);
+
+        await choose(p, "all");
+
+        const confirmed = await runAxe(p);
+
+        expect(
+          confirmed,
+          report(`phone ${theme} confirmation`, confirmed),
+        ).toEqual([]);
+
+        await p.close();
+        page = undefined;
+      }
+    }, 120_000);
+
+    it("under reduced motion Hide takes the banner away at once, without the exit slide", async () => {
+      const p = await openConsent({ animate: true });
+
+      await p.emulateMediaFeatures([
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ]);
+
+      await choose(p, "essential");
+
+      /* Hidden within the same task as the click: no is-leaving class
+         was ever put on and no 220ms timer stands between. */
+      const after = await p.evaluate(() => {
+        const banner = document.querySelector<HTMLElement>(
+          "[data-consent-banner]",
+        );
+
+        const hide = document.querySelector<HTMLElement>("[data-consent-hide]");
+        let leaving = false;
+
+        if (banner) {
+          new MutationObserver(() => {
+            if (banner.classList.contains("is-leaving")) leaving = true;
+          }).observe(banner, { attributes: true });
+        }
+
+        hide?.click();
+
+        return new Promise<{ hidden: boolean; leaving: boolean }>((resolve) => {
+          queueMicrotask(() => {
+            resolve({ hidden: banner?.hidden ?? false, leaving });
+          });
+        });
+      });
+
+      expect(after).toEqual({ hidden: true, leaving: false });
+    });
+  });
+
+  /* What a reader does that the tests above never did: the theme
+     toggle in a real click, every overlay by keyboard and under axe,
+     the reduced-motion and forced-colors paths, and the components
+     nothing opened in a browser yet. */
+  describe("reader paths", () => {
+    async function paint(p: Page, theme: "light" | "dark"): Promise<void> {
+      await p.evaluate(async (t: string) => {
+        if (t === "dark") document.documentElement.dataset.theme = "dark";
+        else delete document.documentElement.dataset.theme;
+
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+      }, theme);
+    }
+
+    const focusIn = (p: Page, sel: string): Promise<boolean> =>
+      p.evaluate(
+        (s: string) =>
+          document.querySelector(s)?.contains(document.activeElement) ?? false,
+        sel,
+      );
+
+    const focused = (p: Page, sel: string): Promise<boolean> =>
+      p.evaluate(
+        (s: string) => document.activeElement === document.querySelector(s),
+        sel,
+      );
+
+    /* The theme toggle lives in the Palette panel, so the knob opens
+       first; the click is a real pointer click on the button. */
+    it("clicking the theme toggle flips the theme, its label, and the stored choice", async () => {
+      const p = await open();
+
+      await p.click(".site-knob > summary");
+
+      await p.waitForSelector(".site-knob[open] .theme-toggle", {
+        visible: true,
+      });
+
+      const read = (): Promise<{
+        theme: string;
+        stored: string | null;
+        label: string | null;
+      }> =>
+        p.evaluate(
+          (k: string) => ({
+            theme:
+              document.documentElement.dataset.theme === "dark"
+                ? "dark"
+                : "light",
+            stored: localStorage.getItem(k),
+            label:
+              document
+                .querySelector(".site-knob .theme-toggle")
+                ?.getAttribute("aria-label") ?? null,
+          }),
+          THEME_STORAGE_KEY,
+        );
+
+      const start = await read();
+      const startSurface = await surfaceColor(p);
+      const other = start.theme === "light" ? "dark" : "light";
+
+      const labelFor = (t: string): string =>
+        t === "dark" ? "Switch to light mode" : "Switch to dark mode";
+
+      expect(start.label).toBe(labelFor(start.theme));
+
+      await p.click(".site-knob .theme-toggle");
+
+      expect(await read()).toEqual({
+        theme: other,
+        stored: other,
+        label: labelFor(other),
+      });
+
+      expect(await surfaceColor(p), "the page never repainted").not.toBe(
+        startSurface,
+      );
+
+      await p.click(".site-knob .theme-toggle");
+
+      expect(await read()).toEqual({
+        theme: start.theme,
+        stored: start.theme,
+        label: labelFor(start.theme),
+      });
+    }, 30_000);
+
+    it("a stored dark theme paints from the head stamp, before any module script runs", async () => {
+      if (!browser) throw new Error("no browser (beforeAll failed)");
+      const p = await desktopPage(browser);
+      page = p;
+
+      /* A light system preference, so only the stored choice can make
+         the page dark. */
+      await p.emulateMediaFeatures([
+        { name: "prefers-color-scheme", value: "light" },
+      ]);
+
+      let blocked = 0;
+
+      await isolate(p, "fixture", (req) => {
+        if (
+          req.resourceType() !== "script" ||
+          !req.url().includes("/_astro/")
+        ) {
+          return false;
+        }
+
+        blocked += 1;
+        void req.abort();
+        return true;
+      });
+
+      /* Registered after isolate's clear, so it runs after it. */
+      await p.evaluateOnNewDocument((k: string) => {
+        localStorage.setItem(k, "dark");
+      }, THEME_STORAGE_KEY);
+
+      await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+      expect(blocked, "no module script was blocked").toBeGreaterThan(0);
+
+      expect(
+        await p.evaluate(() => document.documentElement.dataset.theme),
+      ).toBe("dark");
+    }, 30_000);
+
+    describe("keyboard", () => {
+      it("the lightbox opens on Enter, keeps focus inside, and Escape hands it back", async () => {
+        const p = await open();
+        const LINK = "a.lightbox-link[data-lb-original]";
+
+        await p.$eval(LINK, (a) => {
+          a.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.focus(LINK);
+        await p.keyboard.press("Enter");
+        await p.waitForSelector("dialog.lb-dialog[open]");
+
+        expect(await focusIn(p, "dialog.lb-dialog")).toBe(true);
+
+        /* Past every control in the dialog and around again: focus
+           never lands on the page behind it. */
+        const strays: string[] = [];
+
+        for (let i = 0; i < 12; i++) {
+          await p.keyboard.press("Tab");
+
+          const where = await p.evaluate(() => {
+            const a = document.activeElement;
+            const d = document.querySelector("dialog.lb-dialog");
+            if (!a || a === document.body || d?.contains(a)) return "";
+            return `${a.tagName.toLowerCase()}.${a.getAttribute("class") ?? ""}`;
+          });
+
+          if (where) strays.push(where);
+        }
+
+        expect(strays).toEqual([]);
+
+        await p.keyboard.press("Escape");
+
+        await p.waitForFunction(
+          () => !document.querySelector("dialog.lb-dialog[open]"),
+        );
+
+        expect(await focused(p, LINK)).toBe(true);
+      }, 30_000);
+
+      it("the mobile menu opens from the keyboard, Escape closes it, and focus returns to its button", async () => {
+        const p = await openAt(390, 844);
+
+        await p.focus(".menu-toggle");
+        await p.keyboard.press("Enter");
+
+        expect(
+          await p.evaluate(() => ({
+            open:
+              document
+                .getElementById("primary-menu")
+                ?.classList.contains("open") ?? false,
+            expanded: document
+              .querySelector(".menu-toggle")
+              ?.getAttribute("aria-expanded"),
+          })),
+        ).toEqual({ open: true, expanded: "true" });
+
+        /* The first menu link is next in the tab order. */
+        await p.keyboard.press("Tab");
+        expect(await focusIn(p, "#primary-menu")).toBe(true);
+
+        await p.keyboard.press("Escape");
+
+        expect(
+          await p.evaluate(
+            () =>
+              document
+                .getElementById("primary-menu")
+                ?.classList.contains("open") ?? true,
+          ),
+        ).toBe(false);
+
+        expect(await focused(p, ".menu-toggle")).toBe(true);
+        await closePage(p);
+      }, 30_000);
+
+      it("the search flyout opens from the keyboard into its field, submits on Enter, and Escape closes it", async () => {
+        const p = await openAt(1440, 900);
+
+        await p.focus(".navigation-search-icon");
+        await p.keyboard.press("Enter");
+
+        await p.waitForFunction(() =>
+          document
+            .querySelector(".navigation-search-wrap")
+            ?.classList.contains("search-open"),
+        );
+
+        expect(await focused(p, ".site-header .search-field")).toBe(true);
+
+        await p.keyboard.press("Escape");
+
+        expect(
+          await p.$eval(".navigation-search-wrap", (w) =>
+            w.classList.contains("search-open"),
+          ),
+        ).toBe(false);
+
+        expect(await focused(p, ".navigation-search-icon")).toBe(true);
+
+        /* Reopened, typed into and sent, all from the keyboard. */
+        await p.keyboard.press("Enter");
+        await p.keyboard.type("keys");
+
+        await Promise.all([
+          p.waitForNavigation({ waitUntil: "networkidle0" }),
+          p.keyboard.press("Enter"),
+        ]);
+
+        const landed = new URL(p.url());
+        expect(`${landed.pathname}${landed.search}`).toBe("/search/?s=keys");
+        await closePage(p);
+      }, 30_000);
+
+      it("the palette knob opens from the keyboard, its controls take focus, and Escape closes it back onto the knob", async () => {
+        const p = await open();
+
+        await p.focus(".site-knob > summary");
+        await p.keyboard.press("Enter");
+
+        expect(await p.$(".site-knob[open]")).not.toBeNull();
+
+        await p.keyboard.press("Tab");
+        expect(await focusIn(p, ".site-toolbar-body")).toBe(true);
+
+        await p.keyboard.press("Escape");
+
+        expect(await p.$(".site-knob[open]")).toBeNull();
+        expect(await focused(p, ".site-knob > summary")).toBe(true);
+      }, 30_000);
+
+      it("the plate frame's corner box opens the plate modal from the keyboard, focus stays inside, and Escape returns it", async () => {
+        const p = await open();
+        const CORNER = "#components .plate-frame-corner";
+
+        await p.$eval(CORNER, (c) => {
+          c.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.focus(CORNER);
+        await p.keyboard.press("Enter");
+        await p.waitForSelector("dialog[open]");
+
+        expect(
+          await p.$eval("dialog[open]", (d) => d.getAttribute("aria-label")),
+        ).toBe("Plate frame sample");
+
+        expect(await focusIn(p, "dialog[open]")).toBe(true);
+
+        for (let i = 0; i < 6; i++) {
+          await p.keyboard.press("Tab");
+
+          expect(
+            await p.evaluate(() => {
+              const a = document.activeElement;
+              return (
+                !a ||
+                a === document.body ||
+                (document.querySelector("dialog[open]")?.contains(a) ?? false)
+              );
+            }),
+            `Tab ${String(i + 1)} left the modal`,
+          ).toBe(true);
+        }
+
+        await p.keyboard.press("Escape");
+        await p.waitForFunction(() => !document.querySelector("dialog[open]"));
+        expect(await focused(p, CORNER)).toBe(true);
+      }, 30_000);
+    });
+
+    describe("axe in open states", () => {
+      const both = ["light", "dark"] as const;
+
+      async function audit(p: Page, label: string): Promise<void> {
+        for (const theme of both) {
+          await paint(p, theme);
+          const violations = await runAxe(p);
+
+          expect(violations, report(`${theme}, ${label}`, violations)).toEqual(
+            [],
+          );
+        }
+      }
+
+      it("has no WCAG 2.2 AA violations with the mobile menu open", async () => {
+        const p = await openAt(390, 844);
+
+        await p.click(".menu-toggle");
+        await p.waitForSelector("#primary-menu.open");
+        await audit(p, "mobile menu open");
+        await closePage(p);
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the search flyout open", async () => {
+        const p = await openAt(1440, 900);
+
+        await openSearch(p);
+        await audit(p, "search flyout open");
+        await closePage(p);
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the palette panel open", async () => {
+        const p = await open();
+
+        await p.click(".site-knob > summary");
+        await p.waitForSelector(".site-knob[open] .site-toolbar-body");
+        await audit(p, "palette panel open");
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the lightbox open", async () => {
+        const p = await open();
+
+        await p.click("a.lightbox-link[data-lb-original]");
+        await p.waitForSelector("dialog.lb-dialog[open]");
+        await audit(p, "lightbox open");
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the plate frame's modal open", async () => {
+        const p = await open();
+
+        await p.click("#components .plate-frame-corner");
+        await p.waitForSelector("dialog[open]");
+        await audit(p, "plate modal open");
+      }, 120_000);
+
+      for (const path of [
+        "/",
+        "/privacy/",
+        "/cookies/",
+        "/terms/",
+        "/accessibility/",
+        "/search/?s=sample",
+        "/2026/09/01/sample-published/",
+        "/not-a-real-page/",
+      ]) {
+        it(`has no WCAG 2.2 AA violations at phone width on ${path}, both themes`, async () => {
+          if (!browser) throw new Error("no browser (beforeAll failed)");
+          const p = await phonePage(browser);
+          page = p;
+
+          await isolate(p);
+          await stillGoto(p, path);
+          await audit(p, `phone ${path}`);
+        }, 120_000);
+      }
+    });
+
+    describe("reduced motion", () => {
+      it("the page scrolls instantly under reduced motion and smoothly otherwise", async () => {
+        const p = await open({ animate: true });
+
+        const behavior = (): Promise<string> =>
+          p.evaluate(
+            () => getComputedStyle(document.documentElement).scrollBehavior,
+          );
+
+        expect(await behavior()).toBe("smooth");
+
+        await p.emulateMediaFeatures([
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+
+        expect(await behavior()).toBe("auto");
+      });
+
+      it("the scroll-to-top button has no transition under reduced motion", async () => {
+        const p = await open({ animate: true });
+
+        const durations = (): Promise<string[]> =>
+          p.$eval("#scroll-to-top", (b) =>
+            getComputedStyle(b)
+              .transitionDuration.split(",")
+              .map((d) => d.trim()),
+          );
+
+        /* It moves when motion is allowed, so the reduced read below is
+           a real change, not a button that never animates. */
+        expect((await durations()).some((d) => d !== "0s")).toBe(true);
+
+        await p.emulateMediaFeatures([
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+
+        expect(new Set(await durations())).toEqual(new Set(["0s"]));
+      });
+
+      it("the popout's phone sheet has no entrance animation under reduced motion", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+        const p = await phonePage(browser);
+        page = p;
+
+        await isolate(p);
+
+        await p.emulateMediaFeatures([
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+
+        await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+        await p.$eval("#demo-popout-1", (t) => {
+          t.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.click("#demo-popout-1");
+        await p.waitForSelector("dialog.popout[open]");
+
+        expect(
+          await p.$eval("dialog.popout", (d) => ({
+            modal: d.matches(":modal"),
+            animation: getComputedStyle(d).animationName,
+          })),
+        ).toEqual({ modal: true, animation: "none" });
+      }, 30_000);
+    });
+
+    describe("forced colors", () => {
+      async function forced(p: Page): Promise<void> {
+        const cdp = await p.createCDPSession();
+
+        await cdp.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "forced-colors", value: "active" }],
+        });
+      }
+
+      /* The ticks are a gradient over the bar, which forced colors may
+         flatten. The documented fallback is the value itself: the fill
+         stays a system Highlight bar sized to the share, with the bar's
+         own border around it, so the amount reads without the ticks.
+         Written against the Meter as it stands. */
+      it("a segmented Meter still reads its amount in forced colors", async () => {
+        const p = await open();
+
+        await forced(p);
+
+        const m = await p.$eval(
+          "#components [role='meter'][aria-label='Sample progress']",
+          (el) => {
+            const fill = el.querySelector(".meter-fill");
+            const cs = getComputedStyle(el);
+
+            return {
+              border: cs.borderTopStyle,
+              borderWidth: parseFloat(cs.borderTopWidth),
+              share: fill
+                ? fill.getBoundingClientRect().width / el.clientWidth
+                : -1,
+              fillColor: fill ? getComputedStyle(fill).backgroundColor : "",
+              barColor: cs.backgroundColor,
+            };
+          },
+        );
+
+        expect(m.border).toBe("solid");
+        expect(m.borderWidth).toBeGreaterThan(0);
+        expect(m.share).toBeGreaterThan(0.29);
+        expect(m.share).toBeLessThan(0.31);
+        expect(m.fillColor).not.toBe(m.barColor);
+      });
+
+      /* Forced colors may drop the corner strokes (patterns.css says
+         so); what must survive is the plate and its corner box, a
+         bordered control a reader can still find and press. */
+      it("the plate frame keeps its plate and a bordered corner box in forced colors", async () => {
+        const p = await open();
+
+        await forced(p);
+
+        const f = await p.$eval("#components .plate-frame", (frame) => {
+          const corner = frame.querySelector(".plate-frame-corner");
+          const plate = frame.querySelector(".plate-frame-plate");
+          const c = corner ? getComputedStyle(corner) : null;
+          const r = corner?.getBoundingClientRect();
+
+          return {
+            plate: (plate?.getBoundingClientRect().width ?? 0) > 0,
+            corner: (r?.width ?? 0) >= 24 && (r?.height ?? 0) >= 24,
+            border: c?.borderTopStyle ?? "",
+            borderWidth: parseFloat(c?.borderTopWidth ?? "0"),
+          };
+        });
+
+        expect(f.plate).toBe(true);
+        expect(f.corner).toBe(true);
+        expect(f.border).toBe("solid");
+        expect(f.borderWidth).toBeGreaterThan(0);
+      });
+
+      it("the keyboard focus ring still draws in forced colors", async () => {
+        const p = await open();
+
+        await forced(p);
+        await p.keyboard.press("Tab");
+
+        const ring = await p.evaluate(() => {
+          const a = document.activeElement;
+          if (!a || a === document.body) return null;
+          const cs = getComputedStyle(a);
+
+          return {
+            visible: a.matches(":focus-visible"),
+            style: cs.outlineStyle,
+            width: parseFloat(cs.outlineWidth),
+          };
+        });
+
+        expect(ring).not.toBeNull();
+        expect(ring?.visible).toBe(true);
+        expect(ring?.style).not.toBe("none");
+        expect(ring?.width).toBeGreaterThan(0);
+      });
+
+      it("the toc's current link stays distinguishable in forced colors", async () => {
+        const p = await openAt(1440, 900);
+
+        await forced(p);
+
+        await p.evaluate(() => {
+          location.hash = "#components";
+        });
+
+        await p.waitForSelector('[data-toc] a[aria-current="true"]');
+
+        const looks = await p.$$eval("[data-toc] .toc-links a", (links) =>
+          links.map((a) => {
+            const cs = getComputedStyle(a);
+
+            return {
+              current: a.getAttribute("aria-current") === "true",
+              mark: `${cs.fontWeight}|${cs.borderLeftColor}|${cs.borderLeftWidth}|${cs.textDecorationLine}`,
+            };
+          }),
+        );
+
+        const current = looks.filter((l) => l.current);
+        const others = looks.filter((l) => !l.current);
+
+        expect(current).toHaveLength(1);
+        expect(others.length).toBeGreaterThan(0);
+
+        for (const o of others) {
+          expect(o.mark).not.toBe(current[0].mark);
+        }
+
+        await closePage(p);
+      });
+    });
+
+    describe("components", () => {
+      it("Pagination is a named nav with the current page marked and prev and next linked", async () => {
+        const p = await open();
+
+        const nav = await p.$eval("#components nav.pagination", (n) => ({
+          label: n.getAttribute("aria-label"),
+          numbers: [...n.querySelectorAll(".page-numbers")]
+            .filter((e) => !e.matches(".prev, .next"))
+            .map((e) => ({
+              text: e.textContent.trim(),
+              link: e.tagName === "A",
+              current: e.getAttribute("aria-current"),
+            })),
+          prev: n.querySelector("a.prev")?.textContent.trim(),
+          next: n.querySelector("a.next")?.textContent.trim(),
+          small: [...n.querySelectorAll("a, span.page-numbers")].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width < 24 || r.height < 24;
+          }).length,
+        }));
+
+        expect(nav).toEqual({
+          label: "Posts pagination",
+          numbers: [
+            { text: "1", link: true, current: null },
+            { text: "2", link: false, current: "page" },
+            { text: "3", link: true, current: null },
+            { text: "4", link: true, current: null },
+          ],
+          prev: "Previous",
+          next: "Next",
+          small: 0,
+        });
+      });
+
+      it("a CategoryCard is one link with its image and its name on a chip", async () => {
+        const p = await open();
+
+        const cards = await p.$$eval("#cards .category-single", (els) =>
+          els.map((a) => {
+            const img = a.querySelector(".category-img");
+            const r = img?.getBoundingClientRect();
+
+            return {
+              tag: a.tagName,
+              href: a.getAttribute("href"),
+              name: a.querySelector(".category-label")?.textContent.trim(),
+              image: img ? getComputedStyle(img).backgroundImage : "none",
+              sized: (r?.width ?? 0) > 0 && (r?.height ?? 0) > 0,
+            };
+          }),
+        );
+
+        expect(cards.map((c) => c.name)).toEqual(["Sample", "Demo"]);
+
+        for (const c of cards) {
+          expect(c.tag).toBe("A");
+          expect(c.href).toBe("#");
+          expect(c.image).toMatch(/^url\(/);
+          expect(c.sized).toBe(true);
+        }
+      });
+
+      it("a Quote is a blockquote with its attribution right-aligned under it", async () => {
+        const p = await open();
+
+        const q = await p.$eval("#components blockquote", (b) => {
+          const foot = b.querySelector("footer.quote-attribution");
+
+          return {
+            text: b.firstChild?.textContent?.trim() ?? "",
+            by: foot?.textContent.trim().replace(/\s+/g, " "),
+            align: foot ? getComputedStyle(foot).textAlign : "",
+          };
+        });
+
+        expect(q).toEqual({
+          text: "A quoted line, with an attribution footer.",
+          by: "~ Demo Author, 2026",
+          align: "right",
+        });
+      });
+
+      it("a numbered Walkthrough is a list of steps, each chip showing its number", async () => {
+        const p = await open();
+
+        const w = await p.$eval("#components ol.walkthrough", (ol) => ({
+          role: ol.getAttribute("role"),
+          marker: getComputedStyle(ol).listStyleType,
+          chips: [...ol.querySelectorAll(":scope > li .step-media")].map(
+            (m) => {
+              const cs = getComputedStyle(m, "::before");
+              return { display: cs.display, width: parseFloat(cs.width) };
+            },
+          ),
+          numbers: [...ol.querySelectorAll(":scope > li")].map((li) =>
+            getComputedStyle(li).counterIncrement.trim(),
+          ),
+        }));
+
+        expect(w.role).toBe("list");
+        expect(w.marker).toBe("none");
+        expect(w.chips).toHaveLength(2);
+
+        for (const c of w.chips) {
+          expect(c.display).not.toBe("none");
+          expect(c.width).toBe(28);
+        }
+
+        expect(w.numbers).toEqual(["walkthrough-step 1", "walkthrough-step 1"]);
+      });
+
+      it("a LinkListWidget heads a list of links with their counts", async () => {
+        const p = await open();
+
+        const widget = await p.$$eval("#components .widget", (els) => {
+          const w = els.find(
+            (e) =>
+              e.querySelector(".widget-title")?.textContent.trim() ===
+              "Sample links",
+          );
+
+          return w
+            ? {
+                heading: w.querySelector(".widget-title")?.tagName,
+                items: [...w.querySelectorAll("li")].map((li) => ({
+                  text: li.textContent.trim().replace(/\s+/g, " "),
+                  link: li.querySelector("a")?.getAttribute("href") ?? null,
+                })),
+              }
+            : null;
+        });
+
+        expect(widget).toEqual({
+          heading: "H2",
+          items: [
+            { text: "Item one (3)", link: "#" },
+            { text: "Item two (1)", link: "#" },
+            { text: "Item three", link: "#" },
+          ],
+        });
+      });
+
+      it("a code block's copy button copies the code and says so", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+
+        await browser.defaultBrowserContext().setPermission(
+          ORIGIN,
+          { permission: { name: "clipboard-read" }, state: "granted" },
+          {
+            permission: { name: "clipboard-write" },
+            state: "granted",
+          },
+        );
+
+        const p = await open();
+        const BTN = ".code-island-bar .code-copy";
+
+        await p.$eval(BTN, (b) => {
+          b.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        const before = await p.$eval(BTN, (b) => b.textContent);
+        await p.click(BTN);
+
+        await p.waitForFunction(
+          (sel: string, was: string) =>
+            document.querySelector(sel)?.textContent !== was,
+          { timeout: 5000 },
+          BTN,
+          before,
+        );
+
+        const got = await p.evaluate(async (sel: string) => {
+          const btn = document.querySelector(sel);
+          const pre = btn?.closest(".code-island-bar")?.nextElementSibling;
+
+          return {
+            label: btn?.textContent,
+            code: pre?.textContent ?? "",
+            clipboard: await navigator.clipboard.readText(),
+          };
+        }, BTN);
+
+        expect(got.label).toBe("COPIED");
+        expect(got.code.length).toBeGreaterThan(0);
+        expect(got.clipboard).toBe(got.code);
+      }, 30_000);
+
+      it("clicking scroll-to-top brings the page back to the top", async () => {
+        const p = await open();
+
+        await p.evaluate(() => {
+          window.scrollTo({ top: 3000, behavior: "instant" });
+        });
+
+        await p.waitForSelector("#scroll-to-top.show");
+        await p.click("#scroll-to-top");
+
+        await p.waitForFunction(() => window.scrollY === 0, {
+          timeout: 5000,
+        });
+
+        expect(await p.evaluate(() => window.scrollY)).toBe(0);
+      }, 30_000);
+    });
   });
 });
