@@ -55,7 +55,11 @@ const {
   >
     {saveLabel}
   </button>
-  <p class="consent-settings-saved" role="status" data-consent-saved></p>
+  <p
+    class="status-line consent-settings-saved"
+    role="status"
+    data-consent-saved
+  ></p>
 </form>
 <noscript><p class="consent-settings-noscript">{noScriptLine}</p></noscript>
 
@@ -75,12 +79,6 @@ const {
   }
 
   .consent-settings-saved {
-    margin: 10px 0 0;
     font-size: var(--font-size-sm);
-    font-weight: 700;
-  }
-
-  .consent-settings-saved:empty {
-    display: none;
   }
 </style>

@@ -618,15 +618,6 @@ describe.skipIf(!enabled)("demo coverage", () => {
     const p = await open();
 
     const looks = await p.evaluate(() => {
-      const props = [
-        "borderTopWidth",
-        "borderLeftWidth",
-        "paddingTop",
-        "paddingLeft",
-        "backgroundColor",
-        "boxShadow",
-      ] as const;
-
       const plate = (sel: string) => {
         const el = document.querySelector(sel);
 
@@ -636,7 +627,12 @@ describe.skipIf(!enabled)("demo coverage", () => {
         const side = getComputedStyle(el, "::before");
 
         return {
-          ...Object.fromEntries(props.map((k) => [k, cs[k]])),
+          borderTopWidth: cs.borderTopWidth,
+          borderLeftWidth: cs.borderLeftWidth,
+          paddingTop: cs.paddingTop,
+          paddingLeft: cs.paddingLeft,
+          backgroundColor: cs.backgroundColor,
+          boxShadow: cs.boxShadow,
           /* Rendered at all, and drawn as the fading gradient. */
           fadedSide:
             side.content !== "none" &&
@@ -663,6 +659,39 @@ describe.skipIf(!enabled)("demo coverage", () => {
     });
 
     expect(looks.tile?.borderLeftWidth).toBe(looks.tile?.borderTopWidth);
+  });
+
+  /* The screen-reader trial (2026-11-29): "Your cookie settings were
+     saved." was never spoken. Both status lines were display: none while
+     empty, so the live region was not in the accessibility tree when its
+     text arrived. A status line stays rendered and only its margin
+     collapses when empty. */
+  it("status lines stay rendered while empty, so screen readers hear what arrives", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const shown: Record<string, string> = {};
+
+    for (const [path, sel] of [
+      ["/cookies/", "[data-consent-saved]"],
+      ["/", ".subscribe-status"],
+    ] as const) {
+      const p = await desktopPage(browser);
+
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+
+      shown[sel] = await p.$eval(sel, (el) => {
+        const cs = getComputedStyle(el);
+
+        return `${el.textContent === "" ? "empty" : "text"} ${cs.display} ${el.className.includes("status-line") ? "pattern" : "own"}`;
+      });
+
+      await p.close();
+    }
+
+    expect(shown).toEqual({
+      "[data-consent-saved]": "empty block pattern",
+      ".subscribe-status": "empty block pattern",
+    });
   });
 
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {

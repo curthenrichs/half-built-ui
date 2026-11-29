@@ -83,8 +83,12 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
   await expect(page.locator("[data-consent-banner]")).toBeVisible();
   await screenReader.navigateToWebContent();
 
-  await nextUntil(screenReader, ["skip to cookie choices"]);
-  await screenReader.act();
+  /* The skip link is the page's first focusable element, so a keyboard
+     user reaches it with Tab; the reader's own cursor may start below
+     it (the first trial began past it). */
+  await page.keyboard.press("Tab");
+  await heard(screenReader, ["skip to cookie choices"]);
+  await page.keyboard.press("Enter");
 
   await nextUntil(screenReader, ["all cookies", "button"]);
   await screenReader.act();

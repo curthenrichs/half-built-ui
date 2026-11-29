@@ -190,6 +190,21 @@
     }
   }
 
+  /* Status line: the bold line a form writes its outcome into, a
+     role="status" live region (Subscribe, the cookie settings). It stays
+     rendered while empty and only its margin collapses: a live region
+     hidden with display: none is not in the accessibility tree when its
+     text arrives, and screen readers skip the announcement (the NVDA and
+     VoiceOver trial, 2026-11-29). Type size stays with the component. */
+  .status-line {
+    margin: 10px 0 0;
+    font-weight: 700;
+  }
+
+  .status-line:empty {
+    margin: 0;
+  }
+
   /* Button sizes: the medium button is uppercase bold small type, the
      house button since the blog's first theme (kept on purpose, owner
      2026-11-29); the large one is bold, larger and tracked. Button.astro

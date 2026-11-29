@@ -172,6 +172,12 @@ in scoped styles.
   `.press-box-accent-2` (the second). `Button.astro` renders all of it
   as `variant="plain" | "shaded" | "accent-1" | "accent-2"` with
   `size="md" | "lg"`.
+- `.status-line`: the bold line a form writes its outcome into, a
+  `role="status"` live region (`Subscribe`, `ConsentSettings`). It stays
+  rendered while empty, with only its margin collapsed, because a live
+  region hidden with `display: none` is not in the accessibility tree
+  when its text arrives and screen readers skip the announcement. Never
+  hide a live region with `display: none` or `hidden`.
 - `.press-box-md` and `.press-box-lg`: the button sizes. Medium is
   uppercase bold small type at 7px by 15px, the house button; large is
   bold, larger (`--font-size-md`) and tracked at 10px by 24px. `Button`
