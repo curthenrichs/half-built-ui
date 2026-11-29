@@ -40,12 +40,6 @@
     visibility: visible;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    a.scroll-top {
-      transition: var(--transition);
-    }
-  }
-
   /* Phones flick-scroll and tap the status bar; the pinned button only
      ate column pixels there (owner call 2026-08-20). */
   @media (--bp-phone) {

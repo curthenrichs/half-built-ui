@@ -55,13 +55,19 @@ describe.skipIf(!enabled)("built html", () => {
   /* Nothing on a built page fetches from Google: a YouTube embed's
      thumbnail and player are added by script only after the reader
      allows all cookies. A plain link to the watch page is fine, since
-     nothing is requested until the reader follows it. */
-  it("no built page has a src, srcset or iframe pointing at a Google host", () => {
+     nothing is requested until the reader follows it, so a link (its
+     href and its text) is the one place a Google host may appear.
+     Anywhere else (a src, a poster, a preload, an inline style or
+     script) could fetch. */
+  it("no built page names a Google host outside a link, and has no iframe", () => {
     const google =
-      /(?:src|srcset|data-src)="[^"]*(?:youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|google\.com)/;
+      /(?:^|[^a-z0-9-])(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|google\.com)/i;
 
     for (const file of htmlFiles(DIST)) {
-      const html = readFileSync(file, "utf-8");
+      const html = readFileSync(file, "utf-8").replace(
+        /<a\b[^>]*>[\s\S]*?<\/a>/gi,
+        "",
+      );
 
       expect(google.exec(html)?.[0], file).toBeUndefined();
 
