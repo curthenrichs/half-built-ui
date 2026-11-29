@@ -21,9 +21,12 @@ How to use each package is in its README.
 
 These never move into a package:
 
-- The site's layouts and page shells, its sidebar, `PostLink`,
-  `WhenPublished`, the fluid path player and its vendored simulation, the
-  values in its `config.ts`, its prose overrides, and its own CSS layer.
+- The site's layouts and page shells, its sidebar, the one-line
+  wrappers that hand `PostLink` and `WhenPublished` the site's
+  collection and draft gate, the fluid simulation it plays through the
+  path player, the values in its `config.ts`, its prose overrides, and
+  its own CSS layer. `PostLink`, `WhenPublished`, and the path player
+  itself ship in `@half-built/astro`.
 - Everything Henry. If Henry ever entered a package, that package's
   LICENSE would first need the same brand-assets carve-out every other
   repo carries.
