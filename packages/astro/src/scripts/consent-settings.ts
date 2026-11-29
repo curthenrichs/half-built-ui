@@ -32,7 +32,8 @@ export const mountConsentSettings: Island = (root): IslandHandle => {
 
     const saved = form.querySelector<HTMLElement>("[data-consent-saved]");
     const gpcLine = form.querySelector<HTMLElement>("[data-consent-gpc]");
-    const nav = doc.defaultView?.navigator;
+    const win = doc.defaultView;
+    const nav = win?.navigator;
 
     /* An event carries the new state, which with storage blocked may
        not be readable back; otherwise read the effective state. */
@@ -62,18 +63,42 @@ export const mountConsentSettings: Island = (root): IslandHandle => {
 
       saveConsent(doc, opts, picked);
 
-      if (saved) saved.textContent = form.dataset.savedLine ?? "";
+      /* The same words twice are not news to a screen reader: clear the
+         line and set it again a moment later so a second save is
+         announced too. */
+      if (saved) {
+        const line = form.dataset.savedLine ?? "";
+
+        if (saved.textContent === "") {
+          saved.textContent = line;
+        } else {
+          saved.textContent = "";
+
+          win?.setTimeout(() => {
+            saved.textContent = line;
+          }, 100);
+        }
+      }
     };
 
     if (gpcLine) gpcLine.hidden = !gpcOn(nav);
 
+    /* Another tab's choice reaches this control even with no banner on
+       the page to relay it. */
+    const onStorage = (e: StorageEvent): void => {
+      if (e.key === null || e.key === storageKey) reflect();
+    };
+
     reflect();
+    form.hidden = false;
     form.addEventListener("submit", onSubmit);
     doc.addEventListener(CONSENT_EVENT, reflect);
+    win?.addEventListener("storage", onStorage);
 
     cleanups.push(() => {
       form.removeEventListener("submit", onSubmit);
       doc.removeEventListener(CONSENT_EVENT, reflect);
+      win?.removeEventListener("storage", onStorage);
       release(form, "consent-settings");
     });
   }

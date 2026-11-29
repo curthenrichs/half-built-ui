@@ -119,18 +119,38 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     if (!banner.contains(e.target as Node)) hide(false);
   };
 
+  /* Escape is the confirmation's only while focus is in it, and only
+     if no other control (a popout, the menu) has already used it; the
+     page's other Escapes never move the reader's focus. */
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === "Escape") hide(true);
+    if (
+      e.key === "Escape" &&
+      !e.defaultPrevented &&
+      banner.contains(doc.activeElement)
+    ) {
+      hide(true);
+    }
+  };
+
+  /* Tabbing away is the keyboard's outside click: close, leave focus
+     where the reader put it. A null target (the window losing focus) is
+     not leaving. */
+  const onFocusOut = (e: FocusEvent): void => {
+    const next = e.relatedTarget;
+
+    if (next instanceof Node && !banner.contains(next)) hide(false);
   };
 
   const addDismiss = (): void => {
     doc.addEventListener("pointerdown", onOutside, true);
     doc.addEventListener("keydown", onKey);
+    banner.addEventListener("focusout", onFocusOut);
   };
 
   const removeDismiss = (): void => {
     doc.removeEventListener("pointerdown", onOutside, true);
     doc.removeEventListener("keydown", onKey);
+    banner.removeEventListener("focusout", onFocusOut);
   };
 
   function hide(returnFocus: boolean): void {
@@ -138,6 +158,16 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
 
     removeDismiss();
     removeSkip();
+
+    /* One leave at a time: a second hide (a cross-tab answer arrives
+       through two listeners) must not leave an orphaned timer that
+       would hide a banner reopened in the meantime. */
+    if (leaveTimer !== undefined) {
+      win?.clearTimeout(leaveTimer);
+      leaveTimer = undefined;
+    }
+
+    if (banner.hidden) return;
 
     if (returnFocus) {
       const main = doc.getElementById(mainId);

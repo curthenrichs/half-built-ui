@@ -18,6 +18,18 @@ export function assertYouTubeId(id: string): string {
   return id;
 }
 
+/* The title names the play button and the player's frame for screen
+   readers, so a blank one fails the build like a bad id. */
+export function assertYouTubeTitle(title: string): string {
+  if (title.trim() === "") {
+    throw new Error(
+      "YouTubeEmbed: the title prop is blank; it names the video for screen readers",
+    );
+  }
+
+  return title;
+}
+
 /* "W:H" to the CSS aspect-ratio "W / H". Any positive ratio, so a
    cinema clip or a square one fits as well as 16:9 and 9:16. */
 export function parseAspect(aspect: string): string {

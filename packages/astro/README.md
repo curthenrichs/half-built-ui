@@ -634,7 +634,11 @@ module, so the stamp, `consentchange` and an open banner agree, and it
 follows changes made elsewhere. Under Global Privacy Control it shows
 `gpcLine` and still lets the reader choose additional cookies. The
 copy props are `legend`, `onLabel`, `offLabel`, `saveLabel`,
-`savedLine` and `gpcLine`. Its radios wear the `.choice` pattern from
+`savedLine`, `gpcLine` and `noScriptLine`. The form renders hidden
+and the island shows it, so without JavaScript the page shows
+`noScriptLine` instead of a form that cannot save. A second save
+announces the saved line again, and a choice made in another tab
+updates the radios. Its radios wear the `.choice` pattern from
 `@half-built/css/patterns.css`.
 
 ## Field
@@ -657,16 +661,18 @@ and `required` to the control.
 
 `type` is `text` (the default), `email`, `number`, `search`, `url`,
 `tel`, `password`, `textarea`, `select`, `file`, `color` or `range`.
-A `range` is the slider; `segments` gives it Meter's ticks and sets
+A `range` is the slider; `segments` gives it Meter's ticks (0 draws a
+plain bar, as on Meter) and sets
 `--range-segments` inline, so a consumer keeping a local copy of
 `htmlvalidate.json` adds `--range-segments` to its `no-inline-style`
 allowlist. The slider's fill needs `scripts/range-fill.ts`: mount it
 with `mountRangeFill(document)`. Without it Firefox still shows the
 fill and other engines show the bar and knob with no fill. The id
 defaults to `field-<name>`; pass `id` when two fields share a name.
-A select's options go in the default slot, and every other attribute
-(`value`, `min`, `autocomplete`, `rows`...) passes through to the
-control.
+A select's options go in the default slot. `value` is a text area's
+starting text and any other control's value, and every other
+attribute (`min`, `autocomplete`, `rows`, `style`...) passes through to
+the control.
 
 ## YouTube embed
 
@@ -678,8 +684,8 @@ from Google until the reader allows all cookies (see Consent).
 ```
 
 - `id` and `title` are required; the title names the play button and
-  the player. A bad `id` or `aspect` fails the build with the value in
-  the message.
+  the player. A bad `id` or `aspect`, or a blank `title`, fails the
+  build with a message naming it.
 - `aspect` is any `"W:H"` (default `"16:9"`); the box takes that shape
   before anything loads. A vertical video sizes to its content.
 - `house` is an optional image for the essential-only state; without

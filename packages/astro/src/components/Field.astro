@@ -1,5 +1,6 @@
 ---
 import type { HTMLAttributes } from "astro/types";
+import { mergeStyle, rangeTicks } from "../lib/field";
 
 type FieldType =
   | "text"
@@ -50,8 +51,12 @@ const hintId = hint ? `${id}-hint` : undefined;
 const errorId = error ? `${id}-error` : undefined;
 const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
 
+/* A textarea's starting text is its content, not a value attribute;
+   a consumer's style is merged with the slider's tick count. */
+const { value, style: ownStyle, ...passed } = rest;
+
 const control = {
-  ...rest,
+  ...passed,
   id,
   name,
   required: required || undefined,
@@ -69,17 +74,17 @@ const CLASS_BY_TYPE: Partial<Record<FieldType, string>> = {
 
 const fieldClass = CLASS_BY_TYPE[type] ?? "field-input";
 
-/* A slider can carry Meter's ticks: segments sets how many. */
-const ticks =
-  type === "range" && segments !== undefined && Number.isFinite(segments)
-    ? Math.max(1, Math.round(segments))
-    : undefined;
+/* A slider can carry Meter's ticks: segments sets how many, and 0
+   draws a plain bar, as on Meter. */
+const ticks = rangeTicks(type, segments);
 
 const controlClass =
   ticks === undefined ? fieldClass : `${fieldClass} field-range-segmented`;
 
-const controlStyle =
-  ticks === undefined ? undefined : `--range-segments: ${String(ticks)};`;
+const controlStyle = mergeStyle(
+  ticks === undefined ? undefined : `--range-segments: ${String(ticks)};`,
+  typeof ownStyle === "string" ? ownStyle : undefined,
+);
 ---
 
 {/* One labeled form control in the house field look (the .field
@@ -93,12 +98,26 @@ const controlStyle =
     {label}{required && " (required)"}
   </label>
   {hint && <span class="field-hint" id={hintId}>{hint}</span>}
-  {type === "textarea" && <textarea class={fieldClass} {...control}></textarea>}
-  {type === "select" && <select class={fieldClass} {...control}>
+  {type === "textarea" && <textarea
+    class={fieldClass}
+    style={controlStyle}
+    {...control}
+  >{value}</textarea>}
+  {type === "select" && <select
+    class={fieldClass}
+    style={controlStyle}
+    {...control}
+  >
     <slot />
   </select>}
   {type !== "textarea" && type !== "select" && (
-    <input class={controlClass} type={type} style={controlStyle} {...control} />
+    <input
+      class={controlClass}
+      type={type}
+      value={value}
+      style={controlStyle}
+      {...control}
+    />
   )}
   {error && <span class="field-error" id={errorId}>{error}</span>}
 </div>

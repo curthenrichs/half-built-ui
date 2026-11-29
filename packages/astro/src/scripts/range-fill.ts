@@ -32,7 +32,7 @@ export const mountRangeFill: Island<RangeFillOptions> = (
   options = {},
 ): IslandHandle => {
   const { selector = "input.field-range" } = options;
-  const owned: [HTMLInputElement, () => void][] = [];
+  const owned: (() => void)[] = [];
 
   for (const input of root.querySelectorAll<HTMLInputElement>(selector)) {
     if (!claim(input, ISLAND)) continue;
@@ -41,17 +41,28 @@ export const mountRangeFill: Island<RangeFillOptions> = (
       input.style.setProperty("--range-fill", share(input));
     };
 
+    /* A form reset moves the knob without an input event, and only
+       after the reset event, so repaint on the next task. */
+    const onReset = (): void => {
+      setTimeout(paint, 0);
+    };
+
+    const form = input.form;
+
     paint();
     input.addEventListener("input", paint);
-    owned.push([input, paint]);
+    form?.addEventListener("reset", onReset);
+
+    owned.push(() => {
+      input.removeEventListener("input", paint);
+      form?.removeEventListener("reset", onReset);
+      release(input, ISLAND);
+    });
   }
 
   return {
     destroy(): void {
-      for (const [input, paint] of owned) {
-        input.removeEventListener("input", paint);
-        release(input, ISLAND);
-      }
+      for (const undo of owned) undo();
     },
   };
 };

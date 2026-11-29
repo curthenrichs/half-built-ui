@@ -12,7 +12,7 @@ const KEY = "settings-test";
 
 const FORM = `
 <form class="consent-settings" data-consent-settings data-storage-key="${KEY}" data-version="1"
-  data-saved-line="Your cookie settings were saved.">
+  data-saved-line="Your cookie settings were saved." hidden>
   <fieldset>
     <legend>Additional cookies</legend>
     <label><input type="radio" name="consent-choice" value="all"> Allow additional cookies</label>
@@ -62,6 +62,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   for (const h of handles.splice(0)) h.destroy();
   vi.restoreAllMocks();
 });
@@ -103,6 +104,47 @@ describe("consent settings", () => {
     );
 
     document.removeEventListener(CONSENT_EVENT, fired);
+  });
+
+  it("the island reveals the form, which stays hidden without it", () => {
+    const form = document.querySelector("form");
+
+    expect(form?.hidden).toBe(true);
+    handles.push(mountConsentSettings(document));
+    expect(form?.hidden).toBe(false);
+  });
+
+  it("saving a second time announces it again", () => {
+    vi.useFakeTimers();
+    handles.push(mountConsentSettings(document));
+
+    const line = document.querySelector("[data-consent-saved]");
+
+    radio("all").checked = true;
+    submit();
+    expect(line?.textContent).toBe("Your cookie settings were saved.");
+
+    radio("essential").checked = true;
+    submit();
+    expect(line?.textContent).toBe("");
+
+    vi.advanceTimersByTime(150);
+    expect(line?.textContent).toBe("Your cookie settings were saved.");
+  });
+
+  it("a change in another tab re-checks the radio with no banner on the page", () => {
+    document.querySelector("[data-consent-banner]")?.remove();
+    handles.push(mountConsentSettings(document));
+    expect(radio("essential").checked).toBe(true);
+
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ choice: "all", version: 1, date: "2026-11-28" }),
+    );
+
+    window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+
+    expect(radio("all").checked).toBe(true);
   });
 
   it("submitting does not navigate", () => {

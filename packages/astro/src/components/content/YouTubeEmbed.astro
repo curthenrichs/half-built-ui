@@ -18,7 +18,12 @@
 import type { ImageMetadata } from "astro";
 import Icon from "../Icon.astro";
 import SmartImage from "../SmartImage.astro";
-import { assertYouTubeId, parseAspect, watchUrl } from "../../lib/youtube";
+import {
+  assertYouTubeId,
+  assertYouTubeTitle,
+  parseAspect,
+  watchUrl,
+} from "../../lib/youtube";
 
 interface Props {
   id: string;
@@ -53,6 +58,8 @@ const {
 } = Astro.props;
 
 const videoId = assertYouTubeId(id);
+
+assertYouTubeTitle(title);
 const ratio = parseAspect(aspect);
 const [ratioW = 16, ratioH = 9] = ratio.split(" / ").map(Number);
 const tall = ratioH > ratioW;

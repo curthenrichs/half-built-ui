@@ -217,6 +217,54 @@ describe("consent banner", () => {
     expect(document.activeElement).toBe(main);
   });
 
+  it("Escape with focus outside the banner leaves focus where it is", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+
+    const outside = q("#outside");
+
+    outside.focus();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it("an Escape another handler already used is left alone", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+
+    const used = (e: Event): void => {
+      e.preventDefault();
+    };
+
+    document.addEventListener("keydown", used, true);
+
+    done().dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    document.removeEventListener("keydown", used, true);
+
+    expect(banner().hidden).toBe(false);
+    expect(document.activeElement).toBe(done());
+  });
+
+  it("tabbing out of the confirmation closes it and leaves focus alone", () => {
+    mount();
+    q('button[data-consent="all"]').click();
+
+    const outside = q("#outside");
+
+    outside.focus();
+
+    expect(banner().hidden).toBe(true);
+    expect(document.activeElement).toBe(outside);
+  });
+
   it("Hide closes it and focuses #primary-content", () => {
     mount();
     q('button[data-consent="essential"]').click();
@@ -275,6 +323,20 @@ describe("consent banner", () => {
     vi.advanceTimersByTime(220);
     expect(banner().hidden).toBe(true);
     expect(banner().classList.contains("is-leaving")).toBe(false);
+  });
+
+  it("a cross-tab answer during the slide-out leaves no stale timer to hide a reopened banner", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    mount();
+    store("all");
+    window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+    vi.advanceTimersByTime(100);
+    q("#reopen").click();
+    vi.advanceTimersByTime(400);
+
+    expect(banner().hidden).toBe(false);
+    expect(ask().hidden).toBe(false);
   });
 
   it("a [data-consent-open] click reopens the question and focuses the banner", () => {

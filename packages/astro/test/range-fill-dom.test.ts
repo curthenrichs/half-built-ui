@@ -49,6 +49,19 @@ describe("range-fill island (DOM runtime)", () => {
     expect(fill(el("a"))).toBe("70%");
   });
 
+  it("a form reset repaints the fill at the reset value", async () => {
+    document.body.innerHTML = `<form><input class="field-range" id="r" type="range" min="0" max="10" value="3" /></form>`;
+    mountRangeFill(document);
+    el("r").value = "8";
+    el("r").dispatchEvent(new Event("input", { bubbles: true }));
+    expect(fill(el("r"))).toBe("80%");
+
+    el("r").form?.reset();
+    await new Promise((done) => setTimeout(done, 0));
+
+    expect(fill(el("r"))).toBe("30%");
+  });
+
   it("mounting twice is a no-op, and destroy stops following", () => {
     const first = mountRangeFill(document);
     const second = mountRangeFill(document);

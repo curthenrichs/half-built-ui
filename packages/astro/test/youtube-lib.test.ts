@@ -3,6 +3,7 @@
 import { describe, it, expect } from "vitest";
 import {
   assertYouTubeId,
+  assertYouTubeTitle,
   embedUrl,
   parseAspect,
   thumbUrl,
@@ -21,6 +22,12 @@ describe("youtube helpers", () => {
     expect(() => assertYouTubeId("short")).toThrow(/short/);
     expect(() => assertYouTubeId("has space!!")).toThrow(/has space!!/);
     expect(() => assertYouTubeId(`${ID}x`)).toThrow();
+  });
+
+  it("assertYouTubeTitle keeps a title and throws on a blank one, naming the prop", () => {
+    expect(assertYouTubeTitle("Sample video")).toBe("Sample video");
+    expect(() => assertYouTubeTitle("")).toThrow(/title/);
+    expect(() => assertYouTubeTitle("   ")).toThrow(/title/);
   });
 
   it("parseAspect turns W:H into a CSS aspect-ratio", () => {

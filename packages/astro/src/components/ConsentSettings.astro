@@ -13,6 +13,7 @@ interface Props {
   saveLabel?: string;
   savedLine?: string;
   gpcLine?: string;
+  noScriptLine?: string;
 }
 
 const {
@@ -24,6 +25,7 @@ const {
   saveLabel = "Save cookie settings",
   savedLine = "Your cookie settings were saved.",
   gpcLine = "Your browser is sending Global Privacy Control, so additional cookies are off unless you turn them on here.",
+  noScriptLine = "The cookie settings need JavaScript. Without it, only essential cookies are used.",
 } = Astro.props;
 ---
 
@@ -33,6 +35,7 @@ const {
   data-storage-key={storageKey}
   data-version={version}
   data-saved-line={savedLine}
+  hidden
 >
   <fieldset class="choice-set">
     <legend>{legend}</legend>
@@ -54,6 +57,7 @@ const {
   </button>
   <p class="consent-settings-saved" role="status" data-consent-saved></p>
 </form>
+<noscript><p class="consent-settings-noscript">{noScriptLine}</p></noscript>
 
 <style>
   .consent-settings {

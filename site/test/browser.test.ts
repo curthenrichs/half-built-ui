@@ -4563,6 +4563,10 @@ describe.skipIf(!enabled)("browser suite", () => {
               ?.textContent.replace(/\s+/g, " ")
               .trim() ?? "",
           options: root.querySelectorAll(".field select option").length,
+          textarea: {
+            text: root.querySelector(".field textarea")?.textContent ?? "",
+            attr: root.querySelector(".field textarea")?.hasAttribute("value"),
+          },
         };
       });
 
@@ -4589,6 +4593,10 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(facts.plainMax).not.toBeNull();
       expect(facts.requiredLabel).toMatch(/\(required\)$/);
       expect(facts.options).toBeGreaterThanOrEqual(2);
+
+      /* A textarea's value prop is its starting text, not an attribute. */
+      expect(facts.textarea.text).not.toBe("");
+      expect(facts.textarea.attr).toBe(false);
     });
 
     it("the palette editor's pickers are flat house swatches, light and dark", async () => {
@@ -5308,6 +5316,25 @@ describe.skipIf(!enabled)("browser suite", () => {
           (h) => getComputedStyle(h).display,
         ),
       ).not.toBe("none");
+    });
+
+    it("without its script the settings form stays hidden, and with it the form shows", async () => {
+      const blocked = await openConsent({
+        path: "/cookies/",
+        blockScripts: true,
+      });
+
+      expect(
+        await blocked.$eval("form[data-consent-settings]", (f) => f.hidden),
+      ).toBe(true);
+
+      await blocked.close();
+
+      const p = await openConsent({ path: "/cookies/" });
+
+      expect(
+        await p.$eval("form[data-consent-settings]", (f) => f.hidden),
+      ).toBe(false);
     });
 
     it("a stored all paints the poster frame, not the house text, before any script runs", async () => {
