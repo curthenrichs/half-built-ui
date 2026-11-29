@@ -55,6 +55,6 @@
   }
 
   .code-copy:hover {
-    outline: 1px solid currentColor;
+    outline: var(--stroke) solid currentColor;
   }
 }

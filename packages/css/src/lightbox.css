@@ -138,7 +138,7 @@
 
   .lb-thumb.active {
     opacity: 1;
-    outline: 2px solid var(--accent-1);
+    outline: var(--stroke) solid var(--accent-1-ink);
     outline-offset: 2px;
   }
 

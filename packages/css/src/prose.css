@@ -135,7 +135,7 @@
 
   .prose thead tr {
     background: var(--band);
-    border-bottom: 3px solid var(--rule);
+    border-bottom: var(--stroke-heavy) solid var(--rule);
   }
 
   .prose th {

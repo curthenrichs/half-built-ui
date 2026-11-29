@@ -12,7 +12,7 @@
     border: var(--stroke) solid;
     color: var(--ink);
     padding: 5px;
-    font-size: 0.85rem;
+    font-size: var(--font-size-sm);
     line-height: 1.3;
 
     /* A URL is one unbroken word; capped and wrapped it folds into a

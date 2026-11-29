@@ -231,9 +231,15 @@ const tall = ratioH > ratioW;
     border: var(--stroke) solid var(--accent-1);
   }
 
-  .yt-poster:hover .yt-play,
+  /* Hover inverts the play box, the accent press box held; keyboard
+     focus is the site's 2px ring, so the two never look alike. */
+  .yt-poster:hover .yt-play {
+    color: var(--accent-1-ink);
+    background: var(--surface);
+  }
+
   .yt-poster:focus-visible .yt-play {
-    outline: 3px solid var(--focus-ring);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 

@@ -9,7 +9,6 @@
     --gray-075: #ececec;
     --gray-100: #efefef;
     --gray-200: #d9d9d9;
-    --gray-300: #cccccc;
     --gray-600: #555555;
     --gray-700: #404040;
     --black-a10: rgba(0, 0, 0, 0.1);
@@ -29,7 +28,6 @@
     --black-900: #111111;
     --black-850: #1a1a1a;
     --gray-800: #2a2a2a;
-    --gray-750: #3a3a3a;
     --gray-400: #9a9a9a;
 
     /* Brand ramps, the core of the palette override (with the code kin
