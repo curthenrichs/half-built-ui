@@ -56,35 +56,88 @@ beforeEach(() => {
 });
 
 describe("Shell consent stamp", () => {
-  const cases: [string, unknown, boolean | undefined][] = [
-    ["unanswered", null, undefined],
-    ["stored all", { choice: "all", version: 1, date: "x" }, undefined],
+  /* [name, stored, gpc, consentVersion, expected]. The stamp runs
+     first: effectiveConsent's read deletes an invalid record, so
+     reading it first would leave the stamp an empty store. */
+  const cases: [
+    string,
+    unknown,
+    boolean | undefined,
+    number,
+    "all" | "essential",
+  ][] = [
+    ["unanswered", null, undefined, 1, "essential"],
+    [
+      "stored all",
+      { choice: "all", version: 1, date: "x" },
+      undefined,
+      1,
+      "all",
+    ],
     [
       "stored essential",
       { choice: "essential", version: 1, date: "x" },
       undefined,
+      1,
+      "essential",
     ],
-    ["wrong version", { choice: "all", version: 9, date: "x" }, undefined],
-    ["corrupt json", "{nope", undefined],
-    ["unknown choice", { choice: "some", version: 1, date: "x" }, undefined],
-    ["GPC over a plain all", { choice: "all", version: 1, date: "x" }, true],
+    [
+      "wrong version",
+      { choice: "all", version: 9, date: "x" },
+      undefined,
+      1,
+      "essential",
+    ],
+    ["corrupt json", "{nope", undefined, 1, "essential"],
+    [
+      "unknown choice",
+      { choice: "some", version: 1, date: "x" },
+      undefined,
+      1,
+      "essential",
+    ],
+    ["missing date", { choice: "all", version: 1 }, undefined, 1, "essential"],
+    [
+      "version 2 record under version 2",
+      { choice: "all", version: 2, date: "x" },
+      undefined,
+      2,
+      "all",
+    ],
+    [
+      "version 1 record under version 2",
+      { choice: "all", version: 1, date: "x" },
+      undefined,
+      2,
+      "essential",
+    ],
+    [
+      "GPC over a plain all",
+      { choice: "all", version: 1, date: "x" },
+      true,
+      1,
+      "essential",
+    ],
     [
       "GPC with an all chosen under GPC",
       { choice: "all", version: 1, date: "x", gpc: true },
       true,
+      1,
+      "all",
     ],
   ];
 
-  for (const [name, stored, gpc] of cases) {
+  for (const [name, stored, gpc, version, expected] of cases) {
     it(`agrees with effectiveConsent: ${name}`, () => {
       if (stored !== null) put(stored);
       setGpc(gpc);
 
-      const expected = effectiveConsent({ storageKey: KEY });
+      runStamp(KEY, version);
 
-      runStamp(KEY, 1);
+      const stamped = document.documentElement.dataset.consentState;
 
-      expect(document.documentElement.dataset.consentState).toBe(expected);
+      expect(stamped).toBe(expected);
+      expect(effectiveConsent({ storageKey: KEY, version })).toBe(stamped);
     });
   }
 
@@ -95,7 +148,7 @@ describe("Shell consent stamp", () => {
     expect(localStorage.getItem(KEY)).toBe("{nope");
   });
 
-  it("Shell renders the stamp only when consentStorageKey is set", () => {
+  it("pins the Shell source: the stamp renders only when consentStorageKey is set", () => {
     expect(SHELL).toMatch(/consentStorageKey\?: string;/);
     expect(SHELL).toMatch(/\{consentStorageKey &&\s*\(?\s*<script/);
   });
