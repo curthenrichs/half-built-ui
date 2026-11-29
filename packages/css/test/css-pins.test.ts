@@ -246,7 +246,7 @@ describe("css pins", () => {
     );
 
     expect(read("../src/base/scroll-top.css")).toMatch(
-      /bottom: calc\(53px \+ var\(--consent-h, 0(px)?\)\);/,
+      /bottom: calc\(var\(--floater-bottom\) \+ var\(--consent-h, 0(px)?\)\);/,
     );
   });
 

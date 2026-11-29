@@ -554,21 +554,35 @@
   }
 
   /* The file picker's button is a press box at the field's type. */
+
+  /* The file picker's button is the joined field's button on the
+     other side: flush with the box's edge, a rule between it and the
+     file name, the shaded press box's ground and the button type
+     (owner call 2026-11-28). */
   .field-file {
-    padding: 6px;
+    padding: 0;
     cursor: pointer;
   }
 
   .field-file::file-selector-button {
-    margin-right: 12px;
-    border: var(--stroke) solid var(--rule);
+    margin: 0 12px 0 0;
+    border: 0;
+    border-right: var(--stroke) solid var(--rule);
     border-radius: 0;
-    padding: 6px 12px;
-    background-color: var(--surface);
+    padding: 10px 18px;
+    background-color: var(--hairline);
     color: var(--ink);
     font: inherit;
     font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     cursor: pointer;
+  }
+
+  @supports (color: color-mix(in srgb, red, red)) {
+    .field-file::file-selector-button {
+      background-color: color-mix(in srgb, var(--ink) 20%, var(--surface));
+    }
   }
 
   .field-file::file-selector-button:active {

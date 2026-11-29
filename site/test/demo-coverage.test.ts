@@ -444,6 +444,121 @@ describe.skipIf(!enabled)("demo coverage", () => {
     for (const g of phone) expect(g.open).toBe(g.phoneOpen);
   });
 
+  /* Owner, 2026-11-28: the Choose File button should look like the
+     search and newsletter buttons, fused into its box. */
+  it("the file picker's button is the joined field's button, fused into the box", async () => {
+    const p = await open();
+
+    const look = await p.evaluate(() => {
+      const file = document.querySelector(".demo-fields .field-file");
+      const join = document.querySelector(".field-join-button");
+      const text = document.querySelector(".demo-fields .field-input");
+
+      if (!file || !join || !text) return null;
+
+      const fb = getComputedStyle(file, "::file-selector-button");
+      const jb = getComputedStyle(join);
+
+      return {
+        filePad: getComputedStyle(file).paddingLeft,
+        left: fb.borderLeftWidth,
+        right: fb.borderRightWidth === jb.borderLeftWidth,
+        transform: fb.textTransform === jb.textTransform,
+        tracking: fb.letterSpacing === jb.letterSpacing,
+        weight: fb.fontWeight === jb.fontWeight,
+        ground: fb.backgroundColor === jb.backgroundColor,
+        heights: Math.abs(
+          file.getBoundingClientRect().height -
+            text.getBoundingClientRect().height,
+        ),
+      };
+    });
+
+    await p.close();
+
+    expect(look).not.toBeNull();
+
+    expect(look).toMatchObject({
+      filePad: "0px",
+      left: "0px",
+      right: true,
+      transform: true,
+      tracking: true,
+      weight: true,
+      ground: true,
+    });
+
+    expect(look?.heights ?? 99).toBeLessThanOrEqual(2);
+  });
+
+  /* Owner, 2026-11-28: at the middle width the palette knob and the
+     scroll-to-top button sat at different heights with different
+     shadows. Both float at the same inset, with no shadow, banner shut
+     and open. */
+  it("at tablet width the palette knob and scroll-to-top float at one inset with one shadow rule", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    for (const banner of [false, true]) {
+      const p = await desktopPage(browser, 900, 800);
+
+      await p.evaluateOnNewDocument((ask: boolean) => {
+        try {
+          localStorage.clear();
+
+          if (!ask) {
+            localStorage.setItem(
+              "hbui-consent",
+              JSON.stringify({ choice: "essential", version: 1, date: "x" }),
+            );
+          }
+        } catch {
+          /* storage unavailable */
+        }
+      }, banner);
+
+      await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+      await p.addStyleTag({
+        content: "*, *::before, *::after { transition: none !important; }",
+      });
+
+      await p.evaluate(() => {
+        document.documentElement.style.scrollBehavior = "auto";
+        window.scrollTo(0, 3000);
+      });
+
+      await p.waitForSelector("#scroll-to-top.show");
+
+      const m = await p.evaluate(() => {
+        const knob = document.querySelector(".site-knob > summary");
+        const top = document.getElementById("scroll-to-top");
+
+        if (!knob || !top) return null;
+
+        const k = knob.getBoundingClientRect();
+        const t = top.getBoundingClientRect();
+
+        return {
+          bottoms: Math.abs(k.bottom - t.bottom),
+          sides: Math.abs(k.left - (window.innerWidth - t.right)),
+          knobShadow: getComputedStyle(knob).boxShadow,
+          topShadow: getComputedStyle(top).boxShadow,
+        };
+      });
+
+      await p.close();
+
+      expect(m, `banner ${String(banner)}`).not.toBeNull();
+
+      expect(m?.bottoms ?? 99, `banner ${String(banner)}`).toBeLessThanOrEqual(
+        1,
+      );
+
+      expect(m?.sides ?? 99, `banner ${String(banner)}`).toBeLessThanOrEqual(1);
+      expect(m?.knobShadow, `banner ${String(banner)}`).toBe(m?.topShadow);
+    }
+  });
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 

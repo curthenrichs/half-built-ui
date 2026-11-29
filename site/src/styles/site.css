@@ -461,8 +461,6 @@
     /* The knob's inset from the viewport corner, shared with the
        footer's reserve below so the two cannot drift apart. */
     :root {
-      --site-rail-inset: 1rem;
-
       /* A fixed knob takes no room in flow, so the footer's last
          links ended under it (owner report 2026-09-09): Portfolio and
          Okos Polip at phone widths, and the Site column's Components and
@@ -473,7 +471,7 @@
          it to the knob's room: the inset, the knob (font-size-sm plus
          8px of padding and the stroke each side, 40px), and a line of
          air. */
-      --dock-bottom: calc(var(--site-rail-inset) + 40px + 1rem);
+      --dock-bottom: calc(var(--floater-bottom) + var(--floater-size) + 1rem);
     }
 
     .site-rail {
@@ -481,9 +479,16 @@
       top: auto;
 
       /* Rides above the consent banner while it shows. */
-      bottom: calc(var(--site-rail-inset) + var(--consent-h, 0px));
-      left: var(--site-rail-inset);
+      bottom: calc(var(--floater-bottom) + var(--consent-h, 0px));
+      left: var(--floater-side);
       transition: bottom 0.2s ease;
+    }
+
+    /* Floating, the knob is a floater like scroll-to-top: the same
+       inset (the package's --floater-* tokens) and no shadow (owner
+       report 2026-11-28). */
+    .site-knob > summary {
+      box-shadow: none;
     }
 
     .site-rail .toc-panel {

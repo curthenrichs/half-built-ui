@@ -39,6 +39,12 @@ const ROWS: { file: string; selector: string; pairs: [string, string][] }[] = [
     pairs: [["--ink", "--ink"]],
   },
   {
+    /* The file picker's button wears the shaded press box's ground. */
+    file: "packages/css/src/patterns.css",
+    selector: ".field-file::file-selector-button {",
+    pairs: [["--ink", "--ink"]],
+  },
+  {
     file: "packages/css/src/toc.css",
     selector: ".toc-inline-summary {",
     pairs: [ACCENT_1],

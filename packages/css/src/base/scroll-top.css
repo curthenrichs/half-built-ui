@@ -7,10 +7,10 @@
 
     /* Rides above the consent banner while it shows (--consent-h is its
        live height, 0 otherwise). */
-    bottom: calc(53px + var(--consent-h, 0px));
-    right: 30px;
-    height: 40px;
-    width: 40px;
+    bottom: calc(var(--floater-bottom) + var(--consent-h, 0px));
+    right: var(--floater-side);
+    height: var(--floater-size);
+    width: var(--floater-size);
     opacity: 0;
     visibility: hidden;
     z-index: var(--z-scroll-top);

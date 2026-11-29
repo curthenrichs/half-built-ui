@@ -108,6 +108,14 @@
        last line so the page scrolls on far enough to clear it. Zero
        when nothing is pinned. */
     --dock-bottom: 0px;
+
+    /* A floating corner control (the scroll-to-top button, a site's
+       pinned knob): its square size and its inset from the viewport's
+       bottom and side, so every floater lines up. No shadow: a floater
+       sits flat like the page's other boxes. */
+    --floater-size: 40px;
+    --floater-bottom: 53px;
+    --floater-side: 30px;
     --shadow:
       0 3px 12px -1px rgb(7 10 25 / 20%), 0 22px 27px -20px rgb(7 10 25 / 20%);
 
