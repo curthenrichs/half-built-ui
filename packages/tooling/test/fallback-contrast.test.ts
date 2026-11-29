@@ -37,11 +37,6 @@ const ROWS: { file: string; selector: string; text: string }[] = [
   },
   {
     file: "site/src/styles/site.css",
-    selector: ".site-knob > summary {",
-    text: "--accent-1-ink",
-  },
-  {
-    file: "site/src/styles/site.css",
     selector: '.site-toolbar-presets button[aria-pressed="true"] {',
     text: "--accent-1-ink",
   },

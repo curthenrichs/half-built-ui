@@ -61,16 +61,6 @@ const ROWS: { file: string; selector: string; pairs: [string, string][] }[] = [
   },
   {
     file: "site/src/styles/site.css",
-    selector: ".site-knob > summary {",
-    pairs: [ACCENT_1],
-  },
-  {
-    file: "site/src/styles/site.css",
-    selector: ".site-knob > summary:hover {",
-    pairs: [ACCENT_1],
-  },
-  {
-    file: "site/src/styles/site.css",
     selector: '.site-toolbar-presets button[aria-pressed="true"] {',
     pairs: [ACCENT_1],
   },

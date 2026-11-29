@@ -220,42 +220,22 @@
     position: relative;
   }
 
+  /* The knob is the first accent's press box (.press-box-accent-1 in
+     patterns.css, on the summary in Rail.astro): its line, ink, tint
+     and hover step come from there; this rule adds only layout. */
   .site-knob > summary {
-    cursor: pointer;
     list-style: none;
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 8px 14px;
-    color: var(--accent-1-ink);
-    background: var(--surface);
-    border: var(--stroke) solid var(--accent-1);
     box-shadow: var(--shadow);
     font-size: var(--font-size-sm);
     white-space: nowrap;
   }
 
-  /* The tints hold var(): behind @supports, or a browser without
-     color-mix drops them to a transparent ground. */
-  @supports (color: color-mix(in srgb, red, red)) {
-    .site-knob > summary {
-      background: color-mix(in srgb, var(--accent-1) 6%, var(--surface));
-    }
-  }
-
   .site-knob > summary::-webkit-details-marker {
     display: none;
-  }
-
-  /* Hover is the accent press box's tint step (patterns.css), not an
-     outline: an outline in the rule ink sat as a dark rim outside the
-     accent border, and touch browsers keep :hover applied after a tap,
-     so the rim stayed on the knob just tapped (owner report
-     2026-09-09). */
-  @supports (color: color-mix(in srgb, red, red)) {
-    .site-knob > summary:hover {
-      background: color-mix(in srgb, var(--accent-1) 14%, var(--surface));
-    }
   }
 
   .site-toolbar-swatch {
@@ -343,15 +323,13 @@
     margin-left: auto;
   }
 
+  /* The toolbar's buttons are press boxes (.press-box on each in
+     Rail.astro), here at the toolbar's compact size. */
   .site-toolbar-presets button,
   .site-toolbar-flip,
   .site-toolbar-actions button {
-    color: var(--ink);
-    background: var(--surface);
-    border: var(--stroke) solid var(--rule);
     padding: 4px 8px;
     font-size: var(--font-size-sm);
-    cursor: pointer;
   }
 
   /* The chip whose bases are live wears the accent-box treatment (the

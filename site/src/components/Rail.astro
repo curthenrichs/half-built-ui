@@ -8,7 +8,7 @@ import { SECTION_TOC } from "../data/sections";
 
 <aside class="site-rail" aria-label="Page tools">
   <details data-palette-editor class="site-knob">
-    <summary>
+    <summary class="press-box press-box-accent press-box-accent-1">
       <span
         class="site-toolbar-swatch site-toolbar-swatch-1"
         aria-hidden="true"
@@ -53,7 +53,7 @@ import { SECTION_TOC } from "../data/sections";
           <button
             type="button"
             data-palette-flip
-            class="site-toolbar-flip site-toolbar-rowend"
+            class="press-box site-toolbar-flip site-toolbar-rowend"
             title="Swap accent 1 and accent 2"
           >
             Flip
@@ -76,6 +76,7 @@ import { SECTION_TOC } from "../data/sections";
         >
           <button
             type="button"
+            class="press-box"
             data-palette-preset
             aria-pressed="false"
             data-base-1={SHIPPED_B1}
@@ -85,6 +86,7 @@ import { SECTION_TOC } from "../data/sections";
           </button>
           <button
             type="button"
+            class="press-box"
             data-palette-preset
             aria-pressed="false"
             data-base-1="#1890ff"
@@ -94,6 +96,7 @@ import { SECTION_TOC } from "../data/sections";
           </button>
           <button
             type="button"
+            class="press-box"
             data-palette-preset
             aria-pressed="false"
             data-base-1="#2f9e44"
@@ -103,6 +106,7 @@ import { SECTION_TOC } from "../data/sections";
           </button>
           <button
             type="button"
+            class="press-box"
             data-palette-preset
             aria-pressed="false"
             data-base-1="#f2545b"
@@ -120,8 +124,12 @@ import { SECTION_TOC } from "../data/sections";
            pinned footer, so Copy CSS never scrolls out of reach when the
            disclosures make the panel taller than the viewport allows. -->
       <div class="site-toolbar-actions">
-        <button type="button" data-palette-copy>Copy CSS</button>
-        <button type="button" data-palette-reset>Reset</button>
+        <button type="button" class="press-box" data-palette-copy>
+          Copy CSS
+        </button>
+        <button type="button" class="press-box" data-palette-reset>
+          Reset
+        </button>
       </div>
     </div>
   </details>
