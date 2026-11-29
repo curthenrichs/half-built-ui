@@ -5166,8 +5166,15 @@ describe.skipIf(!enabled)("browser suite", () => {
 
       const corners = await p.$$("[data-yt-spot] .yt-corner");
 
-      await corners[1]?.evaluate((c) => {
+      /* Two frames after the jump scroll before the pointer goes down:
+         clicked at once, the click intermittently missed the box under
+         full-suite load and the modal never opened. */
+      await corners[1]?.evaluate(async (c) => {
         c.scrollIntoView({ block: "center", behavior: "instant" });
+
+        await new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        });
       });
 
       await corners[1]?.click();
