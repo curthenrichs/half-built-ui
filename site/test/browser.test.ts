@@ -17,7 +17,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { Browser, HTTPRequest, Page } from "puppeteer-core";
+import type { Browser, HTTPRequest, HTTPResponse, Page } from "puppeteer-core";
 import { AxePuppeteer } from "@axe-core/puppeteer";
 import { contrastRatio } from "@half-built/tooling/palette";
 import type { RunOptions } from "axe-core";
@@ -234,6 +234,45 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   }
 
+  /* Paints settle at once: no transition or animation can leave a
+     color or a box mid-flight when a test reads it. */
+  const NO_MOTION =
+    "*, *::before, *::after { transition: none !important; animation: none !important; }";
+
+  /* Every page a test opens goes through here before its first goto:
+     no test inherits another's persisted palette, theme, or cached
+     ecosystem document, and the ecosystem endpoint is answered from
+     the fixture (or aborted), never fetched live. The clear must run
+     BEFORE the page's scripts, because the editor applies a stored
+     palette at mount; a post-goto clear would leave the prior test's
+     palette painted and only the storage empty. */
+  async function isolate(
+    p: Page,
+    mode: EcosystemMode = "fixture",
+    extra?: (req: HTTPRequest) => boolean,
+  ): Promise<void> {
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch {
+        /* storage unavailable; nothing persisted to clear */
+      }
+    });
+
+    await routeEcosystem(p, mode, extra);
+  }
+
+  /* A navigation inside a test loads a fresh document, which drops the
+     style open() added, so the motion stop goes back on after it. */
+  async function stillGoto(
+    p: Page,
+    path: string,
+  ): Promise<HTTPResponse | null> {
+    const res = await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+    await p.addStyleTag({ content: NO_MOTION });
+    return res;
+  }
+
   /* networkidle0, not domcontentloaded: the toc, theme toggle, and
      palette editor all mount from a module script with no DOM marker
      to wait on. */
@@ -244,30 +283,13 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await desktopPage(browser);
     page = p;
 
-    /* No test inherits another's persisted palette or theme: the clear
-       must run BEFORE the page's scripts, because the editor applies a
-       stored palette at mount; a post-goto clear would leave the prior
-       test's palette painted and only the storage empty. */
-    await p.evaluateOnNewDocument(() => {
-      try {
-        localStorage.clear();
-      } catch {
-        /* storage unavailable; nothing persisted to clear */
-      }
-    });
-
-    await routeEcosystem(p, options.ecosystem ?? "fixture");
+    await isolate(p, options.ecosystem ?? "fixture");
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
     /* Colors must be settled when axe reads them: a theme flip mid
        transition can interpolate a color past its passing endpoint.
        A test about motion itself opts out with animate. */
-    if (!options.animate) {
-      await p.addStyleTag({
-        content:
-          "*, *::before, *::after { transition: none !important; animation: none !important; }",
-      });
-    }
+    if (!options.animate) await p.addStyleTag({ content: NO_MOTION });
 
     return p;
   }
@@ -284,23 +306,8 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await phonePage(browser);
     page = p;
 
-    /* Same isolation as open(): no test inherits another's persisted
-       palette or theme. */
-    await p.evaluateOnNewDocument(() => {
-      try {
-        localStorage.clear();
-      } catch {
-        /* storage unavailable; nothing persisted to clear */
-      }
-    });
-
-    await routeEcosystem(p, options.ecosystem ?? "fixture");
-    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
-
-    await p.addStyleTag({
-      content:
-        "*, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await isolate(p, options.ecosystem ?? "fixture");
+    await stillGoto(p, "/");
 
     await p.$eval("#demo-popout-1", (t) => {
       t.scrollIntoView({ block: "center", behavior: "instant" });
@@ -324,6 +331,20 @@ describe.skipIf(!enabled)("browser suite", () => {
 
   async function activeId(p: Page): Promise<string> {
     return p.evaluate(() => document.activeElement?.id ?? "");
+  }
+
+  /* The page ground as painted now. A "both themes" test records it on
+     each pass and asserts the passes differ, so a theme switch that
+     silently did nothing cannot let one theme be checked twice. */
+  async function surfaceColor(p: Page): Promise<string> {
+    return p.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--surface)";
+      document.body.append(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
   }
 
   it("the Subscribe demo shows its overridden invalid line", async () => {
@@ -465,14 +486,17 @@ describe.skipIf(!enabled)("browser suite", () => {
   /* The loading-state wrapper (.img-frame) must be exactly its image's
      box in every SmartImage consumer, or the frame and label would sit
      off the picture and the wrapper would be a layout change. */
-  async function frameMismatches(p: Page): Promise<string[]> {
+  async function frameMismatches(
+    p: Page,
+  ): Promise<{ containers: number; out: string[] }> {
     return p.evaluate(() => {
       const sel =
         ".blog-image, .gallery-frame, .media-text-media, .step-media, .post-item-image";
 
       const out: string[] = [];
+      const containers = document.querySelectorAll(sel);
 
-      for (const c of document.querySelectorAll(sel)) {
+      for (const c of containers) {
         const imgs = c.querySelectorAll("img");
         const frames = c.querySelectorAll(".img-frame");
 
@@ -504,14 +528,23 @@ describe.skipIf(!enabled)("browser suite", () => {
         }
       }
 
-      return out;
+      return { containers: containers.length, out };
     });
   }
 
   it("every SmartImage wrapper is exactly its image's box, desktop and phone", async () => {
-    expect(await frameMismatches(await open())).toEqual([]);
+    const desktop = await frameMismatches(await open());
+
+    /* Zero wrappers found would pass the mismatch check vacuously. */
+    expect(desktop.containers, "desktop: no SmartImage found").toBeGreaterThan(
+      0,
+    );
+
+    expect(desktop.out).toEqual([]);
     await page?.close();
-    expect(await frameMismatches(await openPhone())).toEqual([]);
+    const phone = await frameMismatches(await openPhone());
+    expect(phone.containers, "phone: no SmartImage found").toBeGreaterThan(0);
+    expect(phone.out).toEqual([]);
   }, 30_000);
 
   /* A card names whoever wrote the post, so the author line must take a
@@ -641,11 +674,14 @@ describe.skipIf(!enabled)("browser suite", () => {
 
   it("the loading specimen shows the frame and the label in both themes", async () => {
     const p = await open();
+    const surfaces: string[] = [];
 
     for (const theme of ["light", "dark"]) {
       await p.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, theme);
+
+      surfaces.push(await surfaceColor(p));
 
       /* The label crossfades in over 0.35s; wait for it to land. */
       await p.waitForFunction(
@@ -683,6 +719,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(m.prompt, theme).toBe(m.accent);
       expect(m.frameOn, theme).toBe("1");
     }
+
+    expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   }, 30_000);
 
   /* The category row's targets (24px for 2.5.8, plus 2px headroom) must not cost the ring or
@@ -718,6 +756,10 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     for (const row of m) {
       expect(row.nowrap).toBe(true);
+
+      expect(row.links.length, "a category row with no links").toBeGreaterThan(
+        0,
+      );
 
       for (const l of row.links) {
         /* 24px is the 2.5.8 floor; the card keeps 2px over it so a
@@ -869,6 +911,21 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     await p.click("[data-palette-editor] summary");
     await p.click('[data-palette-preset][data-base-1="#2f9e44"]');
+
+    /* The editor applies a preset on the next animation frame; wait for
+       the repaint rather than reading the span at once. On a timeout the
+       assertion below reports the unchanged color. */
+    await p
+      .waitForFunction(
+        (sel: string, was: string) => {
+          const el = document.querySelector(sel);
+          return el !== null && getComputedStyle(el).color !== was;
+        },
+        { timeout: 5000 },
+        KEYWORD_SPAN,
+        before,
+      )
+      .catch(() => undefined);
 
     const after = await p.$eval(
       KEYWORD_SPAN,
@@ -1060,10 +1117,20 @@ describe.skipIf(!enabled)("browser suite", () => {
     const sitemap = await (await fetch(`${ORIGIN}/sitemap-0.xml`)).text();
     expect(sitemap).not.toContain("/search/</loc>");
 
-    const res = await p.goto(`${ORIGIN}/search/?s=sample`, {
-      waitUntil: "networkidle0",
-    });
+    /* Submitted the way a reader does: open the flyout, type, Enter. */
+    await p.click(".navigation-search-icon");
+    await p.waitForSelector(".site-header .search-field", { visible: true });
+    await p.type(".site-header .search-field", "sample");
 
+    const [res] = await Promise.all([
+      p.waitForNavigation({ waitUntil: "networkidle0" }),
+      p.keyboard.press("Enter"),
+    ]);
+
+    await p.addStyleTag({ content: NO_MOTION });
+
+    const landed = new URL(p.url());
+    expect(`${landed.pathname}${landed.search}`).toBe("/search/?s=sample");
     expect(res?.status()).toBe(200);
 
     expect(
@@ -1452,21 +1519,8 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await phonePage(browser);
     page = p;
 
-    await p.evaluateOnNewDocument(() => {
-      try {
-        localStorage.clear();
-      } catch {
-        /* storage unavailable; nothing persisted to clear */
-      }
-    });
-
-    await routeEcosystem(p, "fixture");
-    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
-
-    await p.addStyleTag({
-      content:
-        "*, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await isolate(p);
+    await stillGoto(p, "/");
 
     await p.evaluate(() => {
       for (const d of document.querySelectorAll<HTMLDetailsElement>(
@@ -1512,7 +1566,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     const desk = await desktopPage(browser);
 
     try {
-      await routeEcosystem(desk, "fixture");
+      await isolate(desk);
       await desk.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
       const desktop = await desk.$eval(".footer-sitemap-group li", (li) => {
@@ -1566,9 +1620,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       (a) => a.getAttribute("href"),
     );
 
-    const res = await p.goto(`${ORIGIN}${href}`, {
-      waitUntil: "networkidle0",
-    });
+    const res = await stillGoto(p, href ?? "");
 
     expect(res?.status()).toBe(200);
     expect(await p.$eval("h1", (h) => h.textContent)).toMatch(/sample post/i);
@@ -1646,9 +1698,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     await p.setCacheEnabled(false);
 
     for (const href of hrefs) {
-      const res = await p.goto(`${ORIGIN}${href}`, {
-        waitUntil: "networkidle0",
-      });
+      const res = await stillGoto(p, href);
 
       expect(res?.status()).toBe(200);
       expect(await p.$$eval("main", (els) => els.length)).toBe(1);
@@ -1713,9 +1763,7 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("an unknown URL gets a real 404 page", async () => {
     const p = await open();
 
-    const res = await p.goto(`${ORIGIN}/not-a-real-page/`, {
-      waitUntil: "networkidle0",
-    });
+    const res = await stillGoto(p, "/not-a-real-page/");
 
     expect(res?.status()).toBe(404);
     expect(await p.$$eval("main", (els) => els.length)).toBe(1);
@@ -1911,16 +1959,16 @@ describe.skipIf(!enabled)("browser suite", () => {
     for (const width of [900, 1280, 390]) {
       await p.setViewport({ width, height: 900 });
 
-      const overlaps = await p.$$eval(
-        "#cards .demo-card-grid article",
-        (cards) =>
-          cards.map((card) => {
-            const time = card.querySelector(".reading-time");
-            const chips = [...card.querySelectorAll(".corner-badges .chip")];
-            if (!time) return false;
-            const t = time.getBoundingClientRect();
+      const read = await p.$$eval("#cards .demo-card-grid article", (cards) =>
+        cards.map((card) => {
+          const time = card.querySelector(".reading-time");
+          const chips = [...card.querySelectorAll(".corner-badges .chip")];
+          if (!time) return { both: false, overlap: false };
+          const t = time.getBoundingClientRect();
 
-            return chips.some((chip) => {
+          return {
+            both: chips.length > 0 && t.width > 0,
+            overlap: chips.some((chip) => {
               const c = chip.getBoundingClientRect();
               return (
                 c.left < t.right &&
@@ -1928,11 +1976,22 @@ describe.skipIf(!enabled)("browser suite", () => {
                 c.top < t.bottom &&
                 t.top < c.bottom
               );
-            });
-          }),
+            }),
+          };
+        }),
       );
 
-      expect(overlaps, `width ${String(width)}`).not.toContain(true);
+      /* At least one card carries both a reading time and a badge, or
+         no overlap could ever be found. */
+      expect(
+        read.filter((r) => r.both).length,
+        `width ${String(width)}: no card with badges and a reading time`,
+      ).toBeGreaterThan(0);
+
+      expect(
+        read.map((r) => r.overlap),
+        `width ${String(width)}`,
+      ).not.toContain(true);
     }
   });
 
@@ -2050,6 +2109,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         requested.push(new URL(r.url()).pathname);
       });
 
+      await isolate(p);
       await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
       const original = await p.$eval(
@@ -2088,6 +2148,8 @@ describe.skipIf(!enabled)("browser suite", () => {
      its box's top rule, in both themes: the label's middle lands on the
      middle of the rule, within half a pixel. */
   it("straddled labels sit centered on their box's top rule", async () => {
+    const surfaces: string[] = [];
+
     for (const theme of ["light", "dark"] as const) {
       const p = await open();
 
@@ -2095,6 +2157,8 @@ describe.skipIf(!enabled)("browser suite", () => {
         if (t === "dark") document.documentElement.dataset.theme = "dark";
         else delete document.documentElement.dataset.theme;
       }, theme);
+
+      surfaces.push(await surfaceColor(p));
 
       const offsets = await p.$$eval(".boxed-label-straddle", (labels) =>
         labels
@@ -2124,6 +2188,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       await p.close();
       page = undefined;
     }
+
+    expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   });
 
   /* The accent tints deepen on hover, which the page-wide axe runs
@@ -2152,8 +2218,29 @@ describe.skipIf(!enabled)("browser suite", () => {
         await el.scrollIntoView();
         await el.hover();
 
-        /* .press-box eases its ground over 0.1s. */
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        /* Read once the box is hovered and two frames agree on its
+           colors, whatever easing the page has. */
+        await el.evaluate(
+          (e) =>
+            new Promise<void>((resolve) => {
+              let last = "";
+
+              const tick = (): void => {
+                const cs = getComputedStyle(e);
+                const now = `${cs.color}|${cs.backgroundColor}`;
+
+                if (now === last && e.matches(":hover")) {
+                  resolve();
+                  return;
+                }
+
+                last = now;
+                requestAnimationFrame(tick);
+              };
+
+              requestAnimationFrame(tick);
+            }),
+        );
 
         const results = await new AxePuppeteer(p)
           .include(selector)
@@ -2310,6 +2397,8 @@ describe.skipIf(!enabled)("browser suite", () => {
   }
 
   it("the plate frame draws four accent corners in both themes", async () => {
+    const surfaces: string[] = [];
+
     for (const theme of ["light", "dark"] as const) {
       const p = await open();
 
@@ -2319,6 +2408,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       }, theme);
 
       await settleFrames(p);
+      surfaces.push(await surfaceColor(p));
 
       const read = await p.$eval("#components .plate-frame", (frame) => {
         const probe = document.createElement("span");
@@ -2360,6 +2450,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       await p.close();
       page = undefined;
     }
+
+    expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   }, 60_000);
 
   /* Regression (0.15.1): GalleryImage's tile used a scoped class named
@@ -2759,8 +2851,8 @@ describe.skipIf(!enabled)("browser suite", () => {
   /* The package Toc: the panel form in the rail under the
      Palette knob above the tablet break, the inline disclosure under
      the title at and below it (owner, 2026-11-21: the gutter strip was
-     rejected). These pages skip open()'s palette clear and axe
-     settling; nothing here reads colors. */
+     rejected). These pages also turn smooth scrolling off, so a jump
+     lands before the next read. */
   async function openAt(
     width: number,
     height: number,
@@ -2775,7 +2867,7 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     page = p;
     if (options.javascript === false) await p.setJavaScriptEnabled(false);
-    await routeEcosystem(p, "fixture");
+    await isolate(p);
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
     await p.addStyleTag({
@@ -3127,7 +3219,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     for (const viewport of viewports) {
       const p = await viewport.open();
       page = p;
-      await routeEcosystem(p, "fixture");
+      await isolate(p);
       await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
       const covered = await p.evaluate(() => {
@@ -4005,7 +4097,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
     const p = await desktopPage(browser, 1400, 900);
     page = p;
-    await routeEcosystem(p, "fixture");
+    await isolate(p);
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
     const info = await p.$eval("footer .site-info", (el) => ({
@@ -4186,6 +4278,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         ring: boolean;
         round: string;
         mark: boolean;
+        drawn: boolean;
         shown: boolean;
       }[]
     > {
@@ -4210,6 +4303,13 @@ describe.skipIf(!enabled)("browser suite", () => {
             ring: cs.borderTopColor === want.borderTopColor,
             round: cs.borderTopLeftRadius,
             mark: mark.backgroundColor === want.color,
+            /* The mark is generated content with a real box: without
+               content: "" there is no ::before at all, and a zero size
+               would draw nothing whatever its color. */
+            drawn:
+              mark.content === '""' &&
+              parseFloat(mark.width) > 0 &&
+              parseFloat(mark.height) > 0,
             shown:
               mark.transform === "none" ||
               mark.transform === "matrix(1, 0, 0, 1, 0, 0)",
@@ -4224,6 +4324,7 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     it("the demo shows radios and checkboxes in the house style, light and dark", async () => {
       const p = await open();
+      const surfaces: string[] = [];
 
       for (const theme of ["light", "dark"] as const) {
         await p.evaluate((t: string) => {
@@ -4231,6 +4332,7 @@ describe.skipIf(!enabled)("browser suite", () => {
           else delete document.documentElement.dataset.theme;
         }, theme);
 
+        surfaces.push(await surfaceColor(p));
         const all = await looks(p);
         const types = new Set(all.map((c) => c.type));
 
@@ -4254,10 +4356,13 @@ describe.skipIf(!enabled)("browser suite", () => {
             ring: true,
             round: c.type === "radio" ? "50%" : "0px",
             mark: true,
+            drawn: true,
             shown: c.checked,
           });
         }
       }
+
+      expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
     });
 
     it("clicking a checkbox's label shows its mark, and clicking again hides it", async () => {
@@ -4281,16 +4386,14 @@ describe.skipIf(!enabled)("browser suite", () => {
 
       expect(await shown()).toBe(false);
 
-      await p.$eval(sel, (el) => {
-        (el.closest("label") as HTMLElement).click();
-      });
+      /* A real pointer click on the label's text, through the page's
+         hit testing, not a scripted element.click(). */
+      const label = `.demo-choices label:has(> input[value="${id}"])`;
 
+      await p.click(label);
       expect(await shown()).toBe(true);
 
-      await p.$eval(sel, (el) => {
-        (el.closest("label") as HTMLElement).click();
-      });
-
+      await p.click(label);
       expect(await shown()).toBe(false);
     });
 
@@ -4817,6 +4920,9 @@ describe.skipIf(!enabled)("browser suite", () => {
       stored?: string;
       gpc?: boolean;
       blockScripts?: boolean;
+      /* Counts the module scripts blockScripts aborted, so a head-stamp
+         test can prove the bundle was really requested and refused. */
+      blocked?: { n: number };
       animate?: boolean;
       /* Collects every request to a Google host; each one is answered
          with a stub so the suite never reaches Google. */
@@ -4858,6 +4964,7 @@ describe.skipIf(!enabled)("browser suite", () => {
           const url = req.url();
 
           if (o.blockScripts && /\/_astro\/.*\.js/.test(url)) {
+            if (o.blocked) o.blocked.n += 1;
             void req.abort();
             return true;
           }
@@ -4918,13 +5025,27 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     it("the head stamp sets data-consent-state from storage with the bundle blocked", async () => {
       const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
-      const p1 = await openConsent({ stored: all, blockScripts: true });
+      const blocked1 = { n: 0 };
 
+      const p1 = await openConsent({
+        stored: all,
+        blockScripts: true,
+        blocked: blocked1,
+      });
+
+      expect(blocked1.n, "no module script was blocked").toBeGreaterThan(0);
       expect(await consentState(p1)).toBe("all");
       await p1.close();
 
-      const p2 = await openConsent({ stored: "{nope", blockScripts: true });
+      const blocked2 = { n: 0 };
 
+      const p2 = await openConsent({
+        stored: "{nope",
+        blockScripts: true,
+        blocked: blocked2,
+      });
+
+      expect(blocked2.n, "no module script was blocked").toBeGreaterThan(0);
       expect(await consentState(p2)).toBe("essential");
     });
 
@@ -5049,7 +5170,22 @@ describe.skipIf(!enabled)("browser suite", () => {
 
       expect(active).toEqual({ status: "status", done: true });
 
-      await new Promise((resolve) => setTimeout(resolve, 5000));
+      /* For five seconds the banner must never hide: the wait watches
+         every frame and fails the moment it does, rather than sleeping
+         and looking once at the end. */
+      const hid = await p
+        .waitForFunction(
+          () =>
+            document.querySelector<HTMLElement>("[data-consent-banner]")
+              ?.hidden !== false,
+          { timeout: 5000, polling: "raf" },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
+
+      expect(hid, "the confirmation hid on its own").toBe(false);
       expect(await bannerHidden(p)).toBe(false);
     }, 30_000);
 
@@ -5372,7 +5508,15 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     it("a stored all paints the poster frame, not the house text, before any script runs", async () => {
       const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
-      const p = await openConsent({ stored: all, blockScripts: true });
+      const blocked = { n: 0 };
+
+      const p = await openConsent({
+        stored: all,
+        blockScripts: true,
+        blocked,
+      });
+
+      expect(blocked.n, "no module script was blocked").toBeGreaterThan(0);
 
       expect(
         await p.$eval(
@@ -5468,15 +5612,23 @@ describe.skipIf(!enabled)("browser suite", () => {
         await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
         await choose(p, "essential");
 
-        await p.evaluate(() => {
-          [...document.querySelectorAll<HTMLElement>(".theme-toggle")]
-            .find((t) => t.offsetParent !== null)
-            ?.click();
+        const clicked = await p.evaluate(() => {
+          const toggle = [
+            ...document.querySelectorAll<HTMLElement>(".theme-toggle"),
+          ].find((t) => t.offsetParent !== null);
+
+          toggle?.click();
+          return toggle !== undefined;
         });
+
+        expect(clicked, "no visible theme toggle to click").toBe(true);
 
         const written = await p.evaluate(() => Object.keys(localStorage));
 
-        expect(written.length).toBeGreaterThan(0);
+        /* The flip really wrote, so the subset check below has the
+           theme key in it to answer for. */
+        expect(written).toContain(THEME_STORAGE_KEY);
+        expect(written).toContain(CONSENT_STORAGE_KEY);
         expect(KEYS).toEqual(expect.arrayContaining(written));
       });
 
@@ -5489,9 +5641,9 @@ describe.skipIf(!enabled)("browser suite", () => {
             else delete document.documentElement.dataset.theme;
           }, theme);
 
-          const look = await p.$eval(
-            'form[data-consent-settings] input[value="essential"]',
-            (r) => {
+          const look = await p.$$eval(
+            "form[data-consent-settings] input[type=radio]",
+            (radios) => {
               const probe = document.createElement("span");
 
               probe.style.color = "var(--accent-1-ink)";
@@ -5499,18 +5651,27 @@ describe.skipIf(!enabled)("browser suite", () => {
               document.body.append(probe);
 
               const want = getComputedStyle(probe);
-              const cs = getComputedStyle(r);
-              const dot = getComputedStyle(r, "::before");
 
-              const out = {
-                appearance: cs.appearance,
-                ring: cs.borderTopColor === want.borderTopColor,
-                round: cs.borderTopLeftRadius,
-                dot: dot.backgroundColor === want.color,
-                shown:
-                  dot.transform === "none" ||
-                  dot.transform === "matrix(1, 0, 0, 1, 0, 0)",
-              };
+              const out = radios.map((r) => {
+                const cs = getComputedStyle(r);
+                const dot = getComputedStyle(r, "::before");
+
+                return {
+                  value: r.value,
+                  checked: r.checked,
+                  appearance: cs.appearance,
+                  ring: cs.borderTopColor === want.borderTopColor,
+                  round: cs.borderTopLeftRadius,
+                  dot: dot.backgroundColor === want.color,
+                  drawn:
+                    dot.content === '""' &&
+                    parseFloat(dot.width) > 0 &&
+                    parseFloat(dot.height) > 0,
+                  shown:
+                    dot.transform === "none" ||
+                    dot.transform === "matrix(1, 0, 0, 1, 0, 0)",
+                };
+              });
 
               probe.remove();
 
@@ -5518,13 +5679,30 @@ describe.skipIf(!enabled)("browser suite", () => {
             },
           );
 
-          expect(look, theme).toEqual({
-            appearance: "none",
-            ring: true,
-            round: "50%",
-            dot: true,
-            shown: true,
-          });
+          /* The checked radio shows its dot and the unchecked one hides
+             it, so the dot really follows the choice. */
+          expect(look, theme).toEqual([
+            {
+              value: "all",
+              checked: false,
+              appearance: "none",
+              ring: true,
+              round: "50%",
+              dot: true,
+              drawn: true,
+              shown: false,
+            },
+            {
+              value: "essential",
+              checked: true,
+              appearance: "none",
+              ring: true,
+              round: "50%",
+              dot: true,
+              drawn: true,
+              shown: true,
+            },
+          ]);
         }
 
         /* Puppeteer's emulateMediaFeatures refuses forced-colors; the

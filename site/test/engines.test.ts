@@ -190,6 +190,12 @@ describe.skipIf(!enabled)("engine smoke", () => {
         for (const { s, plain, ground } of grounds) {
           expect(ground, s).not.toBe("missing");
           expect(ground, s).not.toBe(plain);
+
+          /* A box that paints nothing also differs from its token; the
+             tint must be a real, opaque ground. */
+          expect(ground, `${s} paints no ground`).not.toMatch(
+            /^transparent$|^rgba\(.*,\s*0\)$|\/\s*0\)$/,
+          );
         }
 
         for (const selector of HOVER_TINTS) {

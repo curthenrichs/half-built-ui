@@ -186,6 +186,33 @@ async function contrastViolations(page) {
   }, FALLBACKS);
 }
 
+/* A hovered box eases its colors in (.press-box over 0.1s), so a read
+   straight after hover() can land mid-transition. Resolves once the
+   element is hovered and two frames in a row paint the same colors. */
+async function settledColors(el) {
+  await el.evaluate(
+    (e) =>
+      new Promise((resolve) => {
+        let last = "";
+
+        const tick = () => {
+          const cs = getComputedStyle(e);
+          const now = `${cs.color}|${cs.backgroundColor}|${cs.borderTopColor}`;
+
+          if (now === last && e.matches(":hover")) {
+            resolve();
+            return;
+          }
+
+          last = now;
+          requestAnimationFrame(tick);
+        };
+
+        requestAnimationFrame(tick);
+      }),
+  );
+}
+
 async function setTheme(page, theme) {
   await page.evaluate(async (t) => {
     document.documentElement.dataset.theme = t;
@@ -388,6 +415,7 @@ for (const [name, engine, floor] of ENGINES) {
               const el = page.locator(selector).first();
               if (!(await el.isVisible())) continue;
               await el.hover();
+              await settledColors(el);
 
               /* axe resolves a transparent box against the surface
                  behind it and passes, so the ground is checked too. */
