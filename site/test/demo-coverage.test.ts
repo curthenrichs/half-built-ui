@@ -19,7 +19,9 @@ import {
 import { SECTION_TOC } from "../src/data/sections";
 
 const enabled = process.env.BROWSER_TESTS === "1";
-const PORT = 4336;
+/* HB_PORT_OFFSET shifts every suite's fixed port so a second run
+   (another worktree, another session) can share the machine. */
+const PORT = Number(process.env.HB_PORT_OFFSET ?? 0) + 4336;
 const ORIGIN = `http://localhost:${PORT}`;
 
 const css = (path: string): string =>

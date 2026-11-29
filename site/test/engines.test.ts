@@ -28,7 +28,9 @@ import {
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
-const PORT = 4329;
+/* HB_PORT_OFFSET shifts every suite's fixed port so a second run
+   (another worktree, another session) can share the machine. */
+const PORT = Number(process.env.HB_PORT_OFFSET ?? 0) + 4329;
 const ORIGIN = `http://localhost:${PORT}`;
 const WIDTH = 390;
 

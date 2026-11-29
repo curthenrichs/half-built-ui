@@ -57,7 +57,9 @@ const ANSWERED_ESSENTIAL = JSON.stringify({
   date: "2026-11-28T00:00:00.000Z",
 });
 
-const PORT = 4327;
+/* HB_PORT_OFFSET shifts every suite's fixed port so a second run
+   (another worktree, another session) can share the machine. */
+const PORT = Number(process.env.HB_PORT_OFFSET ?? 0) + 4327;
 const ORIGIN = `http://localhost:${PORT}`;
 
 /* The token sheet's accent-1 chip (the Palette table in index.astro's
