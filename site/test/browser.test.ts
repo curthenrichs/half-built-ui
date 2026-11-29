@@ -4630,6 +4630,114 @@ describe.skipIf(!enabled)("browser suite", () => {
       }
     });
 
+    /* The slider wears Meter's bar: the band ground, an ink rule at the
+       stroke width, square ends, and the first accent's ink filled to
+       the value; the knob is a square press box. */
+    async function sliderLook(p: Page, sel: string) {
+      return p.$eval(sel, (el) => {
+        const probe = document.createElement("span");
+
+        probe.style.border = "var(--stroke) solid var(--ink)";
+        probe.style.backgroundColor = "var(--band)";
+        probe.style.color = "var(--accent-1-ink)";
+        document.body.append(probe);
+
+        const want = getComputedStyle(probe);
+        const cs = getComputedStyle(el);
+        const knob = getComputedStyle(el, "::-webkit-slider-thumb");
+        const input = el as HTMLInputElement;
+
+        const share =
+          ((Number(input.value) - Number(input.min || "0")) /
+            (Number(input.max || "100") - Number(input.min || "0"))) *
+          100;
+
+        const out = {
+          appearance: cs.appearance,
+          stroke: cs.borderTopWidth === want.borderTopWidth,
+          ring: cs.borderTopColor === want.borderTopColor,
+          band: cs.backgroundColor === want.backgroundColor,
+          radius: cs.borderTopLeftRadius,
+          fillInk: cs.backgroundImage.includes(want.color),
+          fill: input.style.getPropertyValue("--range-fill"),
+          share: `${String(Math.round(share * 100) / 100)}%`,
+          layers: cs.backgroundImage.split("gradient(").length - 1,
+          knobRadius: knob.borderTopLeftRadius,
+          knobRing: knob.borderTopColor === want.borderTopColor,
+        };
+
+        probe.remove();
+
+        return out;
+      });
+    }
+
+    it("the slider wears Meter's bar with a square knob, filled to its value, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const look = await sliderLook(p, ".demo-fields .field-range");
+
+        expect(look, theme).toMatchObject({
+          appearance: "none",
+          stroke: true,
+          ring: true,
+          band: true,
+          radius: "0px",
+          fillInk: true,
+          knobRadius: "0px",
+          knobRing: true,
+        });
+
+        expect(look.fill, theme).toBe(look.share);
+      }
+    });
+
+    it("the slider's fill follows the keyboard", async () => {
+      const p = await open();
+      const sel = ".demo-fields .field-range";
+      const before = await sliderLook(p, sel);
+
+      await p.focus(sel);
+      await p.keyboard.press("ArrowRight");
+
+      const after = await sliderLook(p, sel);
+
+      expect(after.fill).not.toBe(before.fill);
+      expect(after.fill).toBe(after.share);
+    });
+
+    it("a segmented slider adds Meter's ticks over the fill", async () => {
+      const p = await open();
+
+      const plain = await sliderLook(
+        p,
+        ".demo-fields .field-range:not(.field-range-segmented)",
+      );
+
+      const ticked = await sliderLook(p, ".demo-fields .field-range-segmented");
+
+      expect(ticked.layers).toBe(plain.layers + 1);
+    });
+
+    it("forced colors get the system slider back", async () => {
+      const p = await open();
+      const cdp = await p.createCDPSession();
+
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+
+      expect(
+        await p.$eval(
+          ".demo-fields .field-range",
+          (el) => getComputedStyle(el).appearance,
+        ),
+      ).toBe("auto");
+    });
+
     it("a disabled field drops to half opacity", async () => {
       const p = await open();
 

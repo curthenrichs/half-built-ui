@@ -12,7 +12,8 @@ type FieldType =
   | "textarea"
   | "select"
   | "file"
-  | "color";
+  | "color"
+  | "range";
 
 type Props = {
   label: string;
@@ -22,6 +23,7 @@ type Props = {
   hint?: string;
   error?: string;
   required?: boolean;
+  segments?: number;
   class?: string;
 } & Omit<
   HTMLAttributes<"input">,
@@ -39,6 +41,7 @@ const {
   hint,
   error,
   required = false,
+  segments,
   class: className,
   ...rest
 } = props;
@@ -61,9 +64,22 @@ const CLASS_BY_TYPE: Partial<Record<FieldType, string>> = {
   select: "field-select",
   file: "field-file",
   color: "field-color",
+  range: "field-range",
 };
 
 const fieldClass = CLASS_BY_TYPE[type] ?? "field-input";
+
+/* A slider can carry Meter's ticks: segments sets how many. */
+const ticks =
+  type === "range" && segments !== undefined && Number.isFinite(segments)
+    ? Math.max(1, Math.round(segments))
+    : undefined;
+
+const controlClass =
+  ticks === undefined ? fieldClass : `${fieldClass} field-range-segmented`;
+
+const controlStyle =
+  ticks === undefined ? undefined : `--range-segments: ${String(ticks)};`;
 ---
 
 {/* One labeled form control in the house field look (the .field
@@ -82,7 +98,7 @@ const fieldClass = CLASS_BY_TYPE[type] ?? "field-input";
     <slot />
   </select>}
   {type !== "textarea" && type !== "select" && (
-    <input class={fieldClass} type={type} {...control} />
+    <input class={controlClass} type={type} style={controlStyle} {...control} />
   )}
   {error && <span class="field-error" id={errorId}>{error}</span>}
 </div>

@@ -656,7 +656,13 @@ and `required` to the control.
 ```
 
 `type` is `text` (the default), `email`, `number`, `search`, `url`,
-`tel`, `password`, `textarea`, `select`, `file` or `color`. The id
+`tel`, `password`, `textarea`, `select`, `file`, `color` or `range`.
+A `range` is the slider; `segments` gives it Meter's ticks and sets
+`--range-segments` inline, so a consumer keeping a local copy of
+`htmlvalidate.json` adds `--range-segments` to its `no-inline-style`
+allowlist. The slider's fill needs `scripts/range-fill.ts`: mount it
+with `mountRangeFill(document)`. Without it Firefox still shows the
+fill and other engines show the bar and knob with no fill. The id
 defaults to `field-<name>`; pass `id` when two fields share a name.
 A select's options go in the default slot, and every other attribute
 (`value`, `min`, `autocomplete`, `rows`...) passes through to the

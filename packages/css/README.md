@@ -181,6 +181,16 @@ in scoped styles.
   </div>
   ```
 
+- `.field-range` (with `.field-range-segmented`): the slider, drawn as
+  Meter's bar on the range input itself (the `--band` ground, an ink
+  rule at `--stroke`, square ends) with `--accent-1-ink` filled to the
+  value and a square press-box knob. The fill is a background sized by
+  `--range-fill`, which `mountRangeFill` in `@half-built/astro` keeps
+  at the value's share; Firefox also paints it natively. Add
+  `.field-range-segmented` and `--range-segments` (default 10) for
+  Meter's ticks over the fill. Forced colors get the system slider
+  back.
+
 - `.plate-frame` (with `.plate-frame-plate` and `.plate-frame-corner`):
   the plate modal's frame inline. The outer box takes the modal zone's
   padding and paints the four 22px `--accent-1` corner strokes from its
@@ -244,6 +254,17 @@ documented exceptions are the joined field's inset rings
 since an outside ring would cut across the fused box, and offset-only
 adjustments where a container's overflow would otherwise clip an
 outside ring (`PostCard.astro`).
+
+### Native controls and selection
+
+Two more rules in `base/reset.css` cover what no class reaches. The
+root sets `accent-color: var(--accent-1-ink)`, so a native control a
+consumer adds without a house class (a stray checkbox, a progress
+bar) is the first accent's ink, not browser blue; the `.choice` and
+`.field-*` patterns draw their own and ignore it. `::selection` is
+`--accent-2` with `--on-accent-2` text, the pair already tuned for
+text on that fill. Both read tokens, so a palette override carries
+through, and older browsers keep their own colors.
 
 ### Themes
 

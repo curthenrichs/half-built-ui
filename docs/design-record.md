@@ -167,7 +167,11 @@ not loaded; its swap to the full original stays silent.
   browsers allow hiding them but not restyling them, so they do not
   match the dropdown's chevron. A house stepper (two buttons and a
   script) was offered; the owner left them native (2026-11-28). The
-  demo says so. Anything a
+  demo says so. The slider (`.field-range`, `Field type="range"`)
+  wears Meter's bar and ticks but is a native range input, not built
+  on the Meter component, which is a read-only display (owner,
+  2026-11-28). Chromium and Safari have no progress pseudo-element, so
+  its fill comes from `--range-fill`, kept by the range-fill island. Anything a
   consumer adds without a class falls back to `accent-color:
   var(--accent-1-ink)` in `base/reset.css`, and selected text is
   `--accent-2` with `--on-accent-2` (owner's pick of the second

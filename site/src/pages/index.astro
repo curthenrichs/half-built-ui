@@ -962,10 +962,11 @@ const npmPackages = [
             <h3>Form fields</h3>
             <p>
               Field draws a text field, dropdown, text area, file picker or
-              color picker in the same square box as the search field, with its
-              label above, an optional hint and an error line. It links the hint
-              and error to the control for screen readers, gives a control with
-              an error a red border, and adds "(required)" to a required field's
+              color picker in the same square box as the search field, and a
+              slider as Meter's bar with a square knob, each with its label
+              above, an optional hint and an error line. It links the hint and
+              error to the control for screen readers, gives a control with an
+              error a red border, and adds "(required)" to a required field's
               label. A dropdown's options go inside the component. The number
               field keeps the browser's own arrows, which do not match the
               dropdown's chevron: browsers only allow hiding them, not restyling
@@ -1014,6 +1015,24 @@ const npmPackages = [
                 name="demo-highlight"
                 type="color"
                 value="#2fbf71"
+              />
+              <Field
+                label="Volume"
+                name="demo-volume"
+                type="range"
+                min="0"
+                max="10"
+                value="6"
+              />
+              <Field
+                label="Level"
+                name="demo-level"
+                type="range"
+                min="0"
+                max="5"
+                value="2"
+                segments={5}
+                hint="With segments set, the slider shows Meter's ticks."
               />
               <Field
                 label="Disabled"

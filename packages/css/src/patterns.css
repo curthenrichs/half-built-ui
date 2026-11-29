@@ -604,6 +604,99 @@
     border-radius: 0;
   }
 
+  /* The slider: Meter's bar as the range input itself (the band
+     ground, an ink rule at the stroke width, square ends) with the
+     first accent's ink filled to the value, and a square press-box
+     knob. The fill is a background sized by --range-fill, which the
+     range-fill island in @half-built/astro keeps at the value's share;
+     Firefox also paints it natively through ::-moz-range-progress, so
+     there it shows without the script. .field-range-segmented lays
+     Meter's ticks over the fill, --range-segments of them (10 by
+     default). Forced colors get the system slider back. */
+  .field-range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 18px;
+    margin: 6px 0;
+    border: var(--stroke) solid var(--ink);
+    border-radius: 0;
+    padding: 0;
+    background:
+      linear-gradient(var(--accent-1-ink), var(--accent-1-ink)) 0 0 /
+        var(--range-fill, 0%) 100% no-repeat,
+      var(--band);
+    cursor: pointer;
+  }
+
+  .field-range-segmented {
+    background:
+      repeating-linear-gradient(
+        to right,
+        transparent 0 calc(100% / var(--range-segments, 10) - 2px),
+        var(--rule) calc(100% / var(--range-segments, 10) - 2px)
+          calc(100% / var(--range-segments, 10))
+      ),
+      linear-gradient(var(--accent-1-ink), var(--accent-1-ink)) 0 0 /
+        var(--range-fill, 0%) 100% no-repeat,
+      var(--band);
+  }
+
+  .field-range::-webkit-slider-runnable-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .field-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 28px;
+    margin-top: -7px;
+    border: var(--stroke) solid var(--ink);
+    border-radius: 0;
+    background: var(--surface);
+  }
+
+  .field-range:active::-webkit-slider-thumb {
+    background: var(--ink);
+  }
+
+  .field-range::-moz-range-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .field-range::-moz-range-progress {
+    height: 100%;
+    background: var(--accent-1-ink);
+  }
+
+  .field-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 16px;
+    height: 28px;
+    border: var(--stroke) solid var(--ink);
+    border-radius: 0;
+    background: var(--surface);
+  }
+
+  .field-range:active::-moz-range-thumb {
+    background: var(--ink);
+  }
+
+  .field-range:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* The fill and ticks are backgrounds, which forced colors drop. */
+  /* stylelint-disable-next-line plugin/use-baseline -- forced-colors mode only */
+  @media (forced-colors: active) {
+    .field-range {
+      appearance: auto;
+    }
+  }
+
   :is(
     .field-input,
     .field-select,
