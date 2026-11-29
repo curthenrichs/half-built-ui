@@ -6,7 +6,7 @@
    never needs Chrome or a built site: describe.skipIf still calls the
    suite factory to register the (skipped) tests, but a skipped suite
    runs neither its hooks nor its bodies, so beforeAll never launches a
-   server or a browser. Run with `BROWSER_TESTS=1 npm run test:browser`
+   server or a browser. Run with `npm run test:browser` (its config sets the flag)
    after `npm run build:site` at the repo root: the root script
    delegates to this workspace (`npm run test:browser --workspace site`)
    rather than pointing vitest at this file directly, because
