@@ -46,6 +46,8 @@ Buttondown list. The endpoint and the copy are props.
 - Package components import nothing from a site: no `astro:content`, no
   site `lib`, no site `config`. Callers pass view-models (typed in
   `components/models.ts`), and links arrive as an `href`, never a slug.
+  The exception is `PostLink` and `WhenPublished`, which resolve a slug
+  against the collection the caller passes in.
 - The package ships no image assets. `CategoryCard`'s image is
   required, and the caller supplies it.
 - `@fontsource/roboto-mono` is the one runtime dependency of

@@ -260,7 +260,8 @@ Three components carry their own `<script>` and need no mount call:
 `mountImageLoading`), and `Subscribe` (mounts `mountSubscribe`). Every
 content component that shows an image renders `SmartImage`, so the
 loading state comes along with it. `Footer` carries a small inline
-script that closes its collapsible groups on phones before paint.
+script that closes its collapsible groups on phones before paint, and
+reopens them all when the window widens past the phone breakpoint.
 Every other island is mounted by the site, as in the layout above.
 
 ## Layout components
