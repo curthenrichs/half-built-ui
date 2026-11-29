@@ -4141,6 +4141,31 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(geo.page).toBeLessThanOrEqual(geo.vw);
   });
 
+  it("the scroll-to-top box wears the house stroke like every other box", async () => {
+    const p = await open();
+
+    const look = await p.$eval("#scroll-to-top", (el) => {
+      const probe = document.createElement("span");
+
+      probe.style.border = "var(--stroke) solid var(--rule)";
+      document.body.append(probe);
+
+      const want = getComputedStyle(probe);
+      const cs = getComputedStyle(el);
+
+      const out = {
+        stroke: cs.borderTopWidth === want.borderTopWidth,
+        rule: cs.borderTopColor === want.borderTopColor,
+      };
+
+      probe.remove();
+
+      return out;
+    });
+
+    expect(look).toEqual({ stroke: true, rule: true });
+  });
+
   describe("choice controls", () => {
     /* The house radio and checkbox (.choice in patterns.css): an ink
        ring at the stroke width, round for a radio and square for a

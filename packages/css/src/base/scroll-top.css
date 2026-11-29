@@ -20,7 +20,7 @@
     text-decoration: none;
     color: var(--ink);
     background-color: var(--surface);
-    border: 1px solid var(--rule);
+    border: var(--stroke) solid var(--rule);
     transition:
       var(--transition),
       bottom 0.2s ease;
