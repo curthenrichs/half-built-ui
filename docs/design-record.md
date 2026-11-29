@@ -33,8 +33,6 @@ These never move into a package:
 - Meta, OG, and JSON-LD tags. Those go in a site-side `Seo` component.
   `Shell` and `TwoColumn` hold structure only, so another site can reuse
   the frame without forking it.
-- The blog's three-band header. It recreates a retired WordPress theme,
-  and BEADZ has its own masthead.
 - Rules that depend on a page's context, like hiding Subscribe after a
   post. The layout owns those.
 
