@@ -17,6 +17,7 @@
    banner in place. */
 import type { ImageMetadata } from "astro";
 import Icon from "../Icon.astro";
+import PlateFrame from "../PlateFrame.astro";
 import SmartImage from "../SmartImage.astro";
 import {
   assertYouTubeId,
@@ -71,50 +72,42 @@ const tall = ratioH > ratioW;
   data-id={videoId}
   data-title={title}
 >
-  <div class="plate-frame" data-plate-label={title}>
-    <div class="plate-frame-plate">
-      <button
-        type="button"
-        class="icon-box plate-frame-corner yt-corner"
-        aria-label={`${enlargeLabel} ${title}`}
-      >
-        <Icon name="maximize-2" size={16} strokeWidth={2} />
-      </button>
-      <div data-plate-frame-content>
-        <div
-          class="yt-frame"
-          style={`--yt-aspect: ${ratio}; --yt-ratio: ${String(ratioW / ratioH)}`}
-        >
-          <div class="yt-house">
-            {house ? (
-              <SmartImage
-                src={house}
-                alt=""
-                class="yt-house-art"
-                widths={[320, 640]}
-                sizes="(max-width: 600px) 100vw, 640px"
-              />
-            ) : (
-              <span class="yt-house-glyph" aria-hidden="true">
-                <Icon name="play" size={40} strokeWidth={1.5} />
-              </span>
-            )}
-            <p class="yt-house-text">
-              <strong>{houseLead}</strong>
-              {changeLead}
-              <a href={cookiesHref} data-consent-open>{consentLabel}</a>
-              {changeTail}
-              <a href={watchUrl(videoId)} target="_blank" rel="noopener"
-                >{watchLabel}<span aria-hidden="true"> ↗</span
-                ><span class="screen-reader-text">
-                  (opens in a new tab)</span></a
-              >.
-            </p>
-          </div>
-        </div>
+  <PlateFrame
+    label={title}
+    enlargeLabel={`${enlargeLabel} ${title}`}
+    cornerClass="yt-corner"
+  >
+    <div
+      class="yt-frame"
+      style={`--yt-aspect: ${ratio}; --yt-ratio: ${String(ratioW / ratioH)}`}
+    >
+      <div class="yt-house">
+        {house ? (
+          <SmartImage
+            src={house}
+            alt=""
+            class="yt-house-art"
+            widths={[320, 640]}
+            sizes="(max-width: 600px) 100vw, 640px"
+          />
+        ) : (
+          <span class="yt-house-glyph" aria-hidden="true">
+            <Icon name="play" size={40} strokeWidth={1.5} />
+          </span>
+        )}
+        <p class="yt-house-text">
+          <strong>{houseLead}</strong>
+          {changeLead}
+          <a href={cookiesHref} data-consent-open>{consentLabel}</a>
+          {changeTail}
+          <a href={watchUrl(videoId)} target="_blank" rel="noopener"
+            >{watchLabel}<span aria-hidden="true"> ↗</span
+            ><span class="screen-reader-text"> (opens in a new tab)</span></a
+          >.
+        </p>
       </div>
     </div>
-  </div>
+  </PlateFrame>
   {caption && <figcaption class="caption">{caption}</figcaption>}
 </figure>
 
@@ -243,27 +236,10 @@ const tall = ratioH > ratioW;
     outline-offset: 2px;
   }
 
-  /* In a Gallery the spot is a tile: no plate-frame corners or padding,
-     the tile's outline, and the house text a step smaller. */
+  /* In a Gallery the spot is a tile (the plate frame's tile rule in
+     patterns.css) with the house text a step smaller. */
   .gallery-plates .yt-spot {
     margin: 0;
-  }
-
-  .gallery-plates .yt-spot .plate-frame {
-    padding: 0;
-    background-image: none;
-  }
-
-  .gallery-plates .yt-spot .plate-frame-plate {
-    border: var(--stroke) solid var(--rule);
-    box-shadow: none;
-  }
-
-  /* Tiles sit 12px apart, so the corner box tucks inside the tile
-     instead of straddling into its neighbor. */
-  .gallery-plates .yt-corner {
-    top: 6px;
-    right: 6px;
   }
 
   .gallery-plates .yt-house-text {

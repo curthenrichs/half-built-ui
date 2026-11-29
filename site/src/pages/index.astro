@@ -25,6 +25,7 @@ import LinkListWidget from "@half-built/astro/components/LinkListWidget.astro";
 import Widget from "@half-built/astro/components/Widget.astro";
 import StatLedger from "@half-built/astro/components/StatLedger.astro";
 import Meter from "@half-built/astro/components/Meter.astro";
+import PlateFrame from "@half-built/astro/components/PlateFrame.astro";
 import Field from "@half-built/astro/components/Field.astro";
 import Popout from "@half-built/astro/components/Popout.astro";
 import Subscribe from "@half-built/astro/components/Subscribe.astro";
@@ -448,14 +449,13 @@ const fieldMarkupSample = `<div class="field">
   <span class="field-error" id="email-error">Enter an email address.</span>
 </div>`;
 
-const plateFrameSample = `<div class="plate-frame" data-plate-label="Sample">
-  <div class="plate-frame-plate bracket-frame">
-    <button type="button" class="icon-box plate-frame-corner" aria-label="Enlarge sample">
-      <Icon name="maximize-2" size={16} strokeWidth={2} />
-    </button>
-    <div data-plate-frame-content><!-- content --></div>
-  </div>
-</div>
+const plateFrameSample = `---
+import PlateFrame from "@half-built/astro/components/PlateFrame.astro";
+---
+
+<PlateFrame label="Sample">
+  <!-- content -->
+</PlateFrame>
 
 <script>
   import { mountPlateFrames } from "@half-built/astro/scripts/plate-frame.ts";
@@ -879,31 +879,24 @@ const npmPackages = [
               The plate frame puts the plate modal's frame around content on the
               page. The button in its corner opens that content full size in the
               plate modal. Closing the modal puts it back. At phone width the
-              corners drop away, the same as in the modal.
+              corners drop away, the same as in the modal. PlateFrame renders
+              the whole frame, so a component that frames content, like the
+              YouTube embed, uses it instead of rebuilding the frame. Inside a
+              Gallery it becomes a plain tile.
             </p>
           </div>
-          <div
-            class="plate-frame demo-plate-frame"
-            data-plate-label="Plate frame sample"
+          <PlateFrame
+            label="Plate frame sample"
+            enlargeLabel="Enlarge sample"
+            class="demo-plate-frame"
           >
-            <div class="plate-frame-plate bracket-frame">
-              <button
-                type="button"
-                class="icon-box plate-frame-corner"
-                aria-label="Enlarge sample"
-              >
-                <Icon name="maximize-2" size={16} strokeWidth={2} />
-              </button>
-              <div data-plate-frame-content>
-                <img
-                  src={placeholderWide.src}
-                  width={placeholderWide.width}
-                  height={placeholderWide.height}
-                  alt="Placeholder sample, a wide geometric figure"
-                />
-              </div>
-            </div>
-          </div>
+            <img
+              src={placeholderWide.src}
+              width={placeholderWide.width}
+              height={placeholderWide.height}
+              alt="Placeholder sample, a wide geometric figure"
+            />
+          </PlateFrame>
           <div class="prose">
             <CodeBlock>
               <Code

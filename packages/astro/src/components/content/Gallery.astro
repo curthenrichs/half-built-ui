@@ -82,4 +82,31 @@ const hasCaptionSlot = Astro.slots.has("caption");
       width: calc(50% - 6px);
     }
   }
+
+  /* A plate frame in the gallery (a YouTube spot, any PlateFrame) is a
+     tile: the gallery's own bracket frame holds the set, so the frame
+     drops its corners, the plate drops the bracket frame's padding and
+     faded sides for the tile's full rule, no shadow, and the corner box
+     tucks inside (tiles sit 12px apart, so a straddling box would reach
+     into the neighbor). */
+  .gallery-plates :global(.plate-frame) {
+    padding: 0;
+    background-image: none;
+  }
+
+  .gallery-plates :global(.plate-frame-plate) {
+    padding: 0;
+    border: var(--stroke) solid var(--rule);
+    box-shadow: none;
+  }
+
+  .gallery-plates :global(.plate-frame-plate::before),
+  .gallery-plates :global(.plate-frame-plate::after) {
+    content: none;
+  }
+
+  .gallery-plates :global(.plate-frame-corner) {
+    top: 6px;
+    right: 6px;
+  }
 </style>

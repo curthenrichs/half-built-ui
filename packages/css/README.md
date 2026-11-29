@@ -319,6 +319,12 @@ in scoped styles.
   </div>
   ```
 
+  Inside a `Gallery` a plate frame is a tile (no corners, the plate's
+  full rule without the bracket frame's padding or sides, no shadow,
+  the corner box tucked inside); `Gallery.astro` owns that rule.
+  `PlateFrame.astro` in
+  `@half-built/astro` renders the whole frame; prefer it to writing the
+  classes by hand.
 - Modal chrome inherits rather than copies: the plate's arrows,
   transport, and close box are `.icon-box`; its labels are
   `.boxed-label`; the image lightbox composes `.bracket-frame`,

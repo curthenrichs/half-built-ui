@@ -610,6 +610,61 @@ describe.skipIf(!enabled)("demo coverage", () => {
     for (const c of looks.choices) expect(c).toEqual(looks.button);
   });
 
+  /* Owner, 2026-11-29: the video spots lost the plate frame's faded
+     bracket rule and its white band. A standalone video wears the same
+     frame as the Plate frame demo, property for property; inside a
+     Gallery, whose own bracket frame holds the tiles, it is a tile. */
+  it("a video spot wears the whole plate frame, and is a tile inside a Gallery", async () => {
+    const p = await open();
+
+    const looks = await p.evaluate(() => {
+      const props = [
+        "borderTopWidth",
+        "borderLeftWidth",
+        "paddingTop",
+        "paddingLeft",
+        "backgroundColor",
+        "boxShadow",
+      ] as const;
+
+      const plate = (sel: string) => {
+        const el = document.querySelector(sel);
+
+        if (!el) return null;
+
+        const cs = getComputedStyle(el);
+        const side = getComputedStyle(el, "::before");
+
+        return {
+          ...Object.fromEntries(props.map((k) => [k, cs[k]])),
+          /* Rendered at all, and drawn as the fading gradient. */
+          fadedSide:
+            side.content !== "none" &&
+            side.backgroundImage.includes("gradient"),
+        };
+      };
+
+      return {
+        demo: plate(".demo-plate-frame .plate-frame-plate"),
+        video: plate("#youtube-embed-demo > .yt-spot .plate-frame-plate"),
+        tile: plate(".gallery-plates .yt-spot .plate-frame-plate"),
+      };
+    });
+
+    await p.close();
+
+    expect(looks.demo).not.toBeNull();
+    expect(looks.video).toEqual(looks.demo);
+
+    expect(looks.tile).toMatchObject({
+      paddingTop: "0px",
+      fadedSide: false,
+      boxShadow: "none",
+    });
+
+    expect(looks.tile?.borderLeftWidth).toBe(looks.tile?.borderTopWidth);
+  });
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 

@@ -1505,6 +1505,29 @@ focused slider is not flooded.
 
 ### Plate frame
 
+`components/PlateFrame.astro` renders the plate frame whole: the outer
+box with the accent corners, the plate wearing `.bracket-frame` (its
+rule, fading sides and padding), the corner box, and the content
+element the island moves into the modal. Use it for anything framed in
+a plate; `YouTubeEmbed` does. Do not reassemble the pattern's classes by
+hand, which is how a frame loses a piece. Inside a `Gallery` it becomes
+a plain tile (`Gallery` owns that rule).
+
+| Prop | Type | Default | What it does |
+|---|---|---|---|
+| `label` | `string` | required | Names the plate in the modal (`data-plate-label`). |
+| `enlargeLabel` | `string` | `` `Enlarge ${label}` `` | The corner box's accessible name. |
+| `cornerClass` | `string` | none | Extra class on the corner box. |
+| `class` | `string` | none | Extra class on the outer box. |
+
+The default slot is the framed content.
+
+```astro
+<PlateFrame label="Sample">
+  <img src={wide.src} width={wide.width} height={wide.height} alt="..." />
+</PlateFrame>
+```
+
 `scripts/plate-frame.ts` makes the `.plate-frame` pattern's corner box
 (`@half-built/css`) open the full view. The frame's
 `[data-plate-frame-content]` element moves into the plate modal whole,

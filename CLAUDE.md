@@ -61,6 +61,15 @@ local working files, gitignored and never committed.
 
 ## House style
 
+- **STOP REIMPLEMENTING AD HOC IMPLEMENTATIONS. USE EXISTING GOOD
+  PATTERNS AND SUGGEST REFACTORS TO KEEP THE PATTERNS CLEAN.** (owner,
+  2026-11-29). A component or site rule applies the pattern class,
+  token or component whole (`patterns.css`, the tokens, `PlateFrame`,
+  `Button`, `Field`), never a partial copy of it; `demo-coverage` and
+  `token-audit` tests hold some of this. When a pattern lacks something,
+  or the same pieces get reassembled in two places, propose the
+  refactor first.
+
 - No em dashes anywhere: code comments, docs, READMEs.
 - Formatting and whitespace are tooling's job, never a hand pass
   (owner, 2026-09-10). Prettier (the tooling preset, defaults plus the
