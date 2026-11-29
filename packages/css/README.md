@@ -3,13 +3,24 @@
 Design tokens, base styles, patterns, and prose CSS for the half-built
 design system.
 
-## Provenance
+## Contents
 
-Extracted from the private `half-built-robots-blog` repository, where
-this CSS was built and used in production. The decisions behind it are
-in the [design record](https://github.com/curthenrichs/half-built-ui/blob/main/docs/design-record.md).
+- [Usage](#usage): install, import order, island stylesheets, your
+  own CSS, the PostCSS setup
+- [Breakpoints](#breakpoints)
+- [Architecture](#architecture): layers, patterns, base, prose, the
+  Toc panel height, the second accent, keyboard focus, native
+  controls, themes, tokens and the type scale, stacking, prose width
+- [Bottom-docked controls](#bottom-docked-controls)
+- [Theming](#theming): the palette override
+- [Version notes](#version-notes)
+- [Provenance](#provenance)
 
 ## Usage
+
+```sh
+npm i @half-built/css
+```
 
 Import order matters. In your base layout, load the layer declaration
 first, then tokens, then the base entry, then the patterns you use:
@@ -23,27 +34,100 @@ import "@half-built/css/prose.css";
 import "@half-built/css/code.css";
 ```
 
-The island stylesheets (`lightbox.css`, `plate-modal.css`,
-`path-player.css`, `popout.css`, `toc.css`) load the same way, from whichever
-layout or component mounts their island. The `.` entry is the base
-layer (reset, shell, link-tip, scroll-top); it is not the whole
-system, which is why the explicit order above exists.
+The `.` entry is the base layer (reset, shell, link-tip, scroll-top);
+it is not the whole system, which is why the explicit order above
+exists. `tokens` also loads Roboto Mono (400 and 700) from
+`@fontsource/roboto-mono`, a dependency of this package, for
+`--font-body`.
 
-The breakpoints are `@custom-media` rules, so your build needs
-`postcss-custom-media` with `@csstools/postcss-global-data` fed the
-breakpoints file:
+### Island stylesheets
+
+The interactive pieces in `@half-built/astro` do not import their own
+CSS. Load these from whichever layout or component mounts them, after
+the imports above:
+
+| What you mount | Stylesheets |
+|---|---|
+| `mountLightbox` (`scripts/lightbox`) | `plate-modal.css`, `lightbox.css` |
+| `createPathPlayer` (`scripts/path-player`) | `plate-modal.css`, `path-player.css` |
+| `mountPlateFrames` (`scripts/plate-frame`) | `plate-modal.css` (the frame itself is in `patterns.css`) |
+| `YouTubeEmbed` with its script (`scripts/youtube-embed`), which pops out through the plate frame | `plate-modal.css` |
+| `Popout` with `mountPopouts` (`scripts/popout`) | `popout.css` |
+| `Toc`, either form, and `mountToc` (`scripts/toc`) | `toc.css` |
+| Highlighted code and the code island (`scripts/code-island`) | `code.css`, inside a `.prose` wrapper |
+| The link tip and scroll-to-top button (`scripts/link-tip`, `scripts/scroll-top`) | none: they are in the base entry |
+
+The three plate-modal files can load in any order; see Layers below.
+
+### Your own CSS
+
+Put a site's own rules in the `site` layer, which `layers.css` already
+declares last of all, so it outranks every package layer:
+
+```css
+@layer site {
+  :root {
+    --toc-panel-max-height: none;
+  }
+
+  .my-banner {
+    border: var(--stroke) solid var(--rule);
+  }
+}
+```
+
+Unlayered CSS (an Astro component's scoped `<style>`) outranks every
+layer, `site` included.
+
+### PostCSS for the breakpoints
+
+The breakpoints are `@custom-media` rules, which no browser parses
+yet, so your build compiles them away. Install the two plugins:
+
+```sh
+npm i -D postcss-custom-media @csstools/postcss-global-data
+```
+
+Then feed the breakpoints file to every stylesheet the build
+processes, including scoped component styles. This is the reference
+site's own `postcss.config.mjs`; Vite and Astro pick it up from the
+project root:
 
 ```js
 // postcss.config.mjs
+import postcssGlobalData from "@csstools/postcss-global-data";
+import postcssCustomMedia from "postcss-custom-media";
 import { fileURLToPath } from "node:url";
+
 const breakpoints = fileURLToPath(
   import.meta.resolve("@half-built/css/tokens/breakpoints.css"),
 );
-// plugins: [postcssGlobalData({ files: [breakpoints] }), postcssCustomMedia()]
+
+export default {
+  plugins: [postcssGlobalData({ files: [breakpoints] }), postcssCustomMedia()],
+};
 ```
 
-Sites add their own `site` cascade layer after these imports for local
-overrides. The layer order in `layers.css` already declares it.
+`postcss-global-data` makes the definitions visible to each file
+without emitting them, and `postcss-custom-media` then rewrites
+`@media (--bp-phone)` into the plain query. Without this, any rule
+inside a breakpoint query never applies.
+
+## Breakpoints
+
+Defined once, in `tokens/breakpoints.css` (export
+`@half-built/css/tokens/breakpoints.css`):
+
+| Name | Query | What changes there |
+|---|---|---|
+| `--bp-phone` | `(max-width: 768px)` | The header's top band retires and the footer groups collapse; the popout opens as a sheet. |
+| `--bp-phone-up` | `(min-width: 769px)` | Everything above phone width (the path player's wide panel). |
+| `--bp-sidebar` | `(max-width: 991px)` | The two-column row stacks and `.sidebar` goes full width. |
+| `--bp-tablet` | `(max-width: 1024px)` | The wide-image step. |
+
+Use them in your own CSS as `@media (--bp-phone) { ... }`. A
+component's own intrinsic query (a gallery's 480px, a step's 800px)
+stays a literal in that component on purpose.
 
 ## Architecture
 
@@ -201,7 +285,7 @@ in scoped styles.
   the modal's close box sits. At phone width the corners drop and the
   box moves inside the plate, as in the modal. The values mirror
   `plate-modal.css` and change with it. The corner box opens the full
-  view through `mountPlateFrames` in `@half-built/astro` (0.16.0), which
+  view through `mountPlateFrames` in `@half-built/astro`, which
   moves the frame's `[data-plate-frame-content]` element into the plate
   modal and sets `.is-popped` on the frame (hiding its corner box) until
   the modal closes.
@@ -226,8 +310,105 @@ in scoped styles.
   `.boxed-label`; the image lightbox composes `.bracket-frame`,
   `.boxed-label`, and `.icon-box`, with only modal-specific offsets and
   two color tokens (`--veil`, `--mat-line`) living in the theme files.
+- `.back-link`: the return-to-parent link under a post or page,
+  written as `<nav class="back-link"><a href="...">...</a></nav>`. A
+  20px top margin, `sm` type, and the link in `--ink`.
 - Hard rules are not a class: they are `--rule` borders at `--stroke`
   widths applied directly, with `--hairline` for faint dividers.
+
+### Base
+
+The `.` entry (`global.css`) carries the page shell and two
+accessibility utilities. `Shell.astro` and `TwoColumn.astro` in
+`@half-built/astro` write this markup; a consumer that builds its own
+layout uses the same classes.
+
+| Class | File | What it does |
+|---|---|---|
+| `.site` | `base/shell.css` | The page frame: a flex column at least the viewport tall, so a short page keeps the footer at the bottom. |
+| `.primary-site-content` | `base/shell.css` | The content region inside `.site`; it absorbs the slack (`flex: 1 0 auto`). |
+| `.shell` | `base/shell.css` | The page column: `max-width: var(--shell-max)`, centered, with `--shell-pad` gutters. The only width authority on the page. |
+| `.site-content` | `base/shell.css` | Clears the header: a top margin of `--header-clear`. Shell puts it on the same element as `.shell`. |
+| `.two-column` | `base/shell.css` | A wrapping flex row with a `--column-gap` gap: the main column and a sidebar. |
+| `.site-main` | `base/shell.css` | The main column in a `.two-column` row: takes the remaining width and may shrink below its content (long code lines). |
+| `.sidebar` | `base/shell.css` | The side column: 30% less half the gap, in normal flow (not sticky). Full width at `--bp-sidebar`. |
+| `.skip-link` | `base/reset.css` | Off screen until focused, then a bordered box at the top left, on `--z-skip-link`. |
+| `.screen-reader-text` | `base/reset.css` | Hidden off screen but read by assistive tech. |
+
+```html
+<div class="site">
+  <a class="skip-link screen-reader-text" href="#primary-content">Skip to content</a>
+  <!-- header -->
+  <div id="primary-content" class="primary-site-content">
+    <div class="site-content shell">
+      <div class="two-column">
+        <main class="site-main">...</main>
+        <aside class="sidebar">...</aside>
+      </div>
+    </div>
+  </div>
+  <!-- footer -->
+</div>
+```
+
+There is no `.sr-only`, on purpose. remark-gfm marks the Markdown
+footnotes heading `sr-only`, expecting the stylesheet to hide it; this
+system keeps that heading visible, so it defines no rule by that name.
+Do not add one or alias it to `.screen-reader-text`; use
+`.screen-reader-text` for anything you mean to hide.
+
+`base/reset.css` also sets the element defaults: `box-sizing:
+border-box` everywhere, smooth scrolling, the body in `--font-body` at
+1rem on `--surface`, a 360px minimum page width (below it the page
+scrolls sideways as one piece rather than clipping), links in `--ink`,
+the focus ring and native-control rules described below, and a
+reduced-motion rule that turns off all animation and transition.
+
+### Prose
+
+`prose.css` styles rendered content (Markdown or MDX output) inside a
+`.prose` wrapper. Nothing in it applies outside that class.
+
+```html
+<article class="prose">
+  <h2>Heading</h2>
+  <p>Paragraph...</p>
+</article>
+```
+
+- Rhythm: paragraphs end in a 1.5em margin; h2, h3, and h4 sit on the
+  type scale (`md`, `base`, and an uppercase `sm`).
+- Lists: markers outside the text, wrapped lines aligned under it;
+  nested unordered lists step disc, circle, square, and nested ordered
+  lists decimal, lower-alpha, lower-roman.
+- Blockquotes: a boxed `--band` ground with a `--hairline` border at
+  full column width. A `.quote-attribution` line placed last in the
+  quote (the `Quote` component writes it, with `.caption`) pulls the
+  element before it close, where the browser supports `:has()`.
+- `hr`: a `--stroke` rule.
+- Tables: a boxed ledger, full width, `sm` type, uppercase `xs` heads
+  on `--band`. Wrap a table that may outgrow the column in
+  `<div class="table-scroll">`, which scrolls sideways instead of
+  widening the page (`Palette` in `@half-built/astro` uses it).
+- Images: `max-width: 100%`, `height: auto`, and the signature
+  `--stroke` outline on every content image by default.
+
+`code.css` styles Shiki output and the code island inside the same
+wrapper: `.prose pre.astro-code` is the dark code block, `.prose
+:not(pre) > code` inline code, and `.code-island-bar` and `.code-copy`
+the label bar and copy button that `scripts/code-island` adds above
+each block. The block's colors are the `--code-*` roles; the
+`@half-built/astro/shiki/code-vars` transformer rewrites Shiki's baked
+hex to those roles, so a palette override reaches highlighted code.
+
+### Toc panel height
+
+`toc.css` caps the panel form's list at `--toc-panel-max-height`,
+default the viewport less 6rem (`calc(100dvh - 6rem)` where `dvh` is
+supported, `100vh` otherwise). The list scrolls inside the panel, so
+the panel's label is never clipped. A site whose panel is not sticky,
+or that sizes it some other way, sets the knob in its `site` layer:
+`--toc-panel-max-height: none` removes the cap.
 
 ### The second accent
 
@@ -287,16 +468,24 @@ action button stays the brightest element in it in both themes;
 `tokens.css` is the entry point (the `@half-built/css/tokens` export);
 its values live under `tokens/`:
 
-- `primitives.css`: the raw palette, strokes (`--stroke-2`,
-  `--stroke-3`), spacing (`--frame-pad`, `--column-gap`), the shell
-  metrics (`--shell-max`, `--shell-pad`, `--header-clear`),
-  `--dock-bottom`, `--shadow` and its upward twin `--shadow-up`, the
-  z ladder (`--z-*`), motion, and the fluid type
-  scale. Theme-independent; nothing outside `tokens/` reads a
-  primitive. The six brand primitives are the package's only
-  third-party theming surface, covered in Theming below.
-- `theme-light.css`: the roles on `:root`, the only names a component
-  reads: `--surface`, `--ink`, `--rule`, `--on-ink`, `--ink-muted`,
+- `primitives.css`: theme-independent values of two kinds.
+  - Color primitives: the neutrals, the warm and neutral darks, the
+    brand ramps (`--brand-1-*`, `--brand-2-*`), and the fixed system
+    colors (`--red-*`, `--violet-*`, `--umber-500`). Nothing outside
+    `tokens/` reads one; components read colors only through the roles
+    below. The brand stops are overridden through Theming below, never
+    read directly.
+  - Structural primitives, which are public: components and consumers
+    read them directly. The strokes (`--stroke-2`, `--stroke-3`;
+    most rules read the `--stroke` role, which picks one), spacing
+    (`--frame-pad`, `--column-gap`), the shell metrics (`--shell-max`,
+    `--shell-pad`, `--header-clear`), `--dock-bottom`, `--shadow` and
+    its upward twin `--shadow-up`, the z ladder (`--z-*`, see
+    Stacking), `--transition` (`all 0.1s ease`, the house hover
+    motion), `--font-body` (Roboto Mono, then `ui-monospace`, then
+    `monospace`), and the fluid type scale below.
+- `theme-light.css`: the roles on `:root`, the only color names a
+  component reads: `--surface`, `--ink`, `--rule`, `--on-ink`, `--ink-muted`,
   `--band`, `--hairline`, `--divider-faint`, `--well`, `--accent-1`,
   `--accent-1-ink`, `--accent-2`, `--accent-2-ink`, `--on-accent-1`,
   `--on-accent-2`, `--error-ink`, `--code-bg/fg/line`, the
@@ -310,14 +499,27 @@ them one value each: text and fills read `--ink`; borders, outlines,
 and the bracket frame's gradient stops read `--rule`. A theme override
 can differ them without touching a component.
 
+The type scale is fluid: each step is a `clamp()` that grows with the
+viewport between a floor and a ceiling.
+
+| Token | Floor | Ceiling | Where the packages use it |
+|---|---|---|---|
+| `--font-size-xs` | 0.7rem | 0.79rem | Captions, chips, micro labels, table heads |
+| `--font-size-sm` | 0.8rem | 0.89rem | Fields, prose tables, code, the back link |
+| `--font-size-base` | 1rem | 1.19rem | Prose h3, widget and panel titles |
+| `--font-size-md` | 1.25rem | 1.58rem | Prose h2, large buttons, the modals' arrow and transport glyphs |
+| `--font-size-lg` | 1.56rem | 2.11rem | Stat ledger values |
+| `--font-size-xl` | 1.95rem | 2.81rem | The header's site title, post card titles |
+| `--font-size-xxl` | 2.44rem | 3.75rem | Unused by the packages; a consumer's display type |
+
+Body copy is a fixed `1rem` on `body` (`base/reset.css`), not a scale
+step.
+
 Hex values live under `tokens/` only; everywhere else uses
-`var(--...)`. This is enforced by stylelint's `color-no-hex` rule (the
-tokens files are the exception; see
-`packages/tooling/src/stylelintrc.json`) and pinned for specific facts
-by `packages/css/test/css-pins.test.ts`, such as both themes defining
-`--focus-ring` and the retired names staying gone. A consumer can add
-its own sweep the same way; this package's own suite pins only what
-this repository's history has needed pinned.
+`var(--...)`. The stylelint preset in `@half-built/tooling` enforces
+it with `color-no-hex`, waived only for files named `tokens.css` or
+inside a `tokens/` directory, so a consumer's own token files follow
+the same convention.
 
 ### Stacking
 
@@ -353,8 +555,8 @@ between.
    order never decides who is on top.
 2. No ancestor between an overlay and the root may create a stacking
    context with a lower rung than the overlay's. An ancestor that must
-   be a context carries the overlay's rung (the demo's `.site-rail`
-   carries `--z-panel` for everything inside it), and the overlay then
+   be a context carries the overlay's rung (a sticky rail holding a
+   control panel carries `--z-panel` for everything inside it), and the overlay then
    carries the same rung inside it to beat its positioned siblings.
 3. Elements opened with `showModal()` (the plate modal, the popout's
    phone sheet) live in the browser's top layer and are outside the
@@ -376,8 +578,8 @@ thumbnail, the draft stamp. Two tokens cover them:
 Both sit below every page rung. Most of them compete only inside
 their own component, but some sit in the root stacking context (the
 PostCard chips and draft stamp, the Step chip), where they can meet a
-page layer. There they always lose to it, and the css pins hold that
-order: `--z-raised` < `--z-raised-top` < `--z-skip-link` <
+page layer. There they always lose to it, and this package's tests
+hold that order: `--z-raised` < `--z-raised-top` < `--z-skip-link` <
 `--z-scroll-top` < `--z-panel` < `--z-consent` < `--z-popout` < `--z-search-flyout` <
 `--z-tooltip`.
 
@@ -388,39 +590,25 @@ the rungs the layer must sit between; the reserved 49 and 50 rungs are for this:
 pass with no config. Anything else fails the rule, including `inherit`, `initial`, `unset`, `0`, bare numbers, and negatives. A new layer gets a name, never a `calc()`.
 
 **Enforcement.** The tooling preset's stylelint config allows only
-`auto` and `var(--z-[a-z0-9-]+)` for `z-index`, and
-`packages/css/test/css-pins.test.ts` pins the same ban independently
-for the package sources. The property name matches in any case, so
-`Z-INDEX: 3` fails too. This rule is new in 0.19.0 and is a breaking
-lint change, not autofixable: a consumer with raw z-index values fails
-lint at the bump and moves them to `--z-raised` / `--z-raised-top`, or
-to its own `--z-<name>` rung.
+`auto` and `var(--z-[a-z0-9-]+)` for `z-index`, and this package's
+tests pin the same ban independently for its own sources. The property
+name matches in any case, so `Z-INDEX: 3` fails too. The rule is not
+autofixable: a raw value moves by hand to `--z-raised` or
+`--z-raised-top`, or to a `--z-<name>` rung of your own.
 
-The demo's browser suite checks the overlays the demo renders, in two
-ways. Named on-top tests open the palette panel (at 1440, 1024, and
-390), the mobile menu, the popout (anchored at 1440, the phone sheet
-at 390), and a link tip over the open popout, and assert with
-`elementFromPoint` that each is topmost where it covers something.
-A generic check enforces rule 2. It loads a fresh page for each
-state: nothing open, the palette panel, and the popout at 1440, 1024,
-and 390, plus the mobile menu at 390, the only width where it shows.
-It confirms each overlay really opened and fails if any element at or
-over `--z-skip-link` sits inside a stacking context with a lower
-z-index than its own. The link tip element exists, hidden, from page
-load at 1440 and 1024, so it is checked statically there, not
-hovered; the 390 page is a touch page, where the island mounts no
-tip. The
-popout's phone sheet at 390 is in the top layer and is skipped. The
-pages run with animations off, so a context that exists only
-mid-animation is not seen. Only what the demo shows is checked: an
-overlay the demo does not render, the search flyout included, is not
-covered until it is demoed.
+The repository's demo site checks these rules in a browser: each
+overlay it renders is asserted topmost where it covers something, and
+no element at or over `--z-skip-link` may sit inside a stacking
+context with a lower z-index than its own. An overlay the demo does
+not render, the search flyout included, is not covered by that check.
 
 ### Prose width
 
 Prose width is never capped: no `max-width` and no `ch` measure on
 prose. The layout's column is the only width authority. The stylelint
-preset bans `ch` everywhere, since it has no use except capping prose.
+preset in `@half-built/tooling` bans a `ch` value on `width`,
+`min-width`, and `max-width` everywhere, since it has no use there
+except capping prose.
 The other half of the rule, that a prose stylesheet's only `max-width`
 is the `max-width: 100%` image fit, depends on which selectors are
 prose, and stylelint can't see that. So each consumer pins it in its
@@ -428,30 +616,6 @@ own test: read the prose stylesheet and assert its `max-width`
 declarations are exactly `["max-width: 100%;"]`. Sizing a non-prose
 element (a data table, an image, a floating box) to its content is a
 different thing and is fine.
-
-### Lint
-
-Whitespace and style are the tooling's job, never a hand pass. Prettier
-settles line structure; the blank lines between blocks are eslint and
-stylelint rules with fixers, since Prettier keeps the blank lines it
-finds and never adds one. `npm run lint:fix` applies all of it in the
-order that converges (Prettier, eslint, stylelint, Prettier again);
-`npm run lint` gates it in CI.
-
-- `npm run format:check`: Prettier at its defaults plus the Astro
-  plugin (`@half-built/tooling`'s `prettier.config.mjs`), with
-  `astroCompressHTML: "html"` (Astro 5's own default, kept explicit so
-  a newline inside an element never renders as a space).
-- `npm run lint:css`: stylelint over `packages/*/src/**/*.{css,astro}`
-  (`postcss-html` syntax for `.astro`). `color-no-hex` is the
-  enforcement point for the hex rule above; its message points back at
-  this section rather than at a document that does not ship.
-- `npm run lint:js`: ESLint's flat config with `eslint-plugin-astro`;
-  TypeScript files run at the type-checked strict tier. The preset also
-  carries `@stylistic`'s `padding-line-between-statements`, autofixed
-  by `eslint --fix`.
-- `z-index` is held to `auto` or a `var(--z-*)` token by the same
-  stylelint preset; see Stacking above.
 
 ## Bottom-docked controls
 
@@ -472,53 +636,111 @@ does the same, `bottom: calc(<its offset> + var(--consent-h, 0px))`.
 
 ## Theming
 
-The entire third-party theming surface is six primitives: two brand
-families, three stops each. Override any or all of them in your
-`site` layer; every other token in the system derives from these six.
+A palette override is twelve custom properties: the two brand
+families and the code block's chrome. Set them on `:root` in your
+`site` layer and every role that reads them follows, in both themes.
 
-| Variable | Default | Role |
+| Variable | Default | What reads it |
 |---|---|---|
-| `--brand-1-500` | `#ffaa3c` | Base: lines and fills, dark-theme text ink. |
-| `--brand-1-600` | `#d1820f` | Chart kin; light-theme track-x. |
-| `--brand-1-700` | `#995a00` | Text ink on the light paper and its accent tints; light-theme focus ring. |
-| `--brand-2-300` | `#8ee6f2` | Light kin: dark-theme text ink and track-y. |
-| `--brand-2-500` | `#3cc7dd` | Base: lines and fills, dark-theme focus ring. |
-| `--brand-2-700` | `#067687` | Text ink on the light paper and its accent tints; light-theme track-y. |
+| `--brand-1-300` | `#ffd18a` | Code function names (`--code-token-function`). |
+| `--brand-1-500` | `#ffaa3c` | Base: `--accent-1` lines and fills, dark-theme accent text, code keywords, the subscribe panel. |
+| `--brand-1-vivid` | `#e07c14` | Code strings (`--code-token-string`). |
+| `--brand-1-600` | `#d1820f` | Light-theme `--track-x` (a chart line). |
+| `--brand-1-700` | `#995a00` | Light-theme `--accent-1-ink` (accent text on paper and its tints) and `--focus-ring`. |
+| `--brand-2-300` | `#8ee6f2` | Dark-theme `--accent-2-ink` and `--track-y`. |
+| `--brand-2-500` | `#3cc7dd` | Base: `--accent-2` lines and fills, `::selection`, the dark-theme focus ring. |
+| `--brand-2-700` | `#067687` | Light-theme `--accent-2-ink` and `--track-y`. |
+| `--code-bg` | `#1b140c` | The code block's ground. |
+| `--code-line` | `#3b2e1e` | The code block's rules (the island bar's divider). |
+| `--code-fg` | `#e8d9c3` | Plain code text. |
+| `--code-token-comment` | `#8e7e67` | Code comments. |
 
-An override looks like this:
+The first eight are primitives; the last four are roles, set directly
+because the code block's chrome follows accent 1's hue under an
+override (its neutrals are low-chroma ambers by default). The code
+token roles reach highlighted code only through the
+`@half-built/astro/shiki/code-vars` transformer; without it Shiki
+bakes the default hexes into the markup.
+
+An override looks like this. It is the reference site's palette
+editor output for the bases `#3cc74a` and `#3a7bd5`:
 
 ```css
 /* half-built palette override, generated at ui.half-built-robots.com */
 :root {
+  --brand-1-300: #5be265;
   --brand-1-500: #3cc74a;
-  --brand-1-600: #2a9c38;
-  --brand-1-700: #1c6b27;
-  --brand-2-300: #a0e8b0;
-  --brand-2-500: #34b350;
-  --brand-2-700: #1f7a38;
+  --brand-1-vivid: #009f26;
+  --brand-1-600: #07ab2b;
+  --brand-1-700: #00811d;
+  --brand-2-300: #3c7dd7;
+  --brand-2-500: #3a7bd5;
+  --brand-2-700: #296ac3;
+  --code-bg: #101810;
+  --code-line: #263526;
+  --code-fg: #cee2ce;
+  --code-token-comment: #738772;
 }
 ```
 
-A derived ramp is built to three thresholds: the 700 stops clear 4.5:1
-against white, the 300 stop clears 4.5:1 against `#111111`, and the
-600 stop clears 3:1 against white. The shipped defaults clear all
-three (the 600 stop was retuned to `#d1820f` for the 3:1 non-text
-gate in 0.2.0). These are targets the derivation satisfies, not a
-floor the system enforces on your behalf. If
-you write your own six values instead of deriving them, you own their
-contrast.
+Paste it inside `@layer site { }`, or leave it unlayered; either one
+outranks the token layer, so it wins over the dark theme's
+`:root[data-theme="dark"]` too.
+
+The derivation walks each stop in OKLCH, hue held, until it clears its
+WCAG gate against the ground it renders on:
+
+- The 700 stops are light-theme text: 4.5:1 on white and on the
+  accent's strongest tint (14% of the base mixed into white, the
+  hover grounds).
+- The 600 stop is a chart line: 3:1 on white.
+- `--brand-2-300` is dark-theme text: 4.5:1 on `#111111`. A base that
+  already clears it comes back as its own 300.
+- `--brand-1-300`, `--brand-1-vivid`, `--code-fg`, and
+  `--code-token-comment` are code text: 4.5:1 on the derived
+  `--code-bg`.
+- `--code-bg` and `--code-line` are the default code chrome moved to
+  accent 1's hue, lightness and chroma held.
+
+The shipped defaults clear all of these. They are targets the
+derivation satisfies, not a floor the system enforces on your behalf:
+if you write your own values instead of deriving them, you own their
+contrast. The bases themselves are yours too; the editor reports how
+each reads (base 1 as text on the dark ground and the code block, both
+as a fill on white) but prints the block either way.
 
 WCAG 1.4.11 covers non-text graphical objects (chart lines, focus
 indicators) at 3:1, not just body text, so the light theme's own
 roles use the 700 stops rather than the 500 base for the same reason
 the 600 stop exists: `--focus-ring` resolves to `--brand-1-700` and
-`--track-y` to `--brand-2-700`, and `--track-x` already used
-`--brand-1-600`. The dark theme keeps the 500 and 300 stops, which
-already clear the same gate on the dark ground.
+`--track-y` to `--brand-2-700`, and `--track-x` uses `--brand-1-600`.
+The dark theme keeps the 500 and 300 stops, which already clear the
+same gate on the dark ground.
 
-The reference site generates a compliant block for you: give it two
-base colors and its palette editor derives the other four stops and
-prints a ready-to-paste override in exactly the shape above. It lives
-at `ui.half-built-robots.com`. A build can run the same derivation
+The reference site at `ui.half-built-robots.com` generates the block
+for you: give its palette editor two base colors and it prints the
+twelve lines in the shape above. A build can run the same derivation
 itself through `@half-built/tooling/palette` (`derivePalette` and
 `overrideBlock`; see that package's README).
+
+## Version notes
+
+Changes a consumer meets at a pin bump, oldest first. The full history
+is in the repository's git log.
+
+- 0.2.0: `--brand-1-600` retuned to `#d1820f` to clear 3:1 on white.
+- 0.2.0: the palette editor's override grew from six brand stops to
+  the twelve lines in Theming (the code kin and the code chrome). An
+  older six-line override still works; the code block keeps its amber
+  defaults under it.
+- 0.16.0: `.plate-frame`'s corner box opens the plate modal through
+  `mountPlateFrames` in `@half-built/astro`.
+- 0.19.0: the tooling preset limits `z-index` to `auto` or a
+  `var(--z-*)` token (see Stacking). A breaking lint change, not
+  autofixable.
+
+## Provenance
+
+Extracted from the private `half-built-robots-blog` repository, where
+this CSS was built and used in production. The decisions behind it are
+in the [design record](https://github.com/curthenrichs/half-built-ui/blob/main/docs/design-record.md).
