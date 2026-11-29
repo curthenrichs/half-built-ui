@@ -108,8 +108,13 @@ function listing(nodes: AxNode[]): string {
 
 /* The one node with this role and name, or a failure that lists what
    the tree did hold. */
+/* Names compare without case: Chromium's tree reports text after
+   text-transform, so an uppercase button (the medium Button size, the
+   consent banner's choices) is named in capitals while its text is not. */
 function one(nodes: AxNode[], role: string, name: string): AxNode {
-  const hits = nodes.filter((n) => n.role === role && n.name === name);
+  const hits = nodes.filter(
+    (n) => n.role === role && n.name.toLowerCase() === name.toLowerCase(),
+  );
 
   if (hits.length !== 1) {
     throw new Error(
