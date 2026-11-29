@@ -198,6 +198,36 @@ not loaded; its swap to the full original stays silent.
   (`site/floor`, old Playwright releases: Chromium 99, Firefox 98,
   WebKit 15.4). See the tooling README, Browser support floor.
 
+## Consent
+
+Owner's design, 2026-11-27, replacing the earlier "no banner,
+click-to-load only" rule once the demo really embedded YouTube.
+
+- One site-wide banner asks once, with Essential only and All cookies
+  as equal choices, and links to the consumer's cookies page. The
+  choice is a versioned record under a consumer-chosen storage key;
+  raising the version asks again. Its title, "Half-Built Cookies", is
+  the brand default on every half-built-* site (owner, 2026-11-28);
+  all other copy comes through props.
+- Global Privacy Control counts as Essential only and the banner does
+  not ask. The cookies page's settings control can still choose all on
+  purpose.
+- Nothing loads from Google before consent. Until All cookies, a
+  YouTube spot shows a stand-in and links; after it, the thumbnail
+  loads, and the youtube-nocookie player loads only on play.
+  Withdrawing removes thumbnails and players, and closes a popped-out
+  spot.
+- Shell's `consentStorageKey` stamps `data-consent-state` before
+  first paint, so a returning reader never sees the wrong state flash.
+  `consentchange` and the storage event keep the page and other tabs in
+  step.
+- Stacking: the banner takes `--z-consent: 19`, over page floaters
+  and consumer panels and under popouts, menus, tooltips and the
+  top-layer modal; `--z-popout` moved from 19 to 20 to make room.
+  `--shadow-up` is `--shadow` cast upward for a bottom-docked band.
+- `ECOSYSTEM_CACHE_KEY` is exported so a consumer's cookies page can
+  list the footer island's local-storage key by name.
+
 ## Consumers
 
 - Pin the packages at an exact version. Never patch `node_modules` or
