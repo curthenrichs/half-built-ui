@@ -113,16 +113,7 @@ describe("token audit", () => {
       ["code.css", "plate-modal.css", "popout.css"],
     ],
     ["--field-pad", "10px 12px", /10px 12px/, ["patterns.css"]],
-    [
-      "--tracking-label",
-      "0.08em",
-      /0\.08em/,
-      [
-        "patterns.css",
-        "code.css",
-        "../../astro/src/components/content/Button.astro",
-      ],
-    ],
+    ["--tracking-label", "0.08em", /0\.08em/, ["patterns.css", "code.css"]],
     ["--opacity-disabled", "0.5", /opacity: 0\.5;/, ["patterns.css"]],
     [
       "--transition-dock",

@@ -29,7 +29,7 @@ const classes = [
   (variant === "accent-1" || variant === "accent-2") && "press-box-accent",
   variant === "accent-1" && "press-box-accent-1",
   variant === "accent-2" && "press-box-accent-2",
-  `button-${size}`,
+  `press-box-${size}`,
 ];
 ---
 
@@ -48,18 +48,6 @@ const classes = [
     display: inline-block;
     font-weight: 700;
     text-align: center;
-  }
-
-  .button-md {
-    padding: 7px 15px;
-    font-size: var(--font-size-sm);
-    text-transform: uppercase;
-  }
-
-  .button-lg {
-    padding: 10px 24px;
-    font-size: var(--font-size-md);
-    letter-spacing: var(--tracking-label);
   }
 
   /* A leading icon sits on the text's baseline with a gap; the svg comes

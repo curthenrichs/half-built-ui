@@ -562,6 +562,54 @@ describe.skipIf(!enabled)("demo coverage", () => {
     }
   });
 
+  /* Owner, 2026-11-29: the banner's buttons keep the uppercase button
+     type, at the system's medium button size. */
+  it("the consent banner's buttons are the medium button: same padding, size, weight and caps as Button", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const p = await desktopPage(browser);
+
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch {
+        /* storage unavailable */
+      }
+    });
+
+    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+    const looks = await p.evaluate(() => {
+      const pick = (el: Element | null) => {
+        if (!el) return null;
+
+        const cs = getComputedStyle(el);
+
+        return {
+          padding: cs.padding,
+          size: cs.fontSize,
+          weight: cs.fontWeight,
+          caps: cs.textTransform,
+        };
+      };
+
+      return {
+        button: pick(document.querySelector(".button-row .button")),
+        choices: [
+          ...document.querySelectorAll("#consent-banner [data-consent]"),
+          document.querySelector("#consent-banner [data-consent-hide]"),
+        ].map(pick),
+      };
+    });
+
+    await p.close();
+
+    expect(looks.button).not.toBeNull();
+    expect(looks.choices.length).toBe(3);
+
+    for (const c of looks.choices) expect(c).toEqual(looks.button);
+  });
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 

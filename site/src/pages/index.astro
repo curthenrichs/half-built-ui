@@ -590,7 +590,7 @@ const npmPackages = [
               at the sidebar breakpoint. The frame below stands in for the page.
             </p>
           </div>
-          <div class="demo-two-column">
+          <div class="rule-box demo-two-column">
             <TwoColumn mainTag="div">
               <div class="prose">
                 <p>
@@ -1751,13 +1751,17 @@ const npmPackages = [
                       <code>.press-box</code><br /><code>.press-box-shaded</code
                       ><br /><code>.press-box-accent</code
                       ><br /><code>.press-box-accent-1</code
-                      ><br /><code>.press-box-accent-2</code>
+                      ><br /><code>.press-box-accent-2</code
+                      ><br /><code>.press-box-md</code
+                      ><br /><code>.press-box-lg</code>
                     </td>
                     <td>
                       Bordered light box that inverts to ink while held. The
                       shaded box sits on a light ink ground, and the accent box
-                      wears an accent's line, ink and tint. Button renders all
-                      of them.
+                      wears an accent's line, ink and tint. The medium size is
+                      the uppercase button type and the large size is bigger and
+                      tracked. Button renders all of them, and the consent
+                      banner's buttons wear the medium size.
                     </td>
                   </tr>
                   <tr>
@@ -2029,9 +2033,9 @@ const npmPackages = [
   /* The TwoColumn demo: a ruled frame standing in for the page the row
      would fill. The trailing paragraph and widget margins would only
      pad the frame's bottom edge, so they come off inside it. */
+
+  /* The frame is .rule-box; this adds only its margin. */
   .demo-two-column {
-    border: var(--stroke) solid var(--rule);
-    padding: 20px;
     margin: 20px 0;
   }
 

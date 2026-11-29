@@ -190,6 +190,24 @@
     }
   }
 
+  /* Button sizes: the medium button is uppercase bold small type, the
+     house button since the blog's first theme (kept on purpose, owner
+     2026-11-29); the large one is bold, larger and tracked. Button.astro
+     renders them; the consent banner's buttons wear the medium size. */
+  .press-box-md {
+    padding: 7px 15px;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .press-box-lg {
+    padding: 10px 24px;
+    font-size: var(--font-size-md);
+    font-weight: 700;
+    letter-spacing: var(--tracking-label);
+  }
+
   /* Button row: a run of buttons side by side with air between them,
      wrapping onto a second line when the column runs out (the style
      guide's variant rows). The gap is the row's only spacing; the

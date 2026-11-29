@@ -67,14 +67,14 @@ const {
     <div class="consent-actions">
       <button
         type="button"
-        class="press-box press-box-shaded consent-btn"
+        class="press-box press-box-shaded press-box-md consent-btn"
         data-consent="essential"
       >
         {essentialLabel}
       </button>
       <button
         type="button"
-        class="press-box press-box-shaded consent-btn"
+        class="press-box press-box-shaded press-box-md consent-btn"
         data-consent="all"
       >
         {allLabel}
@@ -95,7 +95,7 @@ const {
     </p>
     <button
       type="button"
-      class="press-box press-box-shaded consent-btn"
+      class="press-box press-box-shaded press-box-md consent-btn"
       data-consent-hide
     >
       {hideLabel}
@@ -180,11 +180,6 @@ const {
   .consent-actions {
     display: flex;
     gap: 10px;
-  }
-
-  .consent-btn {
-    padding: 8px 14px;
-    font-size: var(--font-size-sm);
   }
 
   @media (--bp-phone) {

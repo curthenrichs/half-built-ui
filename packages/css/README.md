@@ -172,6 +172,11 @@ in scoped styles.
   `.press-box-accent-2` (the second). `Button.astro` renders all of it
   as `variant="plain" | "shaded" | "accent-1" | "accent-2"` with
   `size="md" | "lg"`.
+- `.press-box-md` and `.press-box-lg`: the button sizes. Medium is
+  uppercase bold small type at 7px by 15px, the house button; large is
+  bold, larger (`--font-size-md`) and tracked at 10px by 24px. `Button`
+  renders them from its `size` prop, and `ConsentBanner`'s buttons wear
+  the medium size.
 - `.button-row` (with the `.button-row-center` modifier): a wrapping
   flex row with a 10px gap for buttons shown side by side.
 - `.caption`: a small quiet line (`xs`, opacity 0.75) under images,
