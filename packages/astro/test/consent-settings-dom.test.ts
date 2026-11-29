@@ -31,6 +31,10 @@ const BANNER = `
 
 const handles: IslandHandle[] = [];
 
+/* Document listeners a test adds ride this signal, so afterEach removes
+   them even when an assertion fails first. */
+let listeners: AbortController;
+
 function radio(value: string): HTMLInputElement {
   const r = document.querySelector<HTMLInputElement>(
     `input[name="consent-choice"][value="${value}"]`,
@@ -55,6 +59,7 @@ function setGpc(on: boolean | undefined): void {
 }
 
 beforeEach(() => {
+  listeners = new AbortController();
   document.body.innerHTML = `<div id="page"><div id="primary-content">${FORM}</div>${BANNER}</div>`;
   localStorage.clear();
   delete document.documentElement.dataset.consentState;
@@ -62,6 +67,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  listeners.abort();
   vi.useRealTimers();
   for (const h of handles.splice(0)) h.destroy();
   vi.restoreAllMocks();
@@ -86,7 +92,10 @@ describe("consent settings", () => {
   it("submit saves, fires consentchange and shows the saved line", () => {
     const fired = vi.fn();
 
-    document.addEventListener(CONSENT_EVENT, fired);
+    document.addEventListener(CONSENT_EVENT, fired, {
+      signal: listeners.signal,
+    });
+
     handles.push(mountConsentSettings(document));
     radio("all").checked = true;
     submit();
@@ -102,8 +111,32 @@ describe("consent settings", () => {
     expect(document.querySelector("[data-consent-saved]")?.textContent).toBe(
       "Your cookie settings were saved.",
     );
+  });
 
-    document.removeEventListener(CONSENT_EVENT, fired);
+  it('data-version="2" reads a stored version 1 answer as unanswered', () => {
+    document.querySelector("form")?.setAttribute("data-version", "2");
+
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ choice: "all", version: 1, date: "x" }),
+    );
+
+    handles.push(mountConsentSettings(document));
+
+    expect(radio("essential").checked).toBe(true);
+  });
+
+  it("a data-version that is not a number acts as version 1", () => {
+    document.querySelector("form")?.setAttribute("data-version", "abc");
+
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ choice: "all", version: 1, date: "x" }),
+    );
+
+    handles.push(mountConsentSettings(document));
+
+    expect(radio("all").checked).toBe(true);
   });
 
   it("the island reveals the form, which stays hidden without it", () => {

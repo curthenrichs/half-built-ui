@@ -130,8 +130,10 @@ export function watchConsentStorage(
     };
   }
 
+  /* A null key is another tab's localStorage.clear(), which removes the
+     record too. */
   const onStorage = (e: StorageEvent): void => {
-    if (e.key !== opts.storageKey) return;
+    if (e.key !== null && e.key !== opts.storageKey) return;
 
     const nav = win.navigator;
 

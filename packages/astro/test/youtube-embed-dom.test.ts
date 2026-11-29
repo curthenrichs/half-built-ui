@@ -206,6 +206,59 @@ describe("YouTube embeds", () => {
     lb.destroy();
   });
 
+  it("a repeat consentchange to all after play keeps the one iframe and adds no poster", () => {
+    handle = mountYouTubeEmbeds(document);
+    stampConsent(document, "all");
+    play(first());
+    stampConsent(document, "all");
+
+    expect(first().querySelectorAll("iframe")).toHaveLength(1);
+    expect(first().querySelector(".yt-poster")).toBeNull();
+  });
+
+  it("mounting twice is a no-op: one poster per spot", () => {
+    handle = mountYouTubeEmbeds(document);
+
+    const second = mountYouTubeEmbeds(document);
+
+    stampConsent(document, "all");
+
+    expect(document.querySelectorAll(".yt-poster")).toHaveLength(2);
+    second.destroy();
+    expect(document.querySelectorAll(".yt-poster")).toHaveLength(2);
+  });
+
+  it("the playLabel option names the play button", () => {
+    document.documentElement.dataset.consentState = "all";
+    handle = mountYouTubeEmbeds(document, { playLabel: "Watch: " });
+
+    expect(
+      first().querySelector("[data-yt-play] .screen-reader-text")?.textContent,
+    ).toBe("Watch: First");
+  });
+
+  it("destroy removes the posters and releases the claim", () => {
+    document.documentElement.dataset.consentState = "all";
+    mountYouTubeEmbeds(document).destroy();
+
+    expect(document.querySelector(".yt-poster")).toBeNull();
+
+    handle = mountYouTubeEmbeds(document);
+
+    expect(document.querySelectorAll(".yt-poster")).toHaveLength(2);
+  });
+
+  it("a spot without a .yt-frame is skipped without throwing", () => {
+    document.body.innerHTML = `<main><figure class="yt-spot" data-yt-spot data-id="bbbbbbbbbbb" data-title="Broken"></figure>${spot("dQw4w9WgXcQ", "First")}</main>`;
+
+    expect(() => {
+      handle = mountYouTubeEmbeds(document);
+      stampConsent(document, "all");
+    }).not.toThrow();
+
+    expect(document.querySelectorAll(".yt-poster")).toHaveLength(1);
+  });
+
   it("destroy stops reacting to consent changes", () => {
     handle = mountYouTubeEmbeds(document);
     handle.destroy();

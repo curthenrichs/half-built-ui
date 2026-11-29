@@ -6,9 +6,75 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { contrastRatio } from "@half-built/tooling/palette";
 
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), "utf-8");
+
+const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+function walkFiles(root: string, ext: RegExp): string[] {
+  const files: string[] = [];
+
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+
+      if (entry.isDirectory()) walk(full);
+      else if (ext.test(entry.name)) files.push(full);
+    }
+  };
+
+  walk(fileURLToPath(new URL(root, import.meta.url)));
+
+  return files;
+}
+
+/* Every css file in the package: the prose layout pulls in the tokens,
+   the base, the patterns and prose, so a width cap in any of them
+   narrows the column. */
+const cssFiles = () => walkFiles("../src", /\.css$/);
+
+/* A theme's custom properties with var() chains resolved through the
+   primitives, so a contrast pin computes from the shipped hex. */
+function themeTokens(theme: string): Map<string, string> {
+  const raw = new Map<string, string>();
+
+  for (const file of ["../src/tokens/primitives.css", theme]) {
+    for (const m of stripComments(read(file)).matchAll(
+      /(--[\w-]+):\s*([^;]+);/g,
+    )) {
+      raw.set(m[1], m[2].trim());
+    }
+  }
+
+  const resolve = (name: string, depth = 0): string => {
+    const v = raw.get(name);
+
+    if (v === undefined) throw new Error(`${name} undefined`);
+
+    if (depth > 10) throw new Error(`${name} does not resolve`);
+
+    const ref = /^var\((--[\w-]+)\)$/.exec(v);
+
+    return ref ? resolve(ref[1], depth + 1) : v;
+  };
+
+  return new Map([...raw.keys()].map((k) => [k, resolve(k)]));
+}
+
+function contrastOf(theme: string, fg: string, bg: string): number {
+  const t = themeTokens(theme);
+  const a = t.get(fg);
+  const b = t.get(bg);
+
+  if (!a || !b) throw new Error(`${fg} or ${bg} missing`);
+
+  return contrastRatio(a, b);
+}
+
+const LIGHT = "../src/tokens/theme-light.css";
+const DARK = "../src/tokens/theme-dark.css";
 
 describe("css pins", () => {
   it("both themes define --focus-ring", () => {
@@ -59,7 +125,24 @@ describe("css pins", () => {
     const css = read("../src/prose.css");
     const hits = [...css.matchAll(/max-width[^;]*;/g)].map((m) => m[0]);
     expect(hits).toEqual(["max-width: 100%;"]);
-    expect(css).not.toMatch(/\bch\b/);
+  });
+
+  it("no css file the prose layout uses sizes a width in ch", () => {
+    const files = cssFiles();
+
+    expect(files.length).toBeGreaterThan(10);
+
+    const hits: string[] = [];
+
+    for (const file of files) {
+      for (const m of stripComments(readFileSync(file, "utf-8")).matchAll(
+        /(?:^|[\s;{])(?:(?:max-|min-)?(?:width|inline-size)|flex-basis)\s*:[^;}]*\d(?:\.\d+)?ch\b/g,
+      )) {
+        hits.push(`${file}: ${m[0].trim()}`);
+      }
+    }
+
+    expect(hits).toEqual([]);
   });
 
   it("link-tip hides under the hover-none backstop", () => {
@@ -92,21 +175,29 @@ describe("css pins", () => {
   });
 
   it("the light focus ring is the amber ink, which clears 3:1 on white", () => {
-    expect(read("../src/tokens/theme-light.css")).toMatch(
-      /--focus-ring: var\(--brand-1-700\);/,
-    );
+    expect(read(LIGHT)).toMatch(/--focus-ring: var\(--brand-1-700\);/);
+    expect(themeTokens(LIGHT).get("--surface")).toBe("#ffffff");
+
+    expect(
+      contrastOf(LIGHT, "--focus-ring", "--surface"),
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("the light Y track is the teal ink, which clears 3:1 on white", () => {
-    expect(read("../src/tokens/theme-light.css")).toMatch(
-      /--track-y: var\(--brand-2-700\);/,
+    expect(read(LIGHT)).toMatch(/--track-y: var\(--brand-2-700\);/);
+
+    expect(contrastOf(LIGHT, "--track-y", "--surface")).toBeGreaterThanOrEqual(
+      3,
     );
   });
 
   it("the code comment ink clears 4.5:1 on the code ground", () => {
-    expect(read("../src/tokens/primitives.css")).toMatch(
-      /--umber-500: #8e7e67;/,
-    );
+    for (const theme of [LIGHT, DARK]) {
+      expect(
+        contrastOf(theme, "--code-token-comment", "--code-bg"),
+        theme,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it("the z ladder keeps its documented order, local rungs below every page rung", () => {
@@ -176,15 +267,26 @@ describe("css pins", () => {
       "--stroke-1",
     ];
 
-    const all = [
-      "../src/tokens/primitives.css",
-      "../src/tokens/theme-light.css",
-      "../src/tokens/theme-dark.css",
-    ]
-      .map(read)
-      .join("\n");
+    /* Any use, not only a definition: a var(--ink-950) left behind
+       resolves to nothing. The astro sources read the same tokens. */
+    const files = [
+      ...cssFiles(),
+      ...walkFiles("../../astro/src", /\.(css|astro|ts)$/),
+    ];
 
-    for (const t of retired) expect(all, t).not.toContain(`${t}:`);
+    expect(files.length).toBeGreaterThan(30);
+
+    const hits: string[] = [];
+
+    for (const file of files) {
+      const text = readFileSync(file, "utf-8");
+
+      for (const t of retired) {
+        if (new RegExp(`${t}(?![\\w-])`).test(text)) hits.push(`${file}: ${t}`);
+      }
+    }
+
+    expect(hits).toEqual([]);
   });
 
   it("reduced motion turns smooth scrolling off", () => {
@@ -199,20 +301,9 @@ describe("css pins", () => {
   });
 
   it("no raw z-index in the package sources", () => {
-    const files: string[] = [];
-
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        const full = join(dir, entry.name);
-
-        if (entry.isDirectory()) walk(full);
-        else if (/\.(css|astro)$/.test(entry.name)) files.push(full);
-      }
-    };
-
-    for (const root of ["../src", "../../astro/src"]) {
-      walk(fileURLToPath(new URL(root, import.meta.url)));
-    }
+    const files = ["../src", "../../astro/src"].flatMap((root) =>
+      walkFiles(root, /\.(css|astro)$/),
+    );
 
     expect(files.length).toBeGreaterThan(20);
 

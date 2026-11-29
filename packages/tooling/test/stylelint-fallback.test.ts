@@ -42,11 +42,6 @@ describe("require-fallback rule", () => {
     /* An !important plain value beats the later color-mix everywhere,
        so the pair would never show the mix. */
     [`a { background: white !important; background: ${MIX}; }`],
-    /* A custom property cannot carry a fallback: the var() that reads
-       it wins the cascade and computes to nothing where the value is
-       unsupported, so only an @supports guard covers it. */
-    [`a { --x: ${MIX}; }`],
-    ["a { --h: 100dvh; }"],
     /* A value holding var() or env() parses everywhere, so the plain
        value before it never takes over: where the feature is missing,
        the browser drops the value at computed time and the property
@@ -61,6 +56,33 @@ describe("require-fallback rule", () => {
     ],
   ])("reports %s", async (code) => {
     expect(await rules(code)).toContain(RULE);
+  });
+
+  /* A custom property cannot carry a fallback: the var() that reads it
+     wins the cascade and computes to nothing where the value is
+     unsupported, so only an @supports guard covers it, and the message
+     says so instead of asking for a plain declaration before it. */
+  it.each([
+    [`a { --x: ${MIX}; }`, "--x"],
+    ["a { --h: 100dvh; }", "--h"],
+  ])("reports %s with the custom-property message", async (code, prop) => {
+    const result = await stylelint.lint({
+      code,
+      codeFilename: "x.css",
+      config: { plugins: [pluginPath], rules: { [RULE]: true } },
+    });
+
+    const texts = result.results[0].warnings
+      .filter((w) => w.rule === RULE)
+      .map((w) => w.text);
+
+    expect(texts).toHaveLength(1);
+
+    expect(texts[0]).toMatch(
+      new RegExp(
+        `^${prop} uses .+, newer than the browser floor, and a custom property cannot carry a fallback; wrap it in an @supports block that tests the feature`,
+      ),
+    );
   });
 
   it.each([

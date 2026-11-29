@@ -23,13 +23,19 @@ function setGpc(on: boolean | undefined): void {
   });
 }
 
+/* Every document listener a test adds rides this signal, so afterEach
+   removes it even when an assertion fails first. */
+let listeners: AbortController;
+
 beforeEach(() => {
+  listeners = new AbortController();
   localStorage.clear();
   delete document.documentElement.dataset.consentState;
   setGpc(undefined);
 });
 
 afterEach(() => {
+  listeners.abort();
   vi.restoreAllMocks();
 });
 
@@ -81,9 +87,13 @@ describe("consent state", () => {
   it("saveConsent writes {choice, version, date}, stamps data-consent-state, and fires consentchange with the choice", () => {
     const seen: ConsentChoice[] = [];
 
-    document.addEventListener(CONSENT_EVENT, (e) => {
-      seen.push((e as CustomEvent<ConsentChoice>).detail);
-    });
+    document.addEventListener(
+      CONSENT_EVENT,
+      (e) => {
+        seen.push((e as CustomEvent<ConsentChoice>).detail);
+      },
+      { signal: listeners.signal },
+    );
 
     saveConsent(document, { storageKey: KEY, version: 3 }, "all");
 
@@ -120,7 +130,9 @@ describe("consent state", () => {
 
     const fired = vi.fn();
 
-    document.addEventListener(CONSENT_EVENT, fired);
+    document.addEventListener(CONSENT_EVENT, fired, {
+      signal: listeners.signal,
+    });
 
     expect(readConsent(OPTS)).toBeNull();
 
@@ -130,7 +142,6 @@ describe("consent state", () => {
 
     expect(document.documentElement.dataset.consentState).toBe("essential");
     expect(fired).toHaveBeenCalled();
-    document.removeEventListener(CONSENT_EVENT, fired);
   });
 
   it("watchConsentStorage stamps and calls onAnswered on a storage event for its key, and ignores other keys", () => {
@@ -153,5 +164,43 @@ describe("consent state", () => {
     stop();
     window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
     expect(answered).toHaveBeenCalledTimes(1);
+  });
+
+  it("watchConsentStorage stamps essential and does not call onAnswered when another tab removes the key", () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ choice: "all", version: 1, date: "x" }),
+    );
+
+    document.documentElement.dataset.consentState = "all";
+
+    const answered = vi.fn();
+    const stop = watchConsentStorage(document, OPTS, answered);
+
+    localStorage.removeItem(KEY);
+    window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+    expect(answered).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it("watchConsentStorage restamps when another tab clears all of storage", () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ choice: "all", version: 1, date: "x" }),
+    );
+
+    document.documentElement.dataset.consentState = "all";
+
+    const answered = vi.fn();
+    const stop = watchConsentStorage(document, OPTS, answered);
+
+    localStorage.clear();
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+    expect(answered).not.toHaveBeenCalled();
+    stop();
   });
 });

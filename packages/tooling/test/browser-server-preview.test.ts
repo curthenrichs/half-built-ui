@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  afterAll,
+} from "vitest";
 
 /* startPreview without a real server or a real Chrome: spawn is a
    stub, existsSync answers no for every Chrome candidate, and fetch is
@@ -15,7 +23,11 @@ vi.mock("node:child_process", () => ({
 }));
 
 vi.mock("node:fs", () => ({ existsSync: () => false }));
-vi.spyOn(process, "kill").mockImplementation(() => true);
+const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+
+afterAll(() => {
+  kill.mockRestore();
+});
 
 /* A server that answers on one loopback address only, once spawned. */
 function answersOn(host: string) {

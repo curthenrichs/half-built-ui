@@ -4,6 +4,7 @@
    covers the real component: layout, sticky, focus not obscured, axe. */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mountConsentBanner } from "../src/scripts/consent-banner";
+import { stampConsent } from "../src/scripts/consent";
 import type { IslandHandle } from "../src/scripts/core/island";
 
 const KEY = "banner-test";
@@ -120,11 +121,32 @@ describe("consent banner", () => {
     expect(document.documentElement.dataset.consentState).toBe("all");
   });
 
-  it("stays hidden when GPC is on", () => {
+  it("stays hidden when GPC is on, stamps essential, and adds no skip link", () => {
     setGpc(true);
     mount();
 
     expect(banner().hidden).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+    expect(skip()).toBeNull();
+  });
+
+  it('data-version="2" asks again over a stored version 1 answer', () => {
+    banner().dataset.version = "2";
+    store("all");
+    mount();
+
+    expect(banner().hidden).toBe(false);
+    expect(ask().hidden).toBe(false);
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+  });
+
+  it("a data-version that is not a number acts as version 1", () => {
+    banner().dataset.version = "abc";
+    store("all");
+    mount();
+
+    expect(banner().hidden).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("all");
   });
 
   it('adds "Skip to cookie choices" as #page\'s first child while open; activating it focuses the banner', () => {
@@ -282,12 +304,13 @@ describe("consent banner", () => {
   });
 
   it("--consent-h is the banner height while open and 0px after close", () => {
-    Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
-      configurable: true,
-      get(this: HTMLElement) {
+    /* A spy on jsdom's own getter, so afterEach's restoreAllMocks puts
+       it back even when an assertion fails first. */
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
         return this.matches("[data-consent-banner]") ? 96 : 0;
       },
-    });
+    );
 
     mount();
 
@@ -302,8 +325,6 @@ describe("consent banner", () => {
     expect(document.documentElement.style.getPropertyValue("--consent-h")).toBe(
       "0px",
     );
-
-    delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight;
   });
 
   it("with motion allowed it slides out first, then hides after the transition", () => {
@@ -337,6 +358,26 @@ describe("consent banner", () => {
 
     expect(banner().hidden).toBe(false);
     expect(ask().hidden).toBe(false);
+  });
+
+  it("a reopen during the Hide slide-out stays open and drops the leaving state", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    mount();
+    q('button[data-consent="all"]').click();
+    q("[data-consent-hide]").click();
+    expect(banner().classList.contains("is-leaving")).toBe(true);
+
+    vi.advanceTimersByTime(100);
+    q("#reopen").click();
+
+    expect(banner().classList.contains("is-leaving")).toBe(false);
+
+    vi.advanceTimersByTime(400);
+
+    expect(banner().hidden).toBe(false);
+    expect(ask().hidden).toBe(false);
+    expect(skip()).not.toBeNull();
   });
 
   it("a [data-consent-open] click reopens the question and focuses the banner", () => {
@@ -392,13 +433,38 @@ describe("consent banner", () => {
     second.destroy();
   });
 
-  it("destroy removes listeners and the skip link", () => {
-    store("essential");
-    mount().destroy();
+  it("destroy removes listeners and the skip link, and releases the claim", () => {
+    const first = mount();
+
+    expect(skip()).not.toBeNull();
+
+    first.destroy();
     handle = undefined;
 
     expect(skip()).toBeNull();
-    q("#reopen").click();
-    expect(banner().hidden).toBe(true);
+
+    /* The watchers are gone: neither a cross-tab answer nor a page
+       stamp touches the open question. */
+    store("all");
+    window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+
+    expect(banner().hidden).toBe(false);
+    expect(document.documentElement.dataset.consentState).toBe("essential");
+
+    stampConsent(document, "all");
+
+    expect(banner().hidden).toBe(false);
+    expect(ask().hidden).toBe(false);
+
+    /* The claim is released: a fresh mount works. */
+    localStorage.clear();
+    mount();
+
+    expect(document.querySelectorAll('a[href="#consent-banner"]')).toHaveLength(
+      1,
+    );
+
+    q('button[data-consent="essential"]').click();
+    expect(done().hidden).toBe(false);
   });
 });

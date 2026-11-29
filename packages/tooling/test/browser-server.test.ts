@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeEach,
+  afterEach,
+  afterAll,
+} from "vitest";
 
 const spawned = { pid: 4242, exitCode: null as number | null };
 let didSpawn = false;
@@ -19,6 +27,10 @@ vi.mock("node:child_process", () => ({
   }),
   spawnSync: (...args: unknown[]) => spawnSync(...args),
 }));
+
+afterAll(() => {
+  kill.mockRestore();
+});
 
 describe("startPreview", () => {
   beforeEach(() => {
