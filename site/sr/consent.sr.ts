@@ -11,7 +11,7 @@
 import { writeFile } from "node:fs/promises";
 import { screenReaderTest as test } from "@guidepup/playwright";
 import type { ScreenReaderPlaywright } from "@guidepup/playwright";
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /* "You’ve allowed all cookies." and "youve, allowed all cookies" both
    become "youve allowed all cookies". */
@@ -43,6 +43,26 @@ async function nextUntil(
 
   throw new Error(
     `never heard "${parts.join(" + ")}" in ${String(max)} steps; last: "${await sr.lastSpokenPhrase()}"`,
+  );
+}
+
+/* Tabs the keyboard focus forward until the reader speaks every part:
+   the path a keyboard user takes, and it keeps the reader on the page
+   (its own cursor wandered off it in a trial run). */
+async function tabUntil(
+  page: Page,
+  sr: ScreenReaderPlaywright,
+  parts: string[],
+  max = 12,
+): Promise<void> {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press("Tab");
+    await new Promise((r) => setTimeout(r, 400));
+    if (says(await sr.lastSpokenPhrase(), ...parts)) return;
+  }
+
+  throw new Error(
+    `Tab never reached "${parts.join(" + ")}" in ${String(max)} presses; last: "${await sr.lastSpokenPhrase()}"`,
   );
 }
 
@@ -90,13 +110,13 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
   await heard(screenReader, ["skip to cookie choices"]);
   await page.keyboard.press("Enter");
 
-  await nextUntil(screenReader, ["all cookies", "button"]);
-  await screenReader.act();
+  await tabUntil(page, screenReader, ["all cookies"]);
+  await page.keyboard.press("Enter");
   await expect(page.locator("[data-consent-done]")).toBeVisible();
   await heard(screenReader, ["youve allowed all cookies"]);
 
-  await nextUntil(screenReader, ["hide cookie message"]);
-  await screenReader.act();
+  await tabUntil(page, screenReader, ["hide cookie message"]);
+  await page.keyboard.press("Enter");
   await expect(page.locator("[data-consent-banner]")).toBeHidden();
 });
 
