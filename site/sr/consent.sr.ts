@@ -67,7 +67,9 @@ async function focusIs(page: Page, name: RegExp): Promise<boolean> {
 
 /* Tabs the keyboard focus forward until the focused element carries
    the name, then waits for the reader to speak it: the path a keyboard
-   user takes. */
+   user takes. Keys go through the reader (an OS key press), never
+   Playwright's page.keyboard: the fifth trial run showed the readers
+   speak no focus change that Playwright's simulated keys cause. */
 async function tabUntil(
   page: Page,
   sr: ScreenReaderPlaywright,
@@ -78,7 +80,7 @@ async function tabUntil(
   for (let i = 0; i < max; i++) {
     const mark = (await sr.spokenPhraseLog()).length;
 
-    await page.keyboard.press("Tab");
+    await sr.press("Tab");
 
     if (await focusIs(page, name)) {
       await heard(sr, [phrase], 1, 15_000, mark);
@@ -136,19 +138,29 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
   await expect(page.locator("[data-consent-banner]")).toBeVisible();
   await screenReader.navigateToWebContent();
 
-  /* Focus goes to the skip link directly: Tab from wherever Guidepup's
-     click left the start point is not a path any reader takes. Then
+  /* Tab starts from the top of the page, as on a fresh load: Guidepup's
+     click left the start point mid-page. Focusing the body (briefly
+     focusable) moves the start point back to the top. Then
      every step proves the focused element before Enter acts on it. */
-  const mark = (await screenReader.spokenPhraseLog()).length;
+  await page.evaluate(() => {
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute("tabindex");
+  });
 
-  await page.getByRole("link", { name: "Skip to cookie choices" }).focus();
-  expect(await focusIs(page, /skip to cookie choices/i)).toBe(true);
-  await heard(screenReader, ["skip to cookie choices"], 1, 15_000, mark);
-  await page.keyboard.press("Enter");
+  await tabUntil(
+    page,
+    screenReader,
+    /skip to cookie choices/i,
+    "skip to cookie choices",
+    1,
+  );
+
+  await screenReader.press("Enter");
   await expect(page.locator("[data-consent-banner]")).toBeFocused();
 
   await tabUntil(page, screenReader, /^all cookies$/i, "all cookies");
-  await page.keyboard.press("Enter");
+  await screenReader.press("Enter");
   await expect(page.locator("[data-consent-done]")).toBeVisible();
   await heard(screenReader, ["youve allowed all cookies"]);
 
@@ -159,7 +171,7 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
     "hide cookie message",
   );
 
-  await page.keyboard.press("Enter");
+  await screenReader.press("Enter");
   await expect(page.locator("[data-consent-banner]")).toBeHidden();
 });
 

@@ -347,8 +347,12 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   }
 
+  /* Typed only once the island has claimed the form: before that the
+     browser's own email check blocks the submit and the line stays
+     empty, a race CI lost once the script's chunk moved. */
   it("the Subscribe demo shows its overridden invalid line", async () => {
     const p = await open();
+    await p.waitForSelector("#components form[data-island-subscribe]");
     await p.type("#components .subscribe-email", "not-an-email");
     await p.click("#components .subscribe-submit");
 
