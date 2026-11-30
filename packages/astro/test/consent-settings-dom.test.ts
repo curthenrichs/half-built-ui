@@ -147,8 +147,9 @@ describe("consent settings", () => {
     expect(form?.hidden).toBe(false);
   });
 
-  it("saving a second time announces it again", () => {
-    vi.useFakeTimers();
+  /* The line changes at once and never empties: VoiceOver spoke a clear
+     as a blank and dropped the words after it (screen-reader trial). */
+  it("saving a second time changes the line at once, so it is announced again", () => {
     handles.push(mountConsentSettings(document));
 
     const line = document.querySelector("[data-consent-saved]");
@@ -159,10 +160,7 @@ describe("consent settings", () => {
 
     radio("essential").checked = true;
     submit();
-    expect(line?.textContent).toBe("");
-
-    vi.advanceTimersByTime(150);
-    expect(line?.textContent).toBe("Your cookie settings were saved.");
+    expect(line?.textContent).toBe("Your cookie settings were saved. ");
   });
 
   it("a change in another tab re-checks the radio with no banner on the page", () => {

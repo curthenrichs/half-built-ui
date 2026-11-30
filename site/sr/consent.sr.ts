@@ -46,38 +46,71 @@ async function nextUntil(
   );
 }
 
-/* Tabs the keyboard focus forward until the reader speaks every part:
-   the path a keyboard user takes, and it keeps the reader on the page
-   (its own cursor wandered off it in a trial run). */
+/* The element that really has keyboard focus must carry this name.
+   The reader's words alone are not proof: in the fourth trial run the
+   reader had spoken the skip link while reading from the top, Tab had
+   landed elsewhere (Guidepup's navigateToWebContent clicks the middle
+   of the page, which moves where Tab starts), and Enter followed a link
+   off the site. Names compare without case (Chromium reports
+   text-transform). */
+async function focusIs(page: Page, name: RegExp): Promise<boolean> {
+  try {
+    await expect(page.locator(":focus")).toHaveAccessibleName(name, {
+      timeout: 400,
+    });
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* Tabs the keyboard focus forward until the focused element carries
+   the name, then waits for the reader to speak it: the path a keyboard
+   user takes. */
 async function tabUntil(
   page: Page,
   sr: ScreenReaderPlaywright,
-  parts: string[],
+  name: RegExp,
+  phrase: string,
   max = 12,
 ): Promise<void> {
   for (let i = 0; i < max; i++) {
+    const mark = (await sr.spokenPhraseLog()).length;
+
     await page.keyboard.press("Tab");
-    await new Promise((r) => setTimeout(r, 400));
-    if (says(await sr.lastSpokenPhrase(), ...parts)) return;
+
+    if (await focusIs(page, name)) {
+      await heard(sr, [phrase], 1, 15_000, mark);
+      return;
+    }
   }
 
+  const at = await page
+    .locator(":focus")
+    .evaluate((el) => el.outerHTML.slice(0, 120))
+    .catch(() => "nothing");
+
   throw new Error(
-    `Tab never reached "${parts.join(" + ")}" in ${String(max)} presses; last: "${await sr.lastSpokenPhrase()}"`,
+    `Tab never focused ${String(name)} in ${String(max)} presses; focus is on ${at}`,
   );
 }
 
-/* Live regions speak on their own schedule: poll the log until the
-   phrase has been spoken at least `times` times. */
+/* Live regions speak on their own schedule: poll the log (from entry
+   `since` on) until the phrase has been spoken at least `times` times. */
 async function heard(
   sr: ScreenReaderPlaywright,
   parts: string[],
   times = 1,
   timeoutMs = 15_000,
+  since = 0,
 ): Promise<void> {
   const until = Date.now() + timeoutMs;
 
   while (Date.now() < until) {
-    if (countSaid(await sr.spokenPhraseLog(), ...parts) >= times) return;
+    const log = (await sr.spokenPhraseLog()).slice(since);
+
+    if (countSaid(log, ...parts) >= times) return;
     await new Promise((r) => setTimeout(r, 250));
   }
 
@@ -103,19 +136,29 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
   await expect(page.locator("[data-consent-banner]")).toBeVisible();
   await screenReader.navigateToWebContent();
 
-  /* The skip link is the page's first focusable element, so a keyboard
-     user reaches it with Tab; the reader's own cursor may start below
-     it (the first trial began past it). */
-  await page.keyboard.press("Tab");
-  await heard(screenReader, ["skip to cookie choices"]);
-  await page.keyboard.press("Enter");
+  /* Focus goes to the skip link directly: Tab from wherever Guidepup's
+     click left the start point is not a path any reader takes. Then
+     every step proves the focused element before Enter acts on it. */
+  const mark = (await screenReader.spokenPhraseLog()).length;
 
-  await tabUntil(page, screenReader, ["all cookies"]);
+  await page.getByRole("link", { name: "Skip to cookie choices" }).focus();
+  expect(await focusIs(page, /skip to cookie choices/i)).toBe(true);
+  await heard(screenReader, ["skip to cookie choices"], 1, 15_000, mark);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-consent-banner]")).toBeFocused();
+
+  await tabUntil(page, screenReader, /^all cookies$/i, "all cookies");
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-consent-done]")).toBeVisible();
   await heard(screenReader, ["youve allowed all cookies"]);
 
-  await tabUntil(page, screenReader, ["hide cookie message"]);
+  await tabUntil(
+    page,
+    screenReader,
+    /hide cookie message/i,
+    "hide cookie message",
+  );
+
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-consent-banner]")).toBeHidden();
 });

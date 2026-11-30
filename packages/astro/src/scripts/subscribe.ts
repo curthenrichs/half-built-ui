@@ -22,6 +22,7 @@
    form a no-op. */
 
 import { claim, release, type Island, type IslandHandle } from "./core/island";
+import { announce } from "./core/dom";
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -86,7 +87,7 @@ export function failedMessage(
 }
 
 function setStatus(status: HTMLElement, text: string, isError: boolean): void {
-  status.textContent = text;
+  announce(status, text);
   status.classList.toggle("subscribe-status-err", isError);
 }
 

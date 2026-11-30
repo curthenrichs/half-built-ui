@@ -5,7 +5,7 @@
    another tab. Under Global Privacy Control it says the signal is
    being honored and still lets the reader choose all on purpose. */
 import { claim, release, type Island, type IslandHandle } from "./core/island";
-import { docOf } from "./core/dom";
+import { announce, docOf } from "./core/dom";
 import {
   CONSENT_EVENT,
   effectiveConsent,
@@ -63,22 +63,8 @@ export const mountConsentSettings: Island = (root): IslandHandle => {
 
       saveConsent(doc, opts, picked);
 
-      /* The same words twice are not news to a screen reader: clear the
-         line and set it again a moment later so a second save is
-         announced too. */
-      if (saved) {
-        const line = form.dataset.savedLine ?? "";
-
-        if (saved.textContent === "") {
-          saved.textContent = line;
-        } else {
-          saved.textContent = "";
-
-          win?.setTimeout(() => {
-            saved.textContent = line;
-          }, 100);
-        }
-      }
+      /* announce() makes a second save heard too. */
+      if (saved) announce(saved, form.dataset.savedLine ?? "");
     };
 
     if (gpcLine) gpcLine.hidden = !gpcOn(nav);
