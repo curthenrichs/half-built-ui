@@ -12,7 +12,7 @@ const { code } = Astro.props;
 ---
 
 <details class="demo-imports">
-  <summary>Show imports</summary>
+  <summary class="summary-plain">Show imports</summary>
   <CodeBlock>
     <Code code={code} lang="ts" theme={codeTheme} transformers={[codeVars]} />
   </CodeBlock>
@@ -28,15 +28,10 @@ const { code } = Astro.props;
 
   .demo-imports > summary {
     cursor: pointer;
-    list-style: none;
     width: fit-content;
     font-size: var(--font-size-sm);
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-
-  .demo-imports > summary::-webkit-details-marker {
-    display: none;
   }
 
   .demo-imports[open] > summary {

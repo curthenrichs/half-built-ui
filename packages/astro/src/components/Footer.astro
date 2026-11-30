@@ -46,7 +46,7 @@ const year = new Date().getFullYear();
               open
               data-phone-open={group.phoneOpen ? "" : undefined}
             >
-              <summary><h2>{group.title}</h2></summary>
+              <summary class="summary-plain"><h2>{group.title}</h2></summary>
               <ul>
                 {group.links.map((link) => <li>
                   <a
@@ -81,7 +81,7 @@ const year = new Date().getFullYear();
           ),
         )}
         <details class="footer-sitemap-group footer-sitemap-collapsible" open>
-          <summary><h2>{ecosystemTitle}</h2></summary>
+          <summary class="summary-plain"><h2>{ecosystemTitle}</h2></summary>
           <ul data-ecosystem>
             {ecosystem.map((entry) => {
               /* Three states, one block each: this site, a live
@@ -230,13 +230,8 @@ const year = new Date().getFullYear();
      on desktop (owner call); keyboard toggling of a focused
      summary remains, reopening is one keypress. */
   .footer-sitemap-collapsible summary {
-    list-style: none;
     cursor: default;
     pointer-events: none;
-  }
-
-  .footer-sitemap-collapsible summary::-webkit-details-marker {
-    display: none;
   }
 
   .footer-sitemap-collapsible summary h2 {

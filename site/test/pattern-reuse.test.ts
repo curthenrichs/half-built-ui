@@ -1,0 +1,47 @@
+/* Pieces that used to be hand-copied in several places, pinned to their
+   one home (owner, 2026-11-29: use existing patterns whole). A summary
+   without the disclosure marker is .summary-plain in patterns.css; a
+   color swatch on the demo site is .demo-swatch in site.css. */
+import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+
+    if (statSync(path).isDirectory()) return files(path);
+
+    return /\.(css|astro)$/.test(name) ? [path] : [];
+  });
+}
+
+const SOURCES = ["packages/css/src", "packages/astro/src", "site/src"].flatMap(
+  (d) => files(join(ROOT, d)),
+);
+
+const rel = (path: string): string =>
+  path.slice(ROOT.length).replaceAll("\\", "/");
+
+describe("pattern reuse", () => {
+  it("only .summary-plain hides a summary's disclosure marker", () => {
+    const hiding = SOURCES.filter((f) =>
+      readFileSync(f, "utf-8").includes("::-webkit-details-marker"),
+    ).map(rel);
+
+    expect(hiding).toEqual(["packages/css/src/patterns.css"]);
+  });
+
+  it("the demo site draws a color swatch with one rule", () => {
+    const rules = SOURCES.flatMap((f) =>
+      [...readFileSync(f, "utf-8").matchAll(/^\s*\.([\w-]*swatch)\s*\{/gm)].map(
+        (m) => `${rel(f)} .${m[1]}`,
+      ),
+    );
+
+    expect(rules).toEqual(["site/src/styles/site.css .demo-swatch"]);
+  });
+});

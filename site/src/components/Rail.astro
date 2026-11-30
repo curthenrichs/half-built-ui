@@ -8,15 +8,11 @@ import { SECTION_TOC } from "../data/sections";
 
 <aside class="site-rail" aria-label="Page tools">
   <details data-palette-editor class="site-knob">
-    <summary class="press-box press-box-accent press-box-accent-1">
-      <span
-        class="site-toolbar-swatch site-toolbar-swatch-1"
-        aria-hidden="true"
-      ></span>
-      <span
-        class="site-toolbar-swatch site-toolbar-swatch-2"
-        aria-hidden="true"
-      ></span>
+    <summary
+      class="summary-plain press-box press-box-accent press-box-accent-1"
+    >
+      <span class="demo-swatch site-toolbar-swatch-1" aria-hidden="true"></span>
+      <span class="demo-swatch site-toolbar-swatch-2" aria-hidden="true"></span>
       Palette
     </summary>
     <div class="site-toolbar-body">
@@ -65,7 +61,7 @@ import { SECTION_TOC } from "../data/sections";
           aria-live="polite"
         ></ul>
         <details class="site-toolbar-more">
-          <summary>Show details</summary>
+          <summary class="summary-plain">Show details</summary>
           <ul data-palette-detail class="site-toolbar-readouts"></ul>
         </details>
         <p class="site-toolbar-caption" id="palette-presets-label">Presets</p>
@@ -116,7 +112,7 @@ import { SECTION_TOC } from "../data/sections";
           </button>
         </div>
         <details class="site-toolbar-more">
-          <summary>Show CSS</summary>
+          <summary class="summary-plain">Show CSS</summary>
           <pre data-palette-css class="site-toolbar-css"></pre>
         </details>
       </div>

@@ -307,6 +307,17 @@
     padding: var(--frame-pad);
   }
 
+  /* Summary plain: a <summary> without the browser's disclosure marker,
+     for a summary that draws its own (the inline Toc, the footer's
+     collapsible groups, a press-box knob). */
+  .summary-plain {
+    list-style: none;
+  }
+
+  .summary-plain::-webkit-details-marker {
+    display: none;
+  }
+
   /* Caption: the quiet small line under an image, beside media text, or
      after a quote. Alignment and spacing are contextual. */
   .caption {

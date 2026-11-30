@@ -209,6 +209,9 @@ in scoped styles.
   `position: relative`.
 - `.rule-box`: a plain bordered box at frame padding (`Group.astro`;
   `Callout.astro`'s box under its own tint and label).
+- `.summary-plain`: a `<summary>` without the browser's disclosure
+  marker, for one that draws its own (the inline `Toc`, `Footer`'s
+  collapsible groups).
 - `.tint-overlay`: a positioned `::before` filling the element with
   `--tint-color` (default `--ink`) at `--tint-opacity` (default 0.1).
   `Callout.astro` sets its own tint color instead of reimplementing the
