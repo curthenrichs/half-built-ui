@@ -7,7 +7,7 @@
   /* The available space. buildPlateModal measures it at open and on
      every resize while open, and sets four lengths on the dialog:
      --pm-plate-w and --pm-plate-h, the plate's largest outer box (the
-     dialog less the zone's padding), and --pm-stage-w and --pm-stage-h,
+     dialog less its gutter and the zone's padding), and --pm-stage-w and --pm-stage-h,
      the plate's largest content box (less the plate's own padding and
      border too). Every consumer sizes its content against these, less
      only the controls it adds itself, so none carries its own guess of
@@ -20,14 +20,24 @@
      100vw includes it and leaked a horizontal scrollbar on narrow
      viewports (found 2026-08-23). overflow: auto is the UA default made
      explicit; overscroll-behavior keeps a touch scroll that reaches the
-     dialog's end from chaining to the page (phone report 2026-08-25). */
+     dialog's end from chaining to the page (phone report 2026-08-25).
+
+     The padding is the gutter: 2% of each window dimension stays clear
+     between the zone and the window's edges, the sides from the width
+     and the top and bottom from the height (owner, 2026-11-30). It is
+     outside the zone, so it applies the same at phone width, where the
+     zone loses its corners and steps to the phone padding. vw and vh
+     here, not percentages: a percentage padding resolves against the
+     width on both axes. The scrollbar vw counts is under half a pixel
+     at 2%. measureStage subtracts it. */
   .pm-dialog {
     width: 100%;
     height: 100%;
     max-width: 100%;
     max-height: 100%;
+    box-sizing: border-box;
     border: 0;
-    padding: 0;
+    padding: 2vh 2vw;
     margin: 0;
     background: transparent;
     overflow: auto;

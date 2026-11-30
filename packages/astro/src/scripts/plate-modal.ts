@@ -22,7 +22,7 @@ export interface PlateModalRefs {
 }
 
 /* The available space, in CSS px: the plate's largest outer box (the
-   dialog less the zone's padding) and its largest content box (less the
+   dialog less its own padding, the gutter, and the zone's padding) and its largest content box (less the
    plate's padding and border as well). Never negative. */
 export interface Stage {
   plateW: number;
@@ -38,17 +38,26 @@ export function measureStage(
 ): Stage {
   const win = dialog.ownerDocument.defaultView;
   const px = (v: string | undefined): number => Number.parseFloat(v ?? "") || 0;
+  const d = win?.getComputedStyle(dialog);
   const z = win?.getComputedStyle(zone);
   const p = win?.getComputedStyle(plate);
 
   const plateW = Math.max(
     0,
-    dialog.clientWidth - px(z?.paddingLeft) - px(z?.paddingRight),
+    dialog.clientWidth -
+      px(d?.paddingLeft) -
+      px(d?.paddingRight) -
+      px(z?.paddingLeft) -
+      px(z?.paddingRight),
   );
 
   const plateH = Math.max(
     0,
-    dialog.clientHeight - px(z?.paddingTop) - px(z?.paddingBottom),
+    dialog.clientHeight -
+      px(d?.paddingTop) -
+      px(d?.paddingBottom) -
+      px(z?.paddingTop) -
+      px(z?.paddingBottom),
   );
 
   const insetW =

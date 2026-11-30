@@ -159,6 +159,7 @@ describe("buildPlateModal", () => {
 
     Object.defineProperty(refs.dialog, "clientWidth", { value: 1000 });
     Object.defineProperty(refs.dialog, "clientHeight", { value: 800 });
+    refs.dialog.style.padding = "0";
     refs.zone.style.padding = "26px 30px";
     refs.plate.style.padding = "25px";
     refs.plate.style.borderStyle = "solid";
@@ -172,12 +173,32 @@ describe("buildPlateModal", () => {
     });
   });
 
+  /* The dialog's padding is the gutter kept clear between the zone and
+     the window's edges; clientWidth includes it, so it comes off too. */
+  it("measureStage subtracts the dialog's gutter before the zone's padding", () => {
+    const refs = buildPlateModal(document, { ariaLabel: "x" });
+
+    Object.defineProperty(refs.dialog, "clientWidth", { value: 1000 });
+    Object.defineProperty(refs.dialog, "clientHeight", { value: 800 });
+    refs.dialog.style.padding = "18px 29px";
+    refs.zone.style.padding = "26px 30px";
+    refs.plate.style.padding = "25px";
+
+    expect(measureStage(refs.dialog, refs.zone, refs.plate)).toEqual({
+      plateW: 882,
+      plateH: 712,
+      stageW: 832,
+      stageH: 662,
+    });
+  });
+
   it("open sets the available space on the dialog, and a resize while open updates it", () => {
     const refs = buildPlateModal(document, { ariaLabel: "x" });
     let width = 600;
 
     Object.defineProperty(refs.dialog, "clientWidth", { get: () => width });
     Object.defineProperty(refs.dialog, "clientHeight", { value: 400 });
+    refs.dialog.style.padding = "0";
     refs.open(null);
     expect(refs.dialog.style.getPropertyValue("--pm-stage-w")).toBe("600px");
     expect(refs.dialog.style.getPropertyValue("--pm-plate-h")).toBe("400px");

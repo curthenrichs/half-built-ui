@@ -160,9 +160,11 @@ Every plate modal sizes its content against one available space.
 `buildPlateModal` in `@half-built/astro` measures it when the modal
 opens and on every resize while it is open, and sets four lengths on
 the dialog: `--pm-plate-w` and `--pm-plate-h` (the plate's largest
-outer box, the window less the zone's padding) and `--pm-stage-w` and
-`--pm-stage-h` (its largest content box, less the plate's padding and
-border too). The lightbox's viewbox fills that space less its arrows,
+outer box, the window less the gutter and the zone's padding) and
+`--pm-stage-w` and `--pm-stage-h` (its largest content box, less the
+plate's padding and border too). The gutter is 2% of each window
+dimension, kept clear between the modal's frame and the window's
+edges. The lightbox's viewbox fills that space less its arrows,
 caption, and thumb strip; the player's square fits inside it; content a
 plate frame moves in fills it at the shape it had in the page. A
 consumer sizing its own modal content reads the same four lengths

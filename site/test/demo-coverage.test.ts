@@ -732,6 +732,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
     content: { w: number; h: number };
     zone: { w: number; h: number };
     dialog: { w: number; h: number };
+    gutter: boolean;
     scrolls: boolean;
   }
 
@@ -784,10 +785,31 @@ describe.skipIf(!enabled)("demo coverage", () => {
         return { w: r.width, h: r.height };
       };
 
+      /* The dialog's content box: the window less the scrollbar and
+         the gutter, the most the zone may fill. */
+      const ds = getComputedStyle(d);
+      const px = (v: string) => Number.parseFloat(v) || 0;
+      const dr = d.getBoundingClientRect();
+      const zr = z.getBoundingClientRect();
+      const left = dr.left + px(ds.paddingLeft);
+      const top = dr.top + px(ds.paddingTop);
+      const right = dr.left + d.clientWidth - px(ds.paddingRight);
+      const bottom = dr.top + d.clientHeight - px(ds.paddingBottom);
+
+      /* Owner, 2026-11-30: a gutter of 2% of each window dimension
+         stays clear between the zone and the window's edges. */
+      const gx = window.innerWidth * 0.02 - 1;
+      const gy = window.innerHeight * 0.02 - 1;
+
       return {
         content: box(c),
         zone: box(z),
-        dialog: { w: d.clientWidth, h: d.clientHeight },
+        dialog: { w: right - left, h: bottom - top },
+        gutter:
+          zr.left - dr.left >= gx &&
+          dr.left + d.clientWidth - zr.right >= gx &&
+          zr.top - dr.top >= gy &&
+          dr.top + d.clientHeight - zr.bottom >= gy,
         scrolls:
           d.scrollHeight > d.clientHeight + 1 ||
           d.scrollWidth > d.clientWidth + 1,
@@ -831,6 +853,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
         );
 
         seen[name] = {
+          gutter: o.gutter,
           scrolls: o.scrolls,
           fills: fills(o, 2),
           shape:
@@ -843,6 +866,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
       await p.close();
 
       const ok = {
+        gutter: true,
         scrolls: false,
         fills: true,
         shape: true,
@@ -866,11 +890,16 @@ describe.skipIf(!enabled)("demo coverage", () => {
       await p.close();
 
       expect({
+        gutter: gallery.gutter,
         scrolls: gallery.scrolls,
         fills: fills(gallery, 40),
-      }).toEqual({ scrolls: false, fills: true });
+      }).toEqual({ gutter: true, scrolls: false, fills: true });
 
-      expect(player.scrolls).toBe(false);
+      expect({ gutter: player.gutter, scrolls: player.scrolls }).toEqual({
+        gutter: true,
+        scrolls: false,
+      });
+
       expect(Math.abs(player.content.w - player.content.h)).toBeLessThan(1);
     });
   }
