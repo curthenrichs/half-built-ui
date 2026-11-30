@@ -5,8 +5,12 @@ name: Screen readers
 # Nightly and by hand only. Nothing calls this from ci.yml or
 # release.yml, and nothing depends on it: screen-reader runs on shared
 # runners flake, so a failure is a signal to read the spoken log, never
-# a gate on a push or a release. site/test/screen-readers.test.ts holds
-# that ruling. GitHub runs schedule and workflow_dispatch from the
+# a gate on a push or a release. NVDA is supported: its failure turns
+# the run red. VoiceOver is experimental: hosted macOS runners speak
+# live regions unreliably (the saved line was heard on one save in one
+# run and on none in the next, with the page right both times), so its
+# failure marks only its own job. site/test/screen-readers.test.ts
+# holds that ruling. GitHub runs schedule and workflow_dispatch from the
 # default branch's copy of this file.
 on:
   schedule:
@@ -25,17 +29,19 @@ jobs:
     name: ${{ matrix.reader }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    # A failed reader marks its job red and leaves the run green.
-    continue-on-error: true
+    # An experimental reader marks its job red and leaves the run green.
+    continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - reader: nvda
+            experimental: false
             os: windows-latest
             browser: chromium
             setup-flags: --ci
           - reader: voiceover
+            experimental: true
             os: macos-latest
             browser: webkit
             # --macos-record films a failed setup into ./recordings.

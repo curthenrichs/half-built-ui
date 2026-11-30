@@ -242,6 +242,13 @@ click-to-load only" rule once the demo really embedded YouTube.
   `--shadow-up` is `--shadow` cast upward for a bottom-docked band.
 - `ECOSYSTEM_CACHE_KEY` is exported so a consumer's cookies page can
   list the footer island's local-storage key by name.
+- Screen readers (owner, 2026-11-29): the nightly workflow supports
+  NVDA and treats VoiceOver as experimental. Seven trial runs showed
+  NVDA reliable once the flows drove the reader's own cursor, and
+  VoiceOver on hosted macOS runners speaking the cookies page's saved
+  line on one save in one run and on none in the next, with the page
+  right both times. VoiceOver failures mark only their own job; NVDA
+  failures turn the run red. Neither gates a push or a release.
 
 ## Consumers
 

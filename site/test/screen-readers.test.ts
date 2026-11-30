@@ -1,7 +1,9 @@
 /* The screen-reader workflow is non-blocking by ruling: it runs
-   nightly and by hand, and no push or release waits on it. These
-   checks keep it that way, and keep its Playwright runner on the
-   release the rest of the repo pins. */
+   nightly and by hand, and no push or release waits on it. NVDA is
+   supported, so its failure turns the nightly run red; VoiceOver is
+   experimental (hosted macOS runners speak live regions unreliably)
+   and fails quietly. These checks keep it that way, and keep its
+   Playwright runner on the release the rest of the repo pins. */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
@@ -15,7 +17,15 @@ const devDeps = (path: string): Record<string, string> =>
 
 interface Workflow {
   on: Record<string, unknown>;
-  jobs: Record<string, { "continue-on-error"?: boolean }>;
+  jobs: Record<
+    string,
+    {
+      "continue-on-error"?: string;
+      strategy: {
+        matrix: { include: { reader: string; experimental: boolean }[] };
+      };
+    }
+  >;
 }
 
 const SR = load(read(".github/workflows/screen-readers.yml")) as Workflow;
@@ -37,10 +47,18 @@ describe("screen-reader workflow", () => {
     }
   });
 
-  it("never fails the run", () => {
-    for (const job of Object.values(SR.jobs)) {
-      expect(job["continue-on-error"]).toBe(true);
-    }
+  it("lets only the experimental reader, VoiceOver, fail quietly", () => {
+    const { flows } = SR.jobs;
+
+    expect(flows["continue-on-error"]).toMatch(
+      /^\$\{\{ matrix\.experimental \}\}$/,
+    );
+
+    expect(
+      Object.fromEntries(
+        flows.strategy.matrix.include.map((r) => [r.reader, r.experimental]),
+      ),
+    ).toEqual({ nvda: false, voiceover: true });
   });
 
   it("pins @playwright/test to the workspace's playwright", () => {

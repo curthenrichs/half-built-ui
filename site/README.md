@@ -45,7 +45,10 @@ just the first. The flows live in `sr/` and run with `npm run
 test:sr`, which is kept out of `npm test` and `test:browser`. Every
 run uploads the spoken-phrase logs. It does not gate pushes or
 releases: hosted runners make screen-reader timing flaky, so a red
-night means reading the log, not a blocked release.
+night means reading the log, not a blocked release. NVDA is the
+supported reader, and its failure turns the night red. VoiceOver is
+experimental: the hosted macOS runners speak live regions unreliably,
+so its failure marks only its own job.
 
 ## Development
 
