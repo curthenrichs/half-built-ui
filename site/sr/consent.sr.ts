@@ -90,8 +90,12 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
      focusable element, yet the first Tab landed on the second in NVDA
      and the third in VoiceOver, because each reader moves the Tab start
      point its own way. act() presses what the reader is on, so it never
-     follows a link the reader did not speak. */
-  await nextUntil(screenReader, ["skip to cookie choices"]);
+     follows a link the reader did not speak. The reader starts on the
+     skip link, so it is the first thing a reader user hears. */
+  expect(
+    says(await screenReader.lastSpokenPhrase(), "skip to cookie choices"),
+  ).toBe(true);
+
   await screenReader.act();
   await expect(page.locator("[data-consent-banner]")).toBeFocused();
 
