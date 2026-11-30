@@ -5,6 +5,8 @@ interface Props {
   label: string;
   enlargeLabel?: string;
   cornerClass?: string;
+  plateClass?: string;
+  zoneClass?: string;
   class?: string;
 }
 
@@ -12,6 +14,8 @@ const {
   label,
   enlargeLabel = `Enlarge ${label}`,
   cornerClass,
+  plateClass,
+  zoneClass,
   class: className,
 } = Astro.props;
 ---
@@ -24,8 +28,14 @@ const {
     reassembling the pattern's classes, so none can drop a piece (the
     YouTube embed once lost the bracket rule and its band). label names
     the modal's plate; the default slot is the content. Inside a Gallery
-    the frame becomes a tile (patterns.css). */}
-<div class:list={["plate-frame", className]} data-plate-label={label}>
+    the frame becomes a tile (Gallery.astro). plateClass and zoneClass
+    go to the modal's plate and zone, for consumer sizing. */}
+<div
+  class:list={["plate-frame", className]}
+  data-plate-label={label}
+  data-plate-class={plateClass}
+  data-zone-class={zoneClass}
+>
   <div class="plate-frame-plate bracket-frame">
     <button
       type="button"

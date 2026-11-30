@@ -12,7 +12,8 @@
 
    After a choice the question swaps for the confirmation (role=status),
    which takes focus. It closes on the reader's next move: a pointer
-   down outside it, Escape, or its Hide button. Never on a timer (WCAG
+   down outside it, Tab moving focus out of it, Escape, or its Hide
+   button. Never on a timer (WCAG
    2.2.1). Escape and Hide hand focus to the main content; a click
    outside leaves focus where the reader put it.
 

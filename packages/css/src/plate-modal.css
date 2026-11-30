@@ -118,7 +118,9 @@
      available space at the shape it had inline: --pm-ratio is its
      width over height, measured at open. Media inside fills the
      content's width (patterns.css), so an image or a video is as large
-     as the window allows and never smaller than it was in the page. */
+     as the window allows. Content that fit the window inline is never
+     smaller here; content larger than the window allows (a 9:16 video
+     in a short window) shrinks to fit rather than scroll. */
   .pm-plate > [data-plate-frame-content] {
     width: min(var(--pm-stage-w), calc(var(--pm-stage-h) * var(--pm-ratio, 1)));
   }

@@ -119,7 +119,8 @@ which capped the view on large screens and, at phone width, could open
 content smaller than it was in the page. `buildPlateModal` now measures
 the space at open and on resize and sets it on the dialog; the lightbox
 fills it less its own controls, plate frame content (the video
-included) fills it at its inline shape, and the player keeps its square
+included) fills it at its inline shape (shrinking only content larger
+than the window allows, rather than scrolling), and the player keeps its square
 and its 640px cap inside it. Measured in script rather than written in
 container units, which are newer than the browser floor.
 

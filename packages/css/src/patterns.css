@@ -586,8 +586,6 @@
     cursor: pointer;
   }
 
-  /* The file picker's button is a press box at the field's type. */
-
   /* The file picker's button is the joined field's button on the
      other side: flush with the box's edge, a rule between it and the
      file name, the shaded press box's ground and the button type

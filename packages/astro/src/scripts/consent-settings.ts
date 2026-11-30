@@ -11,6 +11,7 @@ import {
   effectiveConsent,
   gpcOn,
   saveConsent,
+  watchConsentStorage,
   type ConsentOptions,
 } from "./consent";
 
@@ -69,22 +70,22 @@ export const mountConsentSettings: Island = (root): IslandHandle => {
 
     if (gpcLine) gpcLine.hidden = !gpcOn(nav);
 
-    /* Another tab's choice reaches this control even with no banner on
-       the page to relay it. */
-    const onStorage = (e: StorageEvent): void => {
-      if (e.key === null || e.key === storageKey) reflect();
-    };
+    /* Another tab's choice reaches the page even with no banner on it
+       to relay it: the watcher restamps and fires consentchange, which
+       reflect (below) and the YouTube spots both follow. */
+    const stopWatch = watchConsentStorage(doc, opts, () => {
+      /* reflect runs on the consentchange the stamp fires */
+    });
 
     reflect();
     form.hidden = false;
     form.addEventListener("submit", onSubmit);
     doc.addEventListener(CONSENT_EVENT, reflect);
-    win?.addEventListener("storage", onStorage);
 
     cleanups.push(() => {
       form.removeEventListener("submit", onSubmit);
       doc.removeEventListener(CONSENT_EVENT, reflect);
-      win?.removeEventListener("storage", onStorage);
+      stopWatch();
       release(form, "consent-settings");
     });
   }

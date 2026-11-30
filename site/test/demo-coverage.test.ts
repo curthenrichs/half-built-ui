@@ -563,8 +563,9 @@ describe.skipIf(!enabled)("demo coverage", () => {
   });
 
   /* Owner, 2026-11-29: the banner's buttons keep the uppercase button
-     type, at the system's medium button size. */
-  it("the consent banner's buttons are the medium button: same padding, size, weight and caps as Button", async () => {
+     type, at the system's medium button size. The cookies page's save
+     button is the same button. */
+  it("the consent buttons, on the banner and the cookies page, are the medium button: same padding, size, weight and caps as Button", async () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
 
     const p = await desktopPage(browser);
@@ -602,12 +603,29 @@ describe.skipIf(!enabled)("demo coverage", () => {
       };
     });
 
+    await p.goto(`${ORIGIN}/cookies/`, { waitUntil: "networkidle0" });
+
+    const save = await p.$eval(
+      "[data-consent-settings] button[type=submit]",
+      (el) => {
+        const cs = getComputedStyle(el);
+
+        return {
+          padding: cs.padding,
+          size: cs.fontSize,
+          weight: cs.fontWeight,
+          caps: cs.textTransform,
+        };
+      },
+    );
+
     await p.close();
 
     expect(looks.button).not.toBeNull();
     expect(looks.choices.length).toBe(3);
 
     for (const c of looks.choices) expect(c).toEqual(looks.button);
+    expect(save).toEqual(looks.button);
   });
 
   /* Owner, 2026-11-29: the video spots lost the plate frame's faded
@@ -699,10 +717,13 @@ describe.skipIf(!enabled)("demo coverage", () => {
      modal sizes against one available space, which plate-modal.ts
      measures at open: plate frame content (the video included) fills it
      at its own shape, the lightbox fills it less its own controls, and
-     the player stays square inside it. Nothing scrolls. */
+     the player stays square inside it. Nothing scrolls. Content only
+     comes out smaller than it was inline when it was larger than the
+     window allows, as a tall video in a short window is. */
   const WINDOWS = [
     [390, 664, true],
     [820, 1180, false],
+    [1280, 600, false],
     [1440, 900, false],
     [2560, 1440, false],
   ] as const;
@@ -792,7 +813,8 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
       for (const [name, frame] of [
         ["sample", ".demo-plate-frame"],
-        ["video", "#youtube-embed-demo > .yt-spot"],
+        ["video", "#youtube-embed-demo > .yt-spot:not(.yt-spot-tall)"],
+        ["tall", "#youtube-embed-demo > .yt-spot-tall"],
       ] as const) {
         const inline = await p.$eval(
           `${frame} [data-plate-frame-content]`,
@@ -813,7 +835,8 @@ describe.skipIf(!enabled)("demo coverage", () => {
           fills: fills(o, 2),
           shape:
             Math.abs(o.content.w / o.content.h - inline.w / inline.h) < 0.01,
-          neverSmaller: o.content.w >= inline.w - 1,
+          smallerOnlyWhenTheWindowIs:
+            o.content.w >= inline.w - 1 || fills(o, 2),
         };
       }
 
@@ -823,10 +846,10 @@ describe.skipIf(!enabled)("demo coverage", () => {
         scrolls: false,
         fills: true,
         shape: true,
-        neverSmaller: true,
+        smallerOnlyWhenTheWindowIs: true,
       };
 
-      expect(seen).toEqual({ sample: ok, video: ok });
+      expect(seen).toEqual({ sample: ok, video: ok, tall: ok });
     });
 
     it(`at ${String(w)}x${String(h)} the lightbox fills the window and the player stays square`, async () => {

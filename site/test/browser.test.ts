@@ -2504,12 +2504,17 @@ describe.skipIf(!enabled)("browser suite", () => {
       framePopped: !!document.querySelector(
         "#components .plate-frame.is-popped",
       ),
+      /* PlateFrame's plateClass and zoneClass reach the modal. */
+      plateClass: !!document.querySelector("dialog[open] .pm-plate.demo-plate"),
+      zoneClass: !!document.querySelector("dialog[open] .pm-zone.demo-zone"),
     }));
 
     expect(popped).toEqual({
       open: "Plate frame sample",
       inModal: true,
       framePopped: true,
+      plateClass: true,
+      zoneClass: true,
     });
 
     await p.keyboard.press("Escape");

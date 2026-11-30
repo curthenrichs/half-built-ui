@@ -459,7 +459,7 @@
       /* Rides above the consent banner while it shows. */
       bottom: calc(var(--floater-bottom) + var(--consent-h, 0px));
       left: var(--floater-side);
-      transition: bottom 0.2s ease;
+      transition: bottom var(--transition-dock);
     }
 
     /* Floating, the knob is a floater like scroll-to-top: the same

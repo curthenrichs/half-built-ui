@@ -1,5 +1,5 @@
 import { claim, release, type Island, type IslandHandle } from "./core/island";
-import { docOf } from "./core/dom";
+import { announce, docOf } from "./core/dom";
 
 /* Code island decorator: builds the header bar (filename/language label +
    copy button) above every fenced block in article content. Runs client-side
@@ -25,22 +25,18 @@ export const mountCodeIslands: Island<CodeIslandOptions> = (
 
   const doc = docOf(root);
 
-  /* timers holds the two pending setTimeout ids per button: the queued
-     status announcement and the label reset, one live each at most (a
-     second click before either fires overwrites its id, dropping the
-     earlier reference so it can no longer be cleared, which is why doCopy
-     clears each before replacing it). A plain mutable box, not a field on
-     the mounted entry, so both doCopy and destroy() close over the same
-     cells and destroy() can cancel both. */
+  /* timers holds the pending label reset per button, one live at most
+     (a second click before it fires would overwrite its id, dropping
+     the earlier reference so it could no longer be cleared, which is why
+     doCopy clears it before replacing it). A plain mutable box, not a
+     field on the mounted entry, so doCopy and destroy() close over the
+     same cell and destroy() can cancel it. */
   const mounted: {
     pre: Element;
     bar: HTMLDivElement;
     btn: HTMLButtonElement;
     onClick: () => void;
-    timers: {
-      announce: ReturnType<typeof setTimeout> | undefined;
-      reset: ReturnType<typeof setTimeout> | undefined;
-    };
+    timers: { reset: ReturnType<typeof setTimeout> | undefined };
   }[] = [];
 
   for (const pre of root.querySelectorAll(selector)) {
@@ -67,19 +63,14 @@ export const mountCodeIslands: Island<CodeIslandOptions> = (
     btn.type = "button";
     btn.textContent = copy.copy;
 
-    const timers: {
-      announce: ReturnType<typeof setTimeout> | undefined;
-      reset: ReturnType<typeof setTimeout> | undefined;
-    } = { announce: undefined, reset: undefined };
+    const timers: { reset: ReturnType<typeof setTimeout> | undefined } = {
+      reset: undefined,
+    };
 
+    /* The outcome goes to the status line through announce(), which
+       never empties it and still changes it when the same words repeat;
+       the reset puts back only the button's label. */
     const doCopy = async (): Promise<void> => {
-      /* Cleared synchronously, before the outcome is known, so a repeat
-         copy inside the reset window is a real DOM change rather than
-         the same string written over itself. Setting the outcome text
-         itself waits one tick (below) so the clear is its own observable
-         step; a live region that never changes never gets announced. */
-      status.textContent = "";
-
       let outcome: string;
 
       try {
@@ -91,17 +82,11 @@ export const mountCodeIslands: Island<CodeIslandOptions> = (
         outcome = copy.failed;
       }
 
-      clearTimeout(timers.announce);
-
-      timers.announce = setTimeout(() => {
-        status.textContent = outcome;
-      }, 0);
-
+      announce(status, outcome);
       clearTimeout(timers.reset);
 
       timers.reset = setTimeout(() => {
         btn.textContent = copy.copy;
-        status.textContent = "";
       }, resetMs);
     };
 
@@ -119,7 +104,6 @@ export const mountCodeIslands: Island<CodeIslandOptions> = (
     destroy(): void {
       for (const { pre, bar, btn, onClick, timers } of mounted) {
         btn.removeEventListener("click", onClick);
-        clearTimeout(timers.announce);
         clearTimeout(timers.reset);
         bar.remove();
         release(pre, "code");

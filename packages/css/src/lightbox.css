@@ -20,8 +20,20 @@
   .lb-dialog {
     --lb-gap: 16px;
     --lb-thumb: 44px;
-    --lb-caption: calc(12px + 14px + var(--font-size-xs) * 1.5);
-    --lb-strip: calc(var(--lb-thumb) + 12px + 8px);
+
+    /* The spacing the rules below use, named once so the reserved
+       heights read the same values. */
+    --lb-caption-above: 12px;
+    --lb-caption-below: 14px;
+    --lb-strip-above: 12px;
+    --lb-strip-ring: 4px;
+    --lb-caption: calc(
+      var(--lb-caption-above) + var(--lb-caption-below) + var(--font-size-xs) *
+        1.5
+    );
+    --lb-strip: calc(
+      var(--lb-thumb) + var(--lb-strip-above) + 2 * var(--lb-strip-ring)
+    );
     --lb-beside: calc(2 * (var(--icon-box) + var(--lb-gap)));
     --lb-below: calc(var(--lb-caption) + var(--lb-strip));
   }
@@ -91,7 +103,7 @@
     font-size: var(--font-size-xs);
     text-align: center;
     color: var(--ink);
-    margin: 12px 0 14px;
+    margin: var(--lb-caption-above) 0 var(--lb-caption-below);
 
     /* A long caption must not size the dialog: zero intrinsic width,
        then stretch to the width the viewbox establishes, wrapping
@@ -133,8 +145,8 @@
        rings (2px, offset 2px) need 4px of room all round; the top margin
        gives up the same 4px so the thumbs do not move (owner report
        2026-08-26: the ring read as a U). */
-    margin-top: 12px;
-    padding: 4px;
+    margin-top: var(--lb-strip-above);
+    padding: var(--lb-strip-ring);
   }
 
   .lb-thumb {
@@ -204,7 +216,12 @@
       --lb-below: calc(
         var(--lb-caption) + var(--lb-strip) + var(--lb-phone-bars)
       );
-      --lb-phone-bars: calc(10px + 7px + 2 * var(--font-size-xs) * 1.5);
+      --lb-bar-below: 10px;
+      --lb-foot-above: 6px;
+      --lb-phone-bars: calc(
+        var(--lb-bar-below) + var(--lb-foot-above) + var(--hairline-width) + 2 *
+          var(--font-size-xs) * 1.5
+      );
     }
 
     .lb-dialog[data-solo] {
@@ -220,7 +237,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: var(--lb-bar-below);
     }
 
     /* In flow on phones, no longer sharing the bottom rule: the label
@@ -237,7 +254,7 @@
       justify-content: space-between;
       gap: 14px;
       border-top: var(--hairline-width) solid var(--hairline);
-      padding-top: 6px;
+      padding-top: var(--lb-foot-above);
       font-size: var(--font-size-xs);
       letter-spacing: 0.1em;
     }

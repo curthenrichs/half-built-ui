@@ -163,10 +163,19 @@ describe("consent settings", () => {
     expect(line?.textContent).toBe("Your cookie settings were saved. ");
   });
 
-  it("a change in another tab re-checks the radio with no banner on the page", () => {
+  /* With no banner on the page, the settings control is the only thing
+     watching storage, so it restamps the page and fires consentchange:
+     the YouTube spots follow too. */
+  it("a change in another tab re-checks the radio and restamps the page with no banner on it", () => {
     document.querySelector("[data-consent-banner]")?.remove();
     handles.push(mountConsentSettings(document));
     expect(radio("essential").checked).toBe(true);
+
+    const heard: unknown[] = [];
+
+    document.addEventListener("consentchange", (e) => {
+      heard.push((e as CustomEvent<unknown>).detail);
+    });
 
     localStorage.setItem(
       KEY,
@@ -176,6 +185,8 @@ describe("consent settings", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
 
     expect(radio("all").checked).toBe(true);
+    expect(document.documentElement.dataset.consentState).toBe("all");
+    expect(heard).toEqual(["all"]);
   });
 
   it("submitting does not navigate", () => {

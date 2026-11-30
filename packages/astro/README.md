@@ -680,12 +680,12 @@ sets `aria-invalid="true"`.
 | `tickLabels` | `boolean` | `false` | For `range` only: numbers every tick from `min` to `max` (the input's own, default 0 and 100) in a scale under the slider. Needs `segments`. |
 | `minLabel` | `string` | none | For `range` only: a label under the start, with or without segments. |
 | `maxLabel` | `string` | none | For `range` only: a label under the end, with or without segments. |
-| `value` | input value | none | A text area's starting text, and any other control's value. |
+| `value` | input value | none | A text area's starting text, or an input's value. A select marks its choice with `selected` on an option. |
 | `class` | `string` | none | Extra class on the wrapper. |
 
 Every other attribute (`min`, `autocomplete`, `rows`, `style`...)
-passes through to the control. A select's options go in the default
-slot.
+passes through to the control; `style` is taken as a string. A
+select's options go in the default slot.
 
 ```astro
 <Field label="Email" name="email" type="email" hint="Used only for replies." />
@@ -845,8 +845,8 @@ controls). It renders hidden and appears only while the question is
 unanswered and the browser sends no Global Privacy Control. While it
 is open, a "Skip to cookie choices" link leads the tab order. After a
 choice the confirmation (`role="status"`) takes focus and closes on
-the reader's next move: a click outside, Escape, or its Hide button,
-never a timer. Any element with `data-consent-open` reopens the
+the reader's next move: a click outside, Tab moving focus out of it,
+Escape, or its Hide button, never a timer. Any element with `data-consent-open` reopens the
 question.
 
 ### ConsentSettings
@@ -1067,7 +1067,9 @@ The default slot is the step's text.
 | `class` | `string` | none | Extra class. |
 
 Any other attribute (`data-*`, `aria-*`, `id`, `disabled`) passes
-through. The default slot is the label.
+through. `disabled` only disables a `<button>`: a link has no disabled
+state, so a control that can be disabled leaves `href` off. The
+default slot is the label.
 
 ### Callout
 
@@ -1522,6 +1524,8 @@ a plain tile (`Gallery` owns that rule).
 | `label` | `string` | required | Names the plate in the modal (`data-plate-label`). |
 | `enlargeLabel` | `string` | `` `Enlarge ${label}` `` | The corner box's accessible name. |
 | `cornerClass` | `string` | none | Extra class on the corner box. |
+| `plateClass` | `string` | none | Extra classes on the modal's plate, for sizing (`data-plate-class`). |
+| `zoneClass` | `string` | none | Extra classes on the modal's zone, for sizing (`data-zone-class`). |
 | `class` | `string` | none | Extra class on the outer box. |
 
 The default slot is the framed content.
@@ -1554,8 +1558,10 @@ plate and zone for sizing. Needs `plate-modal.css`.
 
 At open the content's width over height in the page goes on it as
 `--pm-ratio`, and `plate-modal.css` makes it as large as the window
-allows at that shape: an image or a video enlarges, keeps its aspect
-ratio, and never comes out smaller than it was inline. The property
+allows at that shape: an image or a video enlarges and keeps its
+aspect ratio. Content that fit the window inline never comes out
+smaller; content larger than the window allows (a 9:16 video in a
+short window) shrinks to fit, so the dialog never scrolls. The property
 comes off when the content goes back.
 
 ### Image loading state

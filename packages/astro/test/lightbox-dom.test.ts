@@ -279,6 +279,16 @@ describe("gallery sets", () => {
     ).toBe(true);
   });
 
+  /* The counter is a live region, so it is written through announce()
+     (core/dom.ts): reopening at the same plate still changes it, and it
+     is never emptied on the way. */
+  it("reopening at the same plate still changes the counter", () => {
+    const d = dialog();
+    d.close();
+    openViaClick(".gallery-plates a.lightbox-link");
+    expect(d.querySelector(".lb-counter")?.textContent).toBe("01 / 03 ");
+  });
+
   it("next advances with wrap-around and updates caption + active thumb", () => {
     const d = dialog();
     const next = d.querySelector<HTMLButtonElement>(".lb-next");

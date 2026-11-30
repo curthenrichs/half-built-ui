@@ -321,7 +321,9 @@ in scoped styles.
   `[data-plate-frame-content]` fills the content's width at its own
   shape, inline and in the modal, so the consumer writes no sizing. In
   the modal the content fills the available space (above) at the shape
-  it had in the page, so it is never smaller than it was there. The
+  it had in the page. Content that fit the window inline is never
+  smaller there; content larger than the window allows shrinks to fit.
+  The
   corner box opens the full
   view through `mountPlateFrames` in `@half-built/astro`, which
   moves the frame's `[data-plate-frame-content]` element into the plate
