@@ -1,7 +1,8 @@
 /* Pieces that used to be hand-copied in several places, pinned to their
    one home (owner, 2026-11-29: use existing patterns whole). A summary
    without the disclosure marker is .summary-plain in patterns.css; a
-   color swatch on the demo site is .demo-swatch in site.css. */
+   color swatch on the demo site is .demo-swatch in site.css, and its
+   quiet underlined summary is .demo-quiet-summary there. */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -33,6 +34,20 @@ describe("pattern reuse", () => {
     ).map(rel);
 
     expect(hiding).toEqual(["packages/css/src/patterns.css"]);
+  });
+
+  it("one rule draws the quiet underlined summary", () => {
+    const rules = SOURCES.flatMap((f) =>
+      [...readFileSync(f, "utf-8").matchAll(/^\s*([^{}\n]+)\{([^}]*)\}/gm)]
+        .filter(
+          (m) =>
+            m[1].includes("summary") &&
+            /text-decoration:\s*underline/.test(m[2]),
+        )
+        .map((m) => `${rel(f)} ${m[1].trim()}`),
+    );
+
+    expect(rules).toEqual(["site/src/styles/site.css .demo-quiet-summary"]);
   });
 
   it("the demo site draws a color swatch with one rule", () => {

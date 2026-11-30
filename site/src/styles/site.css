@@ -372,8 +372,12 @@
     white-space: nowrap;
   }
 
-  .site-toolbar-more summary {
+  /* A quiet disclosure: an underlined small summary instead of a marker
+     triangle, so it reads as a control and not a list item (the
+     palette panel's details and the demo's import blocks). */
+  .demo-quiet-summary {
     cursor: pointer;
+    width: fit-content;
     font-size: var(--font-size-sm);
     text-decoration: underline;
     text-underline-offset: 3px;
