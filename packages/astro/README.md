@@ -1265,10 +1265,9 @@ play button's accessible name is that plus the video title. It mounts
 the plate frame inside each spot itself. Plate frames are claimed per
 frame, so a site-wide `mountPlateFrames(document)` can run beside it.
 
-The box's shape rides `--yt-aspect` and `--yt-ratio` inline; the
-tooling html-validate preset allows both, and a consumer keeping a
-local copy of `htmlvalidate.json` must add them to its
-`no-inline-style` allowlist. See the full list in the
+The box's shape rides `--yt-aspect` inline; the tooling html-validate
+preset allows it, and a consumer keeping a local copy of
+`htmlvalidate.json` must add it to its `no-inline-style` allowlist. See the full list in the
 @half-built/tooling README.
 
 ## Islands
@@ -1423,7 +1422,12 @@ mountLightbox(document);
 | `homeAction` | `"Reset view to fit"` | That box's accessible name. |
 | `image` | `(i, n) => "Image i of n"` | Each thumbnail's accessible name. |
 
-The image opens at fit: contained in the window, very tall images fit
+The viewbox fills the window: the plate modal's available space (see
+the css README) less the arrows, the caption, and the thumb strip; a
+lone image has no arrows or strip and takes that room too. A caption
+longer than one line scrolls the dialog a little.
+
+The image opens at fit: contained in the viewbox, very tall images fit
 to width, and small images never scale past 100%. The wheel or a
 trackpad zooms under the pointer in proportion to the scroll; a
 sideways scroll does nothing. `+` and `-` step the zoom, `0` returns
@@ -1547,6 +1551,12 @@ embed island mounts its own spots) is harmless. Per frame, optional:
 `data-plate-label` names the dialog (default "Enlarged view");
 `data-plate-class` and `data-zone-class` add classes to the modal's
 plate and zone for sizing. Needs `plate-modal.css`.
+
+At open the content's width over height in the page goes on it as
+`--pm-ratio`, and `plate-modal.css` makes it as large as the window
+allows at that shape: an image or a video enlarges, keeps its aspect
+ratio, and never comes out smaller than it was inline. The property
+comes off when the content goes back.
 
 ### Image loading state
 
@@ -1750,7 +1760,7 @@ internal: they can change or disappear in any release, minor and patch
 included, and are not covered by semver. They are
 `scripts/core/*`, `scripts/path-player-math.ts`,
 `scripts/path-player-paint.ts`, and `scripts/plate-modal.ts`
-(`buildPlateModal` and `PlateModalRefs`). Two parts of `scripts/core/`
+(`buildPlateModal`, `PlateModalRefs`, `measureStage`, and `Stage`). Two parts of `scripts/core/`
 are public because the components' props need them:
 `scripts/core/badges.ts` (`Badge`, `GENAI_BADGE`, `DEMO_BADGE`,
 `GUEST_BADGE`) and, from `scripts/core/icons.ts`, the `IconName` type
@@ -1761,7 +1771,7 @@ and the `ICON_*` strings.
 Some components set inline styles: `Meter` (`--meter-fill`,
 `--meter-segments`), `Field` with `segments` (`--range-segments`),
 `Meter` and `Field` scale labels (`--scale-at`),
-`YouTubeEmbed` (`--yt-aspect`, `--yt-ratio`), `Gallery`
+`YouTubeEmbed` (`--yt-aspect`), `Gallery`
 (`--gallery-cols`), `Spacer` (`height`), `CategoryCard`
 (`background-image`), `Palette` (`background-color`), and `PostCard`
 with `heroPosition` (`object-position`). The tooling html-validate

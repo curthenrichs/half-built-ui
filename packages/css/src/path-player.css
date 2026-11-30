@@ -11,15 +11,23 @@
      flow layout below 768px. */
   @media (--bp-phone-up) {
     .pp-plate {
-      width: min(88vw, 1100px);
+      width: min(var(--pm-plate-w), 1100px);
     }
   }
 
-  /* Square (owner call 2026-08-25). The 55vh term keeps the square plus
-     the plate's ~260px of chrome inside any window 580px or taller. */
+  /* Square (owner call 2026-08-25), as large as the plate modal's
+     available space (plate-modal.css) allows, up to 640px. --pp-chrome
+     is the rest of the plate's content under the square (track strip,
+     caption, transport). */
   .pp-viewbox {
+    --pp-chrome: 200px;
+
     position: relative;
-    width: min(72vw, 55vh, 640px);
+    width: min(
+      var(--pm-stage-w),
+      calc(var(--pm-stage-h) - var(--pp-chrome)),
+      640px
+    );
     margin-inline: auto;
     aspect-ratio: 1;
     border: var(--stroke) solid var(--rule);
@@ -120,13 +128,11 @@
   }
 
   @media (--bp-phone) {
-    /* Still square; 45vh keeps it plus ~350px of chrome inside a 664px
-       viewport (299px there, the 86vw cap of 335px on taller phones).
-       min() against 100% caps against the plate so viewbox + chrome
-       can never outgrow the visible width (86vw alone overflowed at
-       390px). */
+    /* Still square; the phone flow puts more of the plate under it. */
     .pp-viewbox {
-      width: min(86vw, 100%, 45vh);
+      --pp-chrome: 264px;
+
+      width: min(var(--pm-stage-w), calc(var(--pm-stage-h) - var(--pp-chrome)));
     }
 
     /* Narrow plates: the straddling transport and readout would collide

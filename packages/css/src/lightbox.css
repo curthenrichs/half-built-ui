@@ -11,10 +11,30 @@
     cursor: zoom-in;
   }
 
+  /* The viewbox fills the plate modal's available space (--pm-stage-w
+     and --pm-stage-h, plate-modal.css) less what the lightbox adds
+     around it: the arrows and their gaps beside it, the caption under
+     it, and the thumb strip under the plate. A solo image (data-solo,
+     lightbox.ts) has no arrows and no strip, so it takes that room
+     too. A caption longer than one line scrolls the dialog a little. */
+  .lb-dialog {
+    --lb-gap: 16px;
+    --lb-thumb: 44px;
+    --lb-caption: calc(12px + 14px + var(--font-size-xs) * 1.5);
+    --lb-strip: calc(var(--lb-thumb) + 12px + 8px);
+    --lb-beside: calc(2 * (var(--icon-box) + var(--lb-gap)));
+    --lb-below: calc(var(--lb-caption) + var(--lb-strip));
+  }
+
+  .lb-dialog[data-solo] {
+    --lb-beside: 0px;
+    --lb-below: var(--lb-caption);
+  }
+
   .lb-main {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: var(--lb-gap);
   }
 
   /* Arrows: ink on filled white squares (mockup v3 decision). .icon-box
@@ -31,15 +51,15 @@
     display: contents;
   }
 
-  /* Normalized viewbox: constant viewport-derived size; fine-grid mat
-     centered behind the image (also the ground under transparent
+  /* Viewbox: the available space less the lightbox's own controls
+     (above); fine-grid mat centered behind the image (also the ground under transparent
      PNG/SVG). touch-action off: the script owns pan/pinch. */
   .lb-viewbox {
     position: relative;
     overflow: hidden;
     border: var(--stroke) solid var(--rule);
-    width: min(70vw, 990px);
-    height: min(66vh, 740px);
+    width: calc(var(--pm-stage-w) - var(--lb-beside));
+    height: calc(var(--pm-stage-h) - var(--lb-below));
     background-image:
       linear-gradient(to right, var(--mat-line) 1px, transparent 1px),
       linear-gradient(to bottom, var(--mat-line) 1px, transparent 1px);
@@ -119,8 +139,8 @@
 
   .lb-thumb {
     flex: 0 0 auto;
-    width: 44px;
-    height: 44px;
+    width: var(--lb-thumb);
+    height: var(--lb-thumb);
     padding: 0;
     border: var(--stroke) solid var(--on-ink);
     background: none;
@@ -177,9 +197,22 @@
       width: 100%;
     }
 
+    /* No arrows; the header row and the instrument bar join the
+       caption and the strip under the box. */
+    .lb-dialog {
+      --lb-beside: 0px;
+      --lb-below: calc(
+        var(--lb-caption) + var(--lb-strip) + var(--lb-phone-bars)
+      );
+      --lb-phone-bars: calc(10px + 7px + 2 * var(--font-size-xs) * 1.5);
+    }
+
+    .lb-dialog[data-solo] {
+      --lb-below: calc(var(--lb-caption) + var(--lb-phone-bars));
+    }
+
     .lb-viewbox {
-      width: min(86vw, 100%);
-      height: 52vh;
+      width: calc(var(--pm-stage-w) - var(--lb-beside));
       margin-inline: auto;
     }
 

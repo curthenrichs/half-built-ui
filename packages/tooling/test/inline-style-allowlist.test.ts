@@ -111,7 +111,6 @@ describe("html-validate no-inline-style allowlist", () => {
       "--meter-segments",
       "--range-segments",
       "--yt-aspect",
-      "--yt-ratio",
     ]) {
       expect(emitted.has(known), known).toBe(true);
     }

@@ -694,6 +694,164 @@ describe.skipIf(!enabled)("demo coverage", () => {
     });
   });
 
+  /* Owner, 2026-11-29: the enlarged view was capped on large screens,
+     and on small ones opening it could shrink the thing. Every plate
+     modal sizes against one available space, which plate-modal.ts
+     measures at open: plate frame content (the video included) fills it
+     at its own shape, the lightbox fills it less its own controls, and
+     the player stays square inside it. Nothing scrolls. */
+  const WINDOWS = [
+    [390, 664, true],
+    [820, 1180, false],
+    [1440, 900, false],
+    [2560, 1440, false],
+  ] as const;
+
+  interface Opened {
+    content: { w: number; h: number };
+    zone: { w: number; h: number };
+    dialog: { w: number; h: number };
+    scrolls: boolean;
+  }
+
+  async function windowPage(w: number, h: number, phone: boolean) {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const p = phone
+      ? await phonePage(browser, w, h)
+      : await desktopPage(browser, w, h);
+
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+
+        localStorage.setItem(
+          "hbui-consent",
+          JSON.stringify({ choice: "essential", version: 1, date: "x" }),
+        );
+      } catch {
+        /* storage unavailable */
+      }
+    });
+
+    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+    return p;
+  }
+
+  async function enlarge(
+    p: Page,
+    opener: string,
+    content: string,
+  ): Promise<Opened> {
+    await p.$eval(opener, (el) => {
+      el.scrollIntoView({ behavior: "instant", block: "center" });
+      (el as HTMLElement).click();
+    });
+
+    await p.waitForSelector(".pm-dialog[open]");
+    await new Promise((r) => setTimeout(r, 300));
+
+    const opened = await p.evaluate((sel) => {
+      const d = document.querySelector(".pm-dialog[open]");
+      const z = d?.querySelector(".pm-zone");
+      const c = d?.querySelector(sel);
+
+      if (!d || !z || !c) return null;
+
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      };
+
+      return {
+        content: box(c),
+        zone: box(z),
+        dialog: { w: d.clientWidth, h: d.clientHeight },
+        scrolls:
+          d.scrollHeight > d.clientHeight + 1 ||
+          d.scrollWidth > d.clientWidth + 1,
+      };
+    }, content);
+
+    await p.keyboard.press("Escape");
+    await p.waitForSelector(".pm-dialog[open]", { hidden: true });
+
+    if (!opened) throw new Error(`nothing opened from ${opener}`);
+    return opened;
+  }
+
+  /* The zone (plate plus its padding) reaches the window's edges on one
+     axis, within slack. */
+  const fills = (o: Opened, slack: number): boolean =>
+    o.zone.w >= o.dialog.w - slack || o.zone.h >= o.dialog.h - slack;
+
+  for (const [w, h, phone] of WINDOWS) {
+    it(`at ${String(w)}x${String(h)} plate frame content and the video enlarge to fill the window at their own shape`, async () => {
+      const p = await windowPage(w, h, phone);
+      const seen: Record<string, unknown> = {};
+
+      for (const [name, frame] of [
+        ["sample", ".demo-plate-frame"],
+        ["video", "#youtube-embed-demo > .yt-spot"],
+      ] as const) {
+        const inline = await p.$eval(
+          `${frame} [data-plate-frame-content]`,
+          (el) => {
+            const r = el.getBoundingClientRect();
+            return { w: r.width, h: r.height };
+          },
+        );
+
+        const o = await enlarge(
+          p,
+          `${frame} .plate-frame-corner`,
+          "[data-plate-frame-content]",
+        );
+
+        seen[name] = {
+          scrolls: o.scrolls,
+          fills: fills(o, 2),
+          shape:
+            Math.abs(o.content.w / o.content.h - inline.w / inline.h) < 0.01,
+          neverSmaller: o.content.w >= inline.w - 1,
+        };
+      }
+
+      await p.close();
+
+      const ok = {
+        scrolls: false,
+        fills: true,
+        shape: true,
+        neverSmaller: true,
+      };
+
+      expect(seen).toEqual({ sample: ok, video: ok });
+    });
+
+    it(`at ${String(w)}x${String(h)} the lightbox fills the window and the player stays square`, async () => {
+      const p = await windowPage(w, h, phone);
+
+      const gallery = await enlarge(
+        p,
+        ".gallery-plates a.lightbox-link",
+        ".lb-viewbox",
+      );
+
+      const player = await enlarge(p, ".demo-path-player", ".pp-viewbox");
+
+      await p.close();
+
+      expect({
+        scrolls: gallery.scrolls,
+        fills: fills(gallery, 40),
+      }).toEqual({ scrolls: false, fills: true });
+
+      expect(player.scrolls).toBe(false);
+      expect(Math.abs(player.content.w - player.content.h)).toBeLessThan(1);
+    });
+  }
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 

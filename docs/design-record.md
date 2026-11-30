@@ -111,6 +111,18 @@ the DOM after its fade so no finished image keeps hidden text or running
 animations. The lightbox shows the label whenever its current item has
 not loaded; its swap to the full original stays silent.
 
+The plate modals size against one available space (owner, 2026-11-29).
+The lightbox (fixed at 70% of the window width, max 990px, by 66% of
+the height, max 740px, from the mockup session), the player, the video,
+and plate frame content each carried their own guess of the window,
+which capped the view on large screens and, at phone width, could open
+content smaller than it was in the page. `buildPlateModal` now measures
+the space at open and on resize and sets it on the dialog; the lightbox
+fills it less its own controls, plate frame content (the video
+included) fills it at its inline shape, and the player keeps its square
+and its 640px cap inside it. Measured in script rather than written in
+container units, which are newer than the browser floor.
+
 ## Tokens and CSS
 
 - Components read roles, never primitives. That split is what makes the

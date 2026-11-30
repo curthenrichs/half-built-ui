@@ -130,6 +130,13 @@
     --plate-pad: 26px 30px;
     --plate-pad-phone: 16px 9px;
 
+    /* The plate frame's four accent corner strokes, inline and in the
+       modal. */
+    --corner-size: 22px;
+
+    /* The square icon box (close, enlarge, the lightbox arrows). */
+    --icon-box: 30px;
+
     /* The blur behind a modal's veil. */
     --veil-blur: 7px;
 

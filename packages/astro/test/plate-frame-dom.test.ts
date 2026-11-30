@@ -136,4 +136,21 @@ describe("mountPlateFrames", () => {
     expect(document.querySelector("dialog")).toBeNull();
     handle = mountPlateFrames(document);
   });
+
+  /* The modal fills its space at the content's inline shape. */
+  it("puts the content's inline shape on it at open and takes it off on close", () => {
+    const content = q("[data-plate-frame-content]", HTMLElement);
+
+    content.getBoundingClientRect = () =>
+      ({ width: 320, height: 180, top: 0, left: 0 }) as DOMRect;
+
+    q(".plate-frame-corner", HTMLButtonElement).click();
+
+    expect(Number(content.style.getPropertyValue("--pm-ratio"))).toBeCloseTo(
+      16 / 9,
+    );
+
+    q(".pm-close", HTMLButtonElement).click();
+    expect(content.style.getPropertyValue("--pm-ratio")).toBe("");
+  });
 });

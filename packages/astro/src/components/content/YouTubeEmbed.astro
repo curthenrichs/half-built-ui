@@ -77,11 +77,8 @@ const tall = ratioH > ratioW;
     enlargeLabel={`${enlargeLabel} ${title}`}
     cornerClass="yt-corner"
   >
-    <div
-      class="yt-frame"
-      style={`--yt-aspect: ${ratio}; --yt-ratio: ${String(ratioW / ratioH)}`}
-    >
-      <div class="yt-house">
+    <div class="yt-frame" style={`--yt-aspect: ${ratio}`}>
+      <div class="yt-house rule-box">
         {house ? (
           <SmartImage
             src={house}
@@ -129,13 +126,6 @@ const tall = ratioH > ratioW;
     aspect-ratio: var(--yt-aspect, 16 / 9);
     overflow: hidden;
     background: var(--well);
-  }
-
-  /* On the plate modal nothing else gives the box a width (its contents
-     are absolutely positioned), so it takes the largest size that fits
-     the window at its own ratio. */
-  .pm-plate .yt-frame {
-    width: min(88vw, 1100px, calc(80vh * var(--yt-ratio, 1.7778)));
   }
 
   .yt-house {

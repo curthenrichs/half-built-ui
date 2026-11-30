@@ -156,6 +156,18 @@ can be imported in whichever order a consumer needs. Unsublayered
 `components` rules (prose, code, the popout, the TOC) rank above all three
 sublayers, which is fine since they never target modal elements.
 
+Every plate modal sizes its content against one available space.
+`buildPlateModal` in `@half-built/astro` measures it when the modal
+opens and on every resize while it is open, and sets four lengths on
+the dialog: `--pm-plate-w` and `--pm-plate-h` (the plate's largest
+outer box, the window less the zone's padding) and `--pm-stage-w` and
+`--pm-stage-h` (its largest content box, less the plate's padding and
+border too). The lightbox's viewbox fills that space less its arrows,
+caption, and thumb strip; the player's square fits inside it; content a
+plate frame moves in fills it at the shape it had in the page. A
+consumer sizing its own modal content reads the same four lengths
+rather than writing `vw` or `vh`.
+
 ### Patterns
 
 Each pattern is defined exactly once, in `patterns.css`. A component
@@ -297,14 +309,20 @@ in scoped styles.
 
 - `.plate-frame` (with `.plate-frame-plate` and `.plate-frame-corner`):
   the plate modal's frame inline. The outer box takes the modal zone's
-  padding and paints the four 22px `--accent-1` corner strokes from its
-  own background, so the markup carries no corner elements. The plate
+  padding and paints the four `--accent-1` corner strokes
+  (`--corner-size`) from its own background, so the markup carries no corner elements. The plate
   inside wears the modal plate's `--surface` and `--shadow`; compose
   `.bracket-frame` on it for the modal's rules. An `.icon-box` with
   `.plate-frame-corner` straddles the plate's top-right corner where
   the modal's close box sits. At phone width the corners drop and the
-  box moves inside the plate, as in the modal. The values mirror
-  `plate-modal.css` and change with it. The corner box opens the full
+  box moves inside the plate, as in the modal. Frame and modal read the
+  same tokens (`--plate-pad`, `--corner-size`, `--corner-straddle`).
+  An `img`, `svg`, `video`, or `canvas` directly in
+  `[data-plate-frame-content]` fills the content's width at its own
+  shape, inline and in the modal, so the consumer writes no sizing. In
+  the modal the content fills the available space (above) at the shape
+  it had in the page, so it is never smaller than it was there. The
+  corner box opens the full
   view through `mountPlateFrames` in `@half-built/astro`, which
   moves the frame's `[data-plate-frame-content]` element into the plate
   modal and sets `.is-popped` on the frame (hiding its corner box) until

@@ -667,6 +667,7 @@ export const mountLightbox: Island<LightboxOptions> = (
     r.nextBtn.hidden = solo;
     r.thumbs.hidden = solo;
     if (!solo) buildThumbs(r);
+    r.dialog.toggleAttribute("data-solo", solo);
     r.pmOpen(link);
     const rect = r.viewbox.getBoundingClientRect();
     boxW = rect.width || FALLBACK_BOX.w;

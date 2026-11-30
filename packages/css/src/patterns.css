@@ -77,8 +77,8 @@
 
   /* Icon box: 30x30 bordered interactive square (social icons, magnifier). */
   .icon-box {
-    width: 30px;
-    height: 30px;
+    width: var(--icon-box);
+    height: var(--icon-box);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -828,14 +828,15 @@
   }
 
   /* Plate frame: the plate modal's frame inline (0.15.0). The outer box
-     is the modal's zone (.pm-zone's padding) and paints the four 22px
+     is the modal's zone (.pm-zone's padding) and paints the four
      accent corner strokes as eight solid gradient layers, so the
      consumer adds no corner elements; forced colors may drop the
      strokes, and the content is untouched either way. The plate inside
      is .pm-plate's surface and shadow, and an .icon-box carrying
      .plate-frame-corner straddles the plate's top-right corner at
-     .pm-close's offsets. These values mirror plate-modal.css and must
-     stay in step with it, phone rule included. */
+     .pm-close's offsets. Frame and modal read the same tokens
+     (--plate-pad, --corner-size, --corner-straddle), and the phone rule
+     below matches the modal's. */
   .plate-frame {
     position: relative;
     padding: var(--plate-pad);
@@ -861,14 +862,14 @@
       right bottom,
       right bottom;
     background-size:
-      22px var(--stroke),
-      var(--stroke) 22px,
-      22px var(--stroke),
-      var(--stroke) 22px,
-      22px var(--stroke),
-      var(--stroke) 22px,
-      22px var(--stroke),
-      var(--stroke) 22px;
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size),
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size),
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size),
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size);
   }
 
   .plate-frame-plate {
@@ -902,6 +903,15 @@
     .plate-frame-corner {
       right: 16px;
     }
+  }
+
+  /* Media in a plate frame fills the frame's width at its own shape,
+     inline and in the plate modal (where plate-modal.css sizes the
+     content element), so a consumer writes no sizing of its own. */
+  [data-plate-frame-content] > :is(img, svg, video, canvas) {
+    display: block;
+    width: 100%;
+    height: auto;
   }
 
   /* Image loading state (mountImageLoading in @half-built/astro). The
