@@ -292,6 +292,12 @@ From `@half-built/tooling/test-kit/helpers.ts`:
 - `polyfillDialog()`: fills in `HTMLDialogElement.prototype.showModal`,
   `.show`, and `.close` where jsdom has not implemented them, so a suite
   exercises the component's logic rather than jsdom's gaps.
+- `stubResizeObserver()`: stubs the `ResizeObserver` jsdom lacks with
+  one you drive by hand. `observe()` calls the callback once, as a real
+  observer does when it starts watching, and `disconnect()` stops it.
+  The returned `fire()` calls every observer still watching, as a size
+  change would, and `observing()` counts them. Undo with
+  `vi.unstubAllGlobals()`.
 - `recordingContext()`: returns a `RecordingContext` whose `ctx` is a
   fake 2D canvas context recording every draw call (with the style
   fields in effect at call time) into `calls`, and whose `ops(op)`

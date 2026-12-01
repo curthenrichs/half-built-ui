@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 /* DOM tests for the shared plate-modal chrome, in the manner of
    lightbox-dom.test.ts. */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { buildPlateModal, measureStage } from "../src/scripts/plate-modal";
-import { polyfillDialog } from "../../tooling/src/test-kit/helpers";
+import {
+  polyfillDialog,
+  stubResizeObserver,
+} from "../../tooling/src/test-kit/helpers";
 
 describe("buildPlateModal", () => {
   beforeEach(() => {
@@ -211,5 +214,99 @@ describe("buildPlateModal", () => {
     width = 300;
     window.dispatchEvent(new Event("resize"));
     expect(refs.dialog.style.getPropertyValue("--pm-stage-w")).toBe("900px");
+  });
+
+  describe("when the dialog itself changes size", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /* A dialog whose content box the test controls: clientWidth reads
+       `size.width`, the paddings are zero, so the stage equals it. */
+    const sized = () => {
+      const refs = buildPlateModal(document, { ariaLabel: "x" });
+      const size = { width: 600 };
+
+      Object.defineProperty(refs.dialog, "clientWidth", {
+        get: () => size.width,
+      });
+
+      Object.defineProperty(refs.dialog, "clientHeight", { value: 400 });
+      refs.dialog.style.padding = "0";
+      const stageW = () => refs.dialog.style.getPropertyValue("--pm-stage-w");
+      return { refs, size, stageW };
+    };
+
+    it("a dialog resize while open re-stages and tells subscribers", () => {
+      const ro = stubResizeObserver();
+      const { refs, size, stageW } = sized();
+      const seen: string[] = [];
+
+      refs.onStage(() => {
+        seen.push(stageW());
+      });
+
+      refs.open(null);
+      seen.length = 0;
+      size.width = 585;
+      ro.fire();
+      expect(seen).toEqual(["585px"]);
+    });
+
+    it("after close nothing re-stages; a reopen observes again", () => {
+      const ro = stubResizeObserver();
+      const { refs, size, stageW } = sized();
+      refs.open(null);
+      refs.close();
+      expect(ro.observing()).toBe(0);
+
+      size.width = 300;
+      ro.fire();
+      window.dispatchEvent(new Event("resize"));
+      expect(stageW()).toBe("600px");
+
+      refs.open(null);
+      expect(ro.observing()).toBe(1);
+      size.width = 500;
+      ro.fire();
+      expect(stageW()).toBe("500px");
+    });
+
+    it("unsubscribe stops one subscriber, even mid-notify, and the rest still run", () => {
+      const ro = stubResizeObserver();
+      const { refs } = sized();
+      const calls = { a: 0, b: 0 };
+
+      const offA = refs.onStage(() => {
+        calls.a += 1;
+        offA();
+      });
+
+      refs.onStage(() => {
+        calls.b += 1;
+      });
+
+      /* The observer's first call, at open, is the round in which a
+         unsubscribes; b still runs in it, then in both later rounds. */
+      refs.open(null);
+      ro.fire();
+      ro.fire();
+      expect(calls).toEqual({ a: 1, b: 3 });
+    });
+
+    it("without ResizeObserver a window resize still re-stages and tells subscribers", () => {
+      vi.stubGlobal("ResizeObserver", undefined);
+      const { refs, size, stageW } = sized();
+      let calls = 0;
+
+      refs.onStage(() => {
+        calls += 1;
+      });
+
+      refs.open(null);
+      size.width = 700;
+      window.dispatchEvent(new Event("resize"));
+      expect({ calls, stage: stageW() }).toEqual({ calls: 1, stage: "700px" });
+    });
   });
 });

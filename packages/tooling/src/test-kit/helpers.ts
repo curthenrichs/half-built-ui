@@ -57,6 +57,50 @@ export function polyfillDialog(): void {
   }
 }
 
+/* A ResizeObserver jsdom lacks, driven by hand. observe() makes the
+   callback active and calls it once at once, as a real observer does
+   (asynchronously) when it starts watching; disconnect() deactivates it.
+   fire() calls every active callback, as a size change would, and
+   observing() counts them. Undone by vi.unstubAllGlobals(). */
+export function stubResizeObserver(): {
+  fire: () => void;
+  observing: () => number;
+} {
+  const active = new Set<() => void>();
+
+  class FakeResizeObserver {
+    private readonly run: () => void;
+
+    constructor(cb: ResizeObserverCallback) {
+      this.run = () => {
+        cb([], this);
+      };
+    }
+
+    observe(): void {
+      active.add(this.run);
+      this.run();
+    }
+
+    unobserve(): void {
+      active.delete(this.run);
+    }
+
+    disconnect(): void {
+      active.delete(this.run);
+    }
+  }
+
+  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+
+  return {
+    fire: () => {
+      for (const run of [...active]) run();
+    },
+    observing: () => active.size,
+  };
+}
+
 /* Canvas call recorder for canvas-painting code under test (it should be
    pure over the 2D context it is handed). Every recorded method pushes
    {op, args} plus the style fields as they stood at call time, so a test

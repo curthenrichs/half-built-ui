@@ -19,6 +19,11 @@ export interface PlateModalRefs {
   open: (opener: HTMLElement | null) => void;
   close: () => void;
   isOpen: () => boolean;
+  /* Runs cb after every re-measure while open (the dialog or the window
+     changed size), so content sized in script follows the space. Not
+     called by open's own measure, which a consumer follows itself.
+     Returns the unsubscribe; a subscription outlives close and reopen. */
+  onStage: (cb: () => void) => () => void;
 }
 
 /* The available space, in CSS px: the plate's largest outer box (the
@@ -132,9 +137,7 @@ export function buildPlateModal(
   const root = doc.documentElement;
 
   /* Sets the available space on the dialog (plate-modal.css reads
-     it). Registered on resize while open, before any consumer's own
-     resize handler (they register after open), so a consumer that
-     measures its content on resize sees the new space. */
+     it), at open and whenever the dialog's size changes while open. */
   const setStage = (): void => {
     const s = measureStage(dialog, zone, plate);
 
@@ -149,13 +152,33 @@ export function buildPlateModal(
   };
 
   const win = doc.defaultView;
+  const subscribers = new Set<() => void>();
+
+  /* Re-measures, then tells the consumers, so one that sizes its
+     content in script measures against the new space. A Set keeps
+     iterating safely when a subscriber unsubscribes while being told. */
+  const restage = (): void => {
+    setStage();
+    for (const cb of subscribers) cb();
+  };
+
+  /* The dialog's content box can change with no window resize: its own
+     scrollbar appears when content grows taller than the window (a
+     lightbox caption longer than one line), and on a classic-scrollbar
+     desktop that narrows it by the scrollbar's width. So the dialog is
+     observed as well as the window, which stays for browsers without
+     ResizeObserver and for a zoom that the content needs to hear about.
+     It settles: the stage narrows only when the dialog does, narrower
+     content only grows taller, so a scrollbar that appeared stays. */
+  let observer: ResizeObserver | null = null;
 
   closeBtn.addEventListener("click", () => {
     dialog.close();
   });
 
   dialog.addEventListener("close", () => {
-    win?.removeEventListener("resize", setStage);
+    win?.removeEventListener("resize", restage);
+    observer?.disconnect();
     root.classList.remove("pm-open");
     opener?.focus();
   });
@@ -210,11 +233,24 @@ export function buildPlateModal(
       dialog.showModal();
       root.classList.add("pm-open");
       setStage();
-      win?.addEventListener("resize", setStage);
+      win?.addEventListener("resize", restage);
+
+      if (!observer && typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(restage);
+      }
+
+      observer?.observe(dialog);
     },
     close: () => {
       dialog.close();
     },
     isOpen: () => dialog.open,
+    onStage: (cb) => {
+      subscribers.add(cb);
+
+      return () => {
+        subscribers.delete(cb);
+      };
+    },
   };
 }
