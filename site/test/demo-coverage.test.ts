@@ -18,7 +18,7 @@ import {
   stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import sharp from "sharp";
-import { SECTION_TOC } from "../src/data/sections";
+import { SECTIONS, SECTION_TOC } from "../src/data/sections";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 /* HB_PORT_OFFSET shifts every suite's fixed port so a second run
@@ -92,6 +92,28 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
     return p;
   }
+
+  /* The page reads philosophy first, then from the ground up (owner,
+     2026-11-30): the top-level sections render in the order SECTIONS
+     gives them, each headed by its own title. */
+  it("the page's sections render in story order, Philosophy first", async () => {
+    const p = await open();
+
+    const sections = await p.$$eval("main article > section[id]", (els) =>
+      els.map((s) => ({
+        id: s.id,
+        title: s.querySelector("h2")?.textContent.trim() ?? "",
+      })),
+    );
+
+    await p.close();
+
+    expect(sections).toEqual(
+      SECTIONS.map((s) => ({ id: s.id, title: s.title })),
+    );
+
+    expect(sections[0]?.id).toBe("philosophy");
+  });
 
   it("Components is grouped one level deep, and the TOC lists the groups in order", async () => {
     const p = await open();

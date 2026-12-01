@@ -40,8 +40,8 @@ describe("show code", () => {
   it("only the blocks that are the demo render open", () => {
     expect(openBlocks(INDEX)).toEqual([
       "shellscript",
-      "sample-post.mdx",
       "example.py",
+      "sample-post.mdx",
     ]);
   });
 

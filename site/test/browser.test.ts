@@ -560,7 +560,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       const p = width === "phone" ? await openPhone() : await open();
 
       const m = await p.$$eval(
-        "#cards .demo-card-grid .post-item",
+        "#components .demo-card-grid .post-item",
         (cards, handle) => {
           const card = cards.find((c) =>
             c.querySelector(".post-author")?.textContent.includes(handle),
@@ -603,7 +603,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await open();
 
     const transforms = await p.$$eval(
-      "#cards .demo-card-grid .post-author",
+      "#components .demo-card-grid .post-author",
       (els) => els.map((e) => getComputedStyle(e).textTransform),
     );
 
@@ -1844,23 +1844,26 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("a guest card wears the Guest badge and names its guest", async () => {
     const p = await open();
 
-    const card = await p.$$eval("#cards .demo-card-grid article", (cards) => {
-      const guest = cards.find(
-        (c) =>
-          c.querySelector(".entry-title")?.textContent.trim() ===
-          "Sample post, by a guest",
-      );
+    const card = await p.$$eval(
+      "#components .demo-card-grid article",
+      (cards) => {
+        const guest = cards.find(
+          (c) =>
+            c.querySelector(".entry-title")?.textContent.trim() ===
+            "Sample post, by a guest",
+        );
 
-      return guest
-        ? {
-            chips: [...guest.querySelectorAll(".corner-badges .chip")].map(
-              (c) => c.className,
-            ),
-            label: guest.querySelector(".badge-guest")?.textContent.trim(),
-            author: guest.querySelector(".post-author")?.textContent.trim(),
-          }
-        : null;
-    });
+        return guest
+          ? {
+              chips: [...guest.querySelectorAll(".corner-badges .chip")].map(
+                (c) => c.className,
+              ),
+              label: guest.querySelector(".badge-guest")?.textContent.trim(),
+              author: guest.querySelector(".post-author")?.textContent.trim(),
+            }
+          : null;
+      },
+    );
 
     expect(card).not.toBeNull();
     expect(card?.label).toBe("Guest");
@@ -1960,26 +1963,28 @@ describe.skipIf(!enabled)("browser suite", () => {
     for (const width of [900, 1280, 390]) {
       await p.setViewport({ width, height: 900 });
 
-      const read = await p.$$eval("#cards .demo-card-grid article", (cards) =>
-        cards.map((card) => {
-          const time = card.querySelector(".reading-time");
-          const chips = [...card.querySelectorAll(".corner-badges .chip")];
-          if (!time) return { both: false, overlap: false };
-          const t = time.getBoundingClientRect();
+      const read = await p.$$eval(
+        "#components .demo-card-grid article",
+        (cards) =>
+          cards.map((card) => {
+            const time = card.querySelector(".reading-time");
+            const chips = [...card.querySelectorAll(".corner-badges .chip")];
+            if (!time) return { both: false, overlap: false };
+            const t = time.getBoundingClientRect();
 
-          return {
-            both: chips.length > 0 && t.width > 0,
-            overlap: chips.some((chip) => {
-              const c = chip.getBoundingClientRect();
-              return (
-                c.left < t.right &&
-                t.left < c.right &&
-                c.top < t.bottom &&
-                t.top < c.bottom
-              );
-            }),
-          };
-        }),
+            return {
+              both: chips.length > 0 && t.width > 0,
+              overlap: chips.some((chip) => {
+                const c = chip.getBoundingClientRect();
+                return (
+                  c.left < t.right &&
+                  t.left < c.right &&
+                  c.top < t.bottom &&
+                  t.top < c.bottom
+                );
+              }),
+            };
+          }),
       );
 
       /* At least one card carries both a reading time and a badge, or
@@ -1999,8 +2004,9 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("every post card leads to the sample post, which stays out of search", async () => {
     const p = await open();
 
-    const hrefs = await p.$$eval("#cards .entry-title a", (links) =>
-      links.map((a) => a.getAttribute("href")),
+    const hrefs = await p.$$eval(
+      "#components .demo-card-grid .entry-title a",
+      (links) => links.map((a) => a.getAttribute("href")),
     );
 
     expect(hrefs.length).toBeGreaterThan(0);
@@ -2039,8 +2045,9 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("the ExcerptStart card's text starts after the marker", async () => {
     const p = await open();
 
-    const texts = await p.$$eval("#cards .demo-card-grid .post-item", (cards) =>
-      cards.map((c) => c.textContent),
+    const texts = await p.$$eval(
+      "#components .demo-card-grid .post-item",
+      (cards) => cards.map((c) => c.textContent),
     );
 
     expect(texts.some((t) => t.includes("The card text starts here"))).toBe(
@@ -3597,14 +3604,22 @@ describe.skipIf(!enabled)("browser suite", () => {
     ).toEqual({ open: true, modal: false });
 
     expect(
-      await boxesOverlap(p, "dialog.popout", "section.table-scroll table"),
+      await boxesOverlap(
+        p,
+        "dialog.popout",
+        "section.table-scroll[aria-label='Popout demo'] table",
+      ),
       "the popout must drop over the table or this proves nothing",
     ).toBe(true);
 
     expect(await coversItself(p, "dialog.popout")).toEqual([]);
 
     expect(
-      await coversShared(p, "dialog.popout", "section.table-scroll table"),
+      await coversShared(
+        p,
+        "dialog.popout",
+        "section.table-scroll[aria-label='Popout demo'] table",
+      ),
     ).toBe("");
 
     await closePage(p);
@@ -6514,19 +6529,21 @@ describe.skipIf(!enabled)("browser suite", () => {
       it("a CategoryCard is one link with its image and its name on a chip", async () => {
         const p = await open();
 
-        const cards = await p.$$eval("#cards .category-single", (els) =>
-          els.map((a) => {
-            const img = a.querySelector(".category-img");
-            const r = img?.getBoundingClientRect();
+        const cards = await p.$$eval(
+          "#components .demo-card-grid .category-single",
+          (els) =>
+            els.map((a) => {
+              const img = a.querySelector(".category-img");
+              const r = img?.getBoundingClientRect();
 
-            return {
-              tag: a.tagName,
-              href: a.getAttribute("href"),
-              name: a.querySelector(".category-label")?.textContent.trim(),
-              image: img ? getComputedStyle(img).backgroundImage : "none",
-              sized: (r?.width ?? 0) > 0 && (r?.height ?? 0) > 0,
-            };
-          }),
+              return {
+                tag: a.tagName,
+                href: a.getAttribute("href"),
+                name: a.querySelector(".category-label")?.textContent.trim(),
+                image: img ? getComputedStyle(img).backgroundImage : "none",
+                sized: (r?.width ?? 0) > 0 && (r?.height ?? 0) > 0,
+              };
+            }),
         );
 
         expect(cards.map((c) => c.name)).toEqual(["Sample", "Demo"]);

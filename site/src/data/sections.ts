@@ -7,22 +7,24 @@ export interface SectionEntry {
   title: string;
 }
 
-/* Five sections since 2026-09-06 (owner call): Navigation, Widgets and
-   Content blocks merged into one Components section, because the
-   components/ and content/ import split is a packaging detail and not
-   a distinction a reader should have to carry. The nav mirrors the
-   top four. */
+/* The page tells one story (owner, 2026-11-30: "philo first then
+   build from the ground up"): why it looks the way it does, how to
+   install it, the foundations everything reads, the frame, and then
+   the components, small pieces first. Cards is a Components group, not
+   a section of its own. The nav lists the four after Philosophy, which
+   Home reaches at the top of the page. */
 export const SECTIONS: SectionEntry[] = [
-  { id: "intro", title: "About" },
+  { id: "philosophy", title: "Philosophy" },
+  { id: "getting-started", title: "Getting started" },
+  { id: "foundations", title: "Foundations" },
   { id: "frame", title: "Frame" },
-  { id: "cards", title: "Cards" },
   { id: "components", title: "Components" },
-  { id: "css", title: "CSS" },
 ];
 
 /* Components grouped one level deep (owner, 2026-11-28: "components
-   get another level deep for grouping"). Components stays one section,
-   per the call above; each group is an h3 in index.astro with its parts
+   get another level deep for grouping"), small pieces first and
+   composed ones last (owner, 2026-12-01). Components stays one section;
+   each group is an h3 in index.astro with its parts
    as h4s, and the TOC lists the groups under Components. parts names
    each part's heading, in order. */
 export interface GroupEntry {
@@ -33,9 +35,32 @@ export interface GroupEntry {
 
 export const COMPONENT_GROUPS: GroupEntry[] = [
   {
-    id: "navigation",
-    title: "Navigation",
-    parts: ["Pagination", "Post navigation"],
+    id: "forms",
+    title: "Forms",
+    parts: ["Subscribe", "Button", "Radio and checkbox", "Form fields"],
+  },
+  {
+    id: "feedback",
+    title: "Feedback",
+    parts: ["Consent banner", "Callout", "Editor's note"],
+  },
+  {
+    id: "content-blocks",
+    title: "Content blocks",
+    parts: [
+      "Popout",
+      "Author box",
+      "When published and Post link",
+      "Group",
+      "Spacer",
+      "Quote",
+      "Walkthrough and Step",
+    ],
+  },
+  {
+    id: "cards",
+    title: "Cards",
+    parts: ["Post cards", "Derived excerpt", "Category cards"],
   },
   {
     id: "widgets",
@@ -55,28 +80,9 @@ export const COMPONENT_GROUPS: GroupEntry[] = [
     ],
   },
   {
-    id: "forms",
-    title: "Forms",
-    parts: ["Subscribe", "Button", "Radio and checkbox", "Form fields"],
-  },
-  {
-    id: "feedback",
-    title: "Feedback",
-    parts: ["Consent banner", "Callout", "Editor's note"],
-  },
-  {
-    id: "content-blocks",
-    title: "Content blocks",
-    parts: [
-      "Popout",
-      "Author box",
-      "When published and Post link",
-      "Group",
-      "Code block",
-      "Spacer",
-      "Quote",
-      "Walkthrough and Step",
-    ],
+    id: "navigation",
+    title: "Navigation",
+    parts: ["Pagination", "Post navigation"],
   },
 ];
 
