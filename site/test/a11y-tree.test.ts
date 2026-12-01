@@ -322,7 +322,10 @@ describe.skipIf(!enabled)("accessibility tree", () => {
 
   it("the lightbox is a named modal dialog with focus on its close box and the image named by its caption", async () => {
     const p = await open();
-    const LINK = "a.lightbox-link[data-lb-original]";
+    /* A gallery image, so the prev and next arrows show: they come
+       before the close box in the dialog, and showModal() alone would
+       focus the first of them. */
+    const LINK = 'a.lightbox-link[data-lb-caption="Image one"]';
 
     const alt = await p.$eval(
       LINK,

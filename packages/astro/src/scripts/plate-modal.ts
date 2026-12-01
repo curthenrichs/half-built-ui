@@ -268,6 +268,10 @@ export function buildPlateModal(
     open: (o) => {
       opener = o;
       dialog.showModal();
+      /* showModal() focuses the first focusable descendant, which is
+         the lightbox's prev arrow when a group shows them; the modal
+         always opens on its close box. */
+      closeBtn.focus();
       root.classList.add("pm-open");
       setStage();
       barW = scrollbarW();

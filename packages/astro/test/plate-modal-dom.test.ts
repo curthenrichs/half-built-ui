@@ -63,6 +63,17 @@ describe("buildPlateModal", () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  /* The lightbox puts its prev arrow ahead of the plate, so the
+     dialog's own first-focusable rule would land there; the modal opens
+     on its close box whatever a caller adds around it. */
+  it("open focuses the close box, even with a control ahead of it", () => {
+    const refs = buildPlateModal(document, { ariaLabel: "x" });
+    const ahead = document.createElement("button");
+    refs.zone.prepend(ahead);
+    refs.open(null);
+    expect(document.activeElement).toBe(refs.closeBtn);
+  });
+
   it("close button closes; veil click (outside zone) closes", () => {
     const refs = buildPlateModal(document, { ariaLabel: "x" });
     refs.open(null);
