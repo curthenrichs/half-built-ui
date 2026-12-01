@@ -158,7 +158,8 @@ sublayers, which is fine since they never target modal elements.
 
 Every plate modal sizes its content against one available space.
 `buildPlateModal` in `@half-built/astro` measures it when the modal
-opens and on every resize while it is open, and sets four lengths on
+opens and whenever the dialog's size changes while it is open (a window
+resize, or the dialog's own scrollbar arriving), and sets four lengths on
 the dialog: `--pm-plate-w` and `--pm-plate-h` (the plate's largest
 outer box, the window less the gutter and the zone's padding) and
 `--pm-stage-w` and `--pm-stage-h` (its largest content box, less the

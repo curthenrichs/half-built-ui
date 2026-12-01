@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { buildPlateModal, measureStage } from "../src/scripts/plate-modal";
 import {
   polyfillDialog,
+  stubRafOnFakeTimers,
   stubResizeObserver,
 } from "../../tooling/src/test-kit/helpers";
 
@@ -217,9 +218,21 @@ describe("buildPlateModal", () => {
   });
 
   describe("when the dialog itself changes size", () => {
+    /* The observer re-measures on the next frame: frames run on the
+       fake clock, and settle() runs one. */
+    beforeEach(() => {
+      vi.useFakeTimers();
+      stubRafOnFakeTimers();
+    });
+
     afterEach(() => {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     });
+
+    const settle = () => {
+      vi.advanceTimersByTime(16);
+    };
 
     /* A dialog whose content box the test controls: clientWidth reads
        `size.width`, the paddings are zero, so the stage equals it. */
@@ -247,28 +260,53 @@ describe("buildPlateModal", () => {
       });
 
       refs.open(null);
+      settle();
       seen.length = 0;
       size.width = 585;
       ro.fire();
+      settle();
       expect(seen).toEqual(["585px"]);
+    });
+
+    it("the re-measure waits for the next frame, and a close cancels it", () => {
+      const ro = stubResizeObserver();
+      const { refs, size, stageW } = sized();
+      refs.open(null);
+      settle();
+
+      size.width = 585;
+      ro.fire();
+      expect(stageW()).toBe("600px");
+      settle();
+      expect(stageW()).toBe("585px");
+
+      size.width = 570;
+      ro.fire();
+      refs.close();
+      settle();
+      expect(stageW()).toBe("585px");
     });
 
     it("after close nothing re-stages; a reopen observes again", () => {
       const ro = stubResizeObserver();
       const { refs, size, stageW } = sized();
       refs.open(null);
+      settle();
       refs.close();
       expect(ro.observing()).toBe(0);
 
       size.width = 300;
       ro.fire();
+      settle();
       window.dispatchEvent(new Event("resize"));
       expect(stageW()).toBe("600px");
 
       refs.open(null);
+      settle();
       expect(ro.observing()).toBe(1);
       size.width = 500;
       ro.fire();
+      settle();
       expect(stageW()).toBe("500px");
     });
 
@@ -289,9 +327,50 @@ describe("buildPlateModal", () => {
       /* The observer's first call, at open, is the round in which a
          unsubscribes; b still runs in it, then in both later rounds. */
       refs.open(null);
+      settle();
       ro.fire();
+      settle();
       ro.fire();
+      settle();
       expect(calls).toEqual({ a: 1, b: 3 });
+    });
+
+    it("the dialog's own scrollbar leaving doesn't widen the stage; a window resize does", () => {
+      const ro = stubResizeObserver();
+      const { refs, size, stageW } = sized();
+      let bar = 0;
+
+      Object.defineProperty(refs.dialog, "offsetWidth", {
+        get: () => size.width + bar,
+      });
+
+      let calls = 0;
+
+      refs.onStage(() => {
+        calls += 1;
+      });
+
+      refs.open(null);
+      settle();
+
+      // The scrollbar arrives: the content box narrows by its width.
+      bar = 15;
+      size.width = 585;
+      ro.fire();
+      settle();
+      expect(stageW()).toBe("585px");
+      calls = 0;
+
+      /* It goes: widening back would let content that shrinks when it
+         narrows bring it back, and flip the dialog every frame. */
+      bar = 0;
+      size.width = 600;
+      ro.fire();
+      settle();
+      expect({ stage: stageW(), calls }).toEqual({ stage: "585px", calls: 0 });
+
+      window.dispatchEvent(new Event("resize"));
+      expect({ stage: stageW(), calls }).toEqual({ stage: "600px", calls: 1 });
     });
 
     it("without ResizeObserver a window resize still re-stages and tells subscribers", () => {
@@ -304,6 +383,7 @@ describe("buildPlateModal", () => {
       });
 
       refs.open(null);
+      settle();
       size.width = 700;
       window.dispatchEvent(new Event("resize"));
       expect({ calls, stage: stageW() }).toEqual({ calls: 1, stage: "700px" });

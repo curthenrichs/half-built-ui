@@ -21,8 +21,10 @@ export interface PlateModalRefs {
   isOpen: () => boolean;
   /* Runs cb after every re-measure while open (the dialog or the window
      changed size), so content sized in script follows the space. Not
-     called by open's own measure, which a consumer follows itself.
-     Returns the unsubscribe; a subscription outlives close and reopen. */
+     called by open's own measure, which a consumer follows itself, but
+     the observer reports once shortly after every open, so cb runs then
+     too. Returns the unsubscribe; a subscription outlives close and
+     reopen. */
   onStage: (cb: () => void) => () => void;
 }
 
@@ -168,17 +170,52 @@ export function buildPlateModal(
      desktop that narrows it by the scrollbar's width. So the dialog is
      observed as well as the window, which stays for browsers without
      ResizeObserver and for a zoom that the content needs to hear about.
-     It settles: the stage narrows only when the dialog does, narrower
-     content only grows taller, so a scrollbar that appeared stays. */
+
+     The scrollbar going does not widen the stage again; only a window
+     resize does. Content that keeps its shape (a plate frame, the
+     player's square) gets shorter as it narrows: overflowing by a few px
+     at the wide stage, it fits once the scrollbar narrows it, the
+     scrollbar goes, and widening back on that flipped the dialog
+     between two widths every frame. Narrowing only, the observer
+     settles, at the cost of a scrollbar's width left unused until the
+     window next resizes. The re-measure waits for the next frame: made
+     inside the observer's callback, a change that resized the dialog
+     again (that scrollbar going) raised the observer's loop error. */
   let observer: ResizeObserver | null = null;
+  let frame = 0;
+  let barW = 0;
+
+  /* Never below 0: with no layout (jsdom) offsetWidth reads 0. */
+  const scrollbarW = (): number =>
+    Math.max(0, dialog.offsetWidth - dialog.clientWidth);
+
+  const onDialogResize = (): void => {
+    const bar = scrollbarW();
+    const left = bar < barW;
+    barW = bar;
+    if (left || frame) return;
+
+    frame =
+      win?.requestAnimationFrame(() => {
+        frame = 0;
+        restage();
+      }) ?? 0;
+  };
+
+  const onWindowResize = (): void => {
+    barW = scrollbarW();
+    restage();
+  };
 
   closeBtn.addEventListener("click", () => {
     dialog.close();
   });
 
   dialog.addEventListener("close", () => {
-    win?.removeEventListener("resize", restage);
+    win?.removeEventListener("resize", onWindowResize);
     observer?.disconnect();
+    if (frame) win?.cancelAnimationFrame(frame);
+    frame = 0;
     root.classList.remove("pm-open");
     opener?.focus();
   });
@@ -233,10 +270,11 @@ export function buildPlateModal(
       dialog.showModal();
       root.classList.add("pm-open");
       setStage();
-      win?.addEventListener("resize", restage);
+      barW = scrollbarW();
+      win?.addEventListener("resize", onWindowResize);
 
       if (!observer && typeof ResizeObserver !== "undefined") {
-        observer = new ResizeObserver(restage);
+        observer = new ResizeObserver(onDialogResize);
       }
 
       observer?.observe(dialog);

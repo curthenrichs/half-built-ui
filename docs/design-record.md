@@ -121,7 +121,10 @@ the space at open and whenever the dialog's size changes (its own
 scrollbar included, which narrows it with no window resize on a
 classic-scrollbar desktop) and sets it on the dialog. Consumers that
 size content in script follow it through one subscription, `onStage`,
-rather than listening to the window themselves. The lightbox
+rather than listening to the window themselves. The scrollbar going
+never widens the space again, only a window resize does: content that
+keeps its shape gets shorter as it narrows, and widening back flipped
+the dialog between two widths every frame. The lightbox
 fills it less its own controls, plate frame content (the video
 included) fills it at its inline shape (shrinking only content larger
 than the window allows, rather than scrolling), and the player keeps its square

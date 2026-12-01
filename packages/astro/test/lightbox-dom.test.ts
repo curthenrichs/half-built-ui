@@ -12,6 +12,7 @@ import {
 import { LOADING_GRACE_MS } from "../src/scripts/image-loading";
 import {
   polyfillDialog,
+  stubRafOnFakeTimers,
   stubResizeObserver,
 } from "../../tooling/src/test-kit/helpers";
 
@@ -683,6 +684,8 @@ describe("island lifecycle", () => {
   });
 
   it("a stage change with no window resize re-measures the box", () => {
+    vi.useFakeTimers();
+    stubRafOnFakeTimers();
     const ro = stubResizeObserver();
     document.body.innerHTML = PAGE;
     mountLightbox(document);
@@ -696,7 +699,9 @@ describe("island lifecycle", () => {
     // The dialog's own scrollbar narrowed the stage: only the observer fires.
     sizeBox(viewbox, 400, 300);
     ro.fire();
+    vi.advanceTimersByTime(16); // the plate modal re-measures on the next frame
     expect(img?.style.width).toBe("400px");
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 

@@ -958,6 +958,8 @@ describe.skipIf(!enabled)("demo coverage", () => {
         const zs = getComputedStyle(zone);
         const pr = plate.getBoundingClientRect();
         const vr = vb.getBoundingClientRect();
+        const dr = d.getBoundingClientRect();
+        const zr = zone.getBoundingClientRect();
 
         return {
           scrollbar: d.offsetWidth - d.clientWidth,
@@ -971,6 +973,8 @@ describe.skipIf(!enabled)("demo coverage", () => {
             px(ds.paddingRight) -
             px(zs.paddingLeft) -
             px(zs.paddingRight),
+          zoneLeft: zr.left - dr.left,
+          zoneRight: dr.left + d.clientWidth - zr.right,
           boxH: vb.getBoundingClientRect().height,
           imgW: px(img.style.width),
           errors: (window as unknown as { pageErrors: string[] }).pageErrors,
@@ -999,13 +1003,15 @@ describe.skipIf(!enabled)("demo coverage", () => {
       });
     }
 
-    it("stepping between long and short captions keeps the space true to the dialog", async () => {
+    it("a step from a long caption to a short one keeps the narrower space, centered", async () => {
       const p = await windowPage(1440, 900, false, withBars);
       const first = ".gallery-plates a.lightbox-link";
 
       /* A gallery plate wraps its content, so its insets cannot show a
          stale width; the measured plate width against the dialog's live
-         room can. */
+         room can. The scrollbar going does not widen the space again
+         (plate-modal.ts says why), so after the step the plate keeps the
+         narrower width and stays centered in the wider room. */
       await p.$eval(
         first,
         (a, long) => {
@@ -1026,7 +1032,69 @@ describe.skipIf(!enabled)("demo coverage", () => {
       expect(long.scrollbar).toBeGreaterThan(0);
       expect(Math.abs(long.plateW - long.room)).toBeLessThanOrEqual(1);
       expect(short.scrollbar).toBe(0);
-      expect(Math.abs(short.plateW - short.room)).toBeLessThanOrEqual(1);
+      expect(Math.abs(short.plateW - long.plateW)).toBeLessThanOrEqual(1);
+
+      expect(Math.abs(short.zoneLeft - short.zoneRight)).toBeLessThanOrEqual(1);
+    });
+
+    /* Plate frame content keeps its shape, so a narrower stage makes it
+       shorter too. Content that overflows by a few px at the wide stage
+       fits once the dialog's scrollbar narrows it, and the scrollbar then
+       goes; widening back on that would flip the dialog between two
+       widths every frame. */
+    it("content that shrinks when it narrows does not flip the stage", async () => {
+      const p = await windowPage(600, 900, false, withBars);
+
+      await openPlate(
+        p,
+        '.plate-frame[data-plate-label="Sample video, 16:9"] .plate-frame-corner',
+      );
+
+      const seen = await p.evaluate(async () => {
+        const d = document.querySelector(".pm-dialog[open]");
+        const zone = d?.querySelector(".pm-zone");
+        const content = d?.querySelector("[data-plate-frame-content]");
+        if (!(d instanceof HTMLElement) || !zone || !content) return null;
+
+        const ds = getComputedStyle(d);
+        const px = (v: string) => Number.parseFloat(v) || 0;
+
+        const free =
+          d.clientHeight -
+          px(ds.paddingTop) -
+          px(ds.paddingBottom) -
+          zone.getBoundingClientRect().height;
+
+        const block = document.createElement("div");
+        block.style.height = `${String(free + 3)}px`;
+        content.append(block);
+        const widths: number[] = [];
+
+        await new Promise<void>((done) => {
+          const tick = () => {
+            widths.push(d.clientWidth);
+            if (widths.length < 20) requestAnimationFrame(tick);
+            else done();
+          };
+
+          requestAnimationFrame(tick);
+        });
+
+        return {
+          flips: widths.filter((v, i) => i > 0 && v !== widths[i - 1]).length,
+          errors: (window as unknown as { pageErrors: string[] }).pageErrors,
+        };
+      });
+
+      await p.close();
+      if (!seen) throw new Error("the plate frame did not open");
+
+      // One change is the scrollbar arriving; more is a loop.
+      expect(seen.flips).toBeLessThanOrEqual(1);
+
+      expect(seen.errors.filter((m) => m.includes("ResizeObserver"))).toEqual(
+        [],
+      );
     });
 
     it("in a 1440x200 window the gallery viewbox keeps a usable box", async () => {

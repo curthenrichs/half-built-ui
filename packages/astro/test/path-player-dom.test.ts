@@ -206,7 +206,9 @@ describe("createPathPlayer", () => {
       value: 300,
     });
 
+    // The plate modal re-measures on the next frame.
     ro.fire();
+    vi.advanceTimersByTime(16);
     expect(canvas.width).toBe(Math.floor(300 * (window.devicePixelRatio || 1)));
     player.close();
     vi.unstubAllGlobals();
