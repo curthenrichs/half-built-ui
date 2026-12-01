@@ -231,6 +231,21 @@ export async function launchChrome(
   });
 }
 
+/* Paints and scrolls settle at once: no transition or animation leaves
+   a color or a box mid-flight when a test reads it, and no smooth
+   scroll is still moving when a test measures a box and clicks it. A
+   focus() scrolls smoothly under the house scroll-behavior, and on a
+   loaded CI runner that scroll carried the page 269px past where
+   Puppeteer had aimed, so the click landed on the text above the
+   button (CI, 2026-12-01). Every browser suite stops motion through
+   stopMotion, after each navigation, since a new document drops it. */
+export const NO_MOTION =
+  "html { scroll-behavior: auto !important; } *, *::before, *::after { transition: none !important; animation: none !important; }";
+
+export async function stopMotion(p: Page): Promise<void> {
+  await p.addStyleTag({ content: NO_MOTION });
+}
+
 /* A desktop-class page. The pointer itself is a launch setting (see
    launchChrome); this is the viewport, and the one place desktop pages
    are opened so a consumer's suites cannot drift. */

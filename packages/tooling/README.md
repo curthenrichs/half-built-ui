@@ -279,6 +279,12 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
 - `phonePage(browser, width?, height?)`: opens a touch, phone-viewport
   page, which flips `(hover: none)` and `(pointer: coarse)` on for that
   page over the launch setting.
+- `stopMotion(page)`: adds `NO_MOTION`, a style that turns off
+  transitions, animations and smooth scrolling, so a test never reads a
+  color or a box mid-flight. Without it, a smooth scroll started by
+  `focus()` can still be moving when the test clicks, so the click
+  lands on whatever has scrolled under the pointer. Call it again after
+  each navigation, because a new document drops the style.
 
 ```ts
 import {

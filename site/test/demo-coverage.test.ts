@@ -15,6 +15,7 @@ import {
   launchChrome,
   desktopPage,
   phonePage,
+  stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import sharp from "sharp";
 import { SECTION_TOC } from "../src/data/sections";
@@ -521,12 +522,9 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
       await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
-      await p.addStyleTag({
-        content: "*, *::before, *::after { transition: none !important; }",
-      });
+      await stopMotion(p);
 
       await p.evaluate(() => {
-        document.documentElement.style.scrollBehavior = "auto";
         window.scrollTo(0, 3000);
       });
 

@@ -27,6 +27,7 @@ import {
   launchChrome,
   desktopPage,
   phonePage,
+  stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import { SECTIONS, SECTION_TOC } from "../src/data/sections";
 import { SITE_NAME } from "../src/data/site";
@@ -234,11 +235,6 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   }
 
-  /* Paints settle at once: no transition or animation can leave a
-     color or a box mid-flight when a test reads it. */
-  const NO_MOTION =
-    "*, *::before, *::after { transition: none !important; animation: none !important; }";
-
   /* Every page a test opens goes through here before its first goto:
      no test inherits another's persisted palette, theme, or cached
      ecosystem document, and the ecosystem endpoint is answered from
@@ -269,7 +265,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     path: string,
   ): Promise<HTTPResponse | null> {
     const res = await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
-    await p.addStyleTag({ content: NO_MOTION });
+    await stopMotion(p);
     return res;
   }
 
@@ -289,7 +285,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     /* Colors must be settled when axe reads them: a theme flip mid
        transition can interpolate a color past its passing endpoint.
        A test about motion itself opts out with animate. */
-    if (!options.animate) await p.addStyleTag({ content: NO_MOTION });
+    if (!options.animate) await stopMotion(p);
 
     return p;
   }
@@ -1131,7 +1127,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       p.keyboard.press("Enter"),
     ]);
 
-    await p.addStyleTag({ content: NO_MOTION });
+    await stopMotion(p);
 
     const landed = new URL(p.url());
     expect(`${landed.pathname}${landed.search}`).toBe("/search/?s=sample");
@@ -2879,10 +2875,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     await isolate(p);
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
-    await p.addStyleTag({
-      content:
-        "html { scroll-behavior: auto !important; } *, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await stopMotion(p);
 
     return p;
   }
@@ -5006,10 +4999,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       await p.goto(`${ORIGIN}${o.path ?? "/"}`, { waitUntil: "networkidle0" });
 
       if (!o.animate) {
-        await p.addStyleTag({
-          content:
-            "*, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto !important; }",
-        });
+        await stopMotion(p);
       }
 
       return p;

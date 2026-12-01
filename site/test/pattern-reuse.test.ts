@@ -4,7 +4,8 @@
    color swatch on the demo site is .demo-swatch in site.css, and its
    quiet underlined summary is .demo-quiet-summary there. A long word
    wraps with .wrap-anywhere, which carries the floor engine's fallback
-   (owner, 2026-11-30: shared pattern, not copies). */
+   (owner, 2026-11-30: shared pattern, not copies). A browser test stops
+   motion with the test kit's stopMotion, never a style of its own. */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -46,6 +47,32 @@ describe("pattern reuse", () => {
     ).map(rel);
 
     expect(wrapping).toEqual(["packages/css/src/patterns.css"]);
+  });
+
+  it("only the test kit writes the browser tests' motion stop", () => {
+    const scripts = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        if (name === "node_modules") return [];
+        if (statSync(path).isDirectory()) return scripts(path);
+        return /\.(ts|mjs)$/.test(name) ? [path] : [];
+      });
+
+    const stopping = [
+      "site/test",
+      "site/floor",
+      "site/sr",
+      "packages/tooling/src",
+    ]
+      .flatMap((d) => scripts(join(ROOT, d)))
+      .filter((f) =>
+        /transition:\s*none\s*!important/.test(readFileSync(f, "utf-8")),
+      )
+      .map(rel);
+
+    expect(stopping).toEqual([
+      "packages/tooling/src/test-kit/browser-server.ts",
+    ]);
   });
 
   it("one rule draws the quiet underlined summary", () => {
