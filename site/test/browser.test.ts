@@ -6664,6 +6664,69 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(got.clipboard).toBe(got.code);
       }, 30_000);
 
+      it("a Show code disclosure opens from the keyboard and copies its own block", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+
+        await browser.defaultBrowserContext().setPermission(
+          ORIGIN,
+          { permission: { name: "clipboard-read" }, state: "granted" },
+          {
+            permission: { name: "clipboard-write" },
+            state: "granted",
+          },
+        );
+
+        const p = await open();
+        const SUMMARY = "details.demo-show-code > summary";
+        const BTN = "details.demo-show-code[open] .code-island-bar .code-copy";
+
+        const reachable = await p.$eval(SUMMARY, (s) => {
+          s.scrollIntoView({ block: "center", behavior: "instant" });
+          s.focus();
+
+          return s.tabIndex >= 0 && document.activeElement === s;
+        });
+
+        expect(reachable).toBe(true);
+
+        await p.keyboard.press("Enter");
+
+        expect(
+          await p.$eval("details.demo-show-code", (d) =>
+            d.hasAttribute("open"),
+          ),
+        ).toBe(true);
+
+        await p.click(BTN);
+
+        await p.waitForFunction(
+          (sel: string) =>
+            document.querySelector(sel)?.textContent === "COPIED",
+          { timeout: 5000 },
+          BTN,
+        );
+
+        const got = await p.evaluate(async (sel: string) => {
+          const btn = document.querySelector(sel);
+          const pre = btn?.closest(".code-island-bar")?.nextElementSibling;
+          const install = document.querySelector(".code-island-bar + pre");
+
+          return {
+            code: pre?.textContent ?? "",
+            install: install?.textContent ?? "",
+            clipboard: await navigator.clipboard.readText(),
+          };
+        }, BTN);
+
+        /* The Windows clipboard hands multi-line text back with CRLF
+           endings; the copied content is what matters. */
+        const copied = got.clipboard.replaceAll("\r\n", "\n");
+
+        expect(got.code.length).toBeGreaterThan(0);
+        expect(copied).toBe(got.code);
+        expect(copied).not.toBe(got.install);
+      }, 30_000);
+
       it("clicking scroll-to-top brings the page back to the top", async () => {
         const p = await open();
 

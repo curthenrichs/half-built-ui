@@ -140,6 +140,57 @@ describe.skipIf(!enabled)("engine smoke", () => {
       30_000,
     );
 
+    /* Demo code sits closed behind ShowCode. The code island mounts
+       its copy bar at load, so a disclosure opened later must already
+       hold a usable copy button in every engine. */
+    it(`${name}: an opened Show code disclosure holds its copy button`, async () => {
+      if (!browser) throw new Error(`no ${name} (beforeAll failed)`);
+
+      const context = await browser.newContext({
+        viewport: { width: WIDTH, height: 844 },
+      });
+
+      try {
+        const page = await context.newPage();
+
+        await page.route("**/ecosystem.json", (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            headers: { "access-control-allow-origin": "*" },
+            body: ECOSYSTEM_FIXTURE,
+          }),
+        );
+
+        await page.goto(`${ORIGIN}/`, { waitUntil: "networkidle" });
+
+        const summary = page
+          .locator("details.demo-show-code > summary")
+          .first();
+
+        await summary.focus();
+        await page.keyboard.press("Enter");
+
+        await expect
+          .poll(() =>
+            page
+              .locator("details.demo-show-code")
+              .first()
+              .evaluate((d) => d.hasAttribute("open")),
+          )
+          .toBe(true);
+
+        const copy = page
+          .locator("details.demo-show-code[open] .code-island-bar .code-copy")
+          .first();
+
+        expect(await copy.isVisible()).toBe(true);
+        expect(await copy.textContent()).toBe("COPY");
+      } finally {
+        await context.close();
+      }
+    }, 30_000);
+
     /* The color-mix tints sit behind @supports; a wrong query would
        drop every tint in every browser and still pass the floor suite,
        which only sees the plain grounds. Current engines have
