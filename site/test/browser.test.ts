@@ -6744,7 +6744,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         const ink = (): Promise<string> =>
           p.$eval(
             "ul.demo-card-grid-icons svg",
-            (svg) => getComputedStyle(svg).color,
+            (svg) => getComputedStyle(svg).stroke,
           );
 
         const before = await ink();

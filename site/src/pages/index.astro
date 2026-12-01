@@ -1582,7 +1582,7 @@ const npmPackages = [
             </ul>
           </div>
 
-          <h3 id="icons">Icons</h3>
+          <h3>Icons</h3>
           <div class="prose">
             <p>
               Every icon in the package is a Lucide glyph
@@ -2026,9 +2026,11 @@ const npmPackages = [
   }
 
   .demo-card-grid {
+    --demo-card-gap: 20px;
+
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 20px;
+    gap: var(--demo-card-gap);
     margin: 20px 0;
   }
 
@@ -2054,7 +2056,7 @@ const npmPackages = [
   .demo-card-grid-icons {
     grid-template-columns: repeat(
       auto-fill,
-      minmax(min(160px, calc(50% - 10px)), 1fr)
+      minmax(min(160px, calc(50% - var(--demo-card-gap) / 2)), 1fr)
     );
     padding: 0;
     list-style: none;

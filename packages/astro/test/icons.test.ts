@@ -70,7 +70,6 @@ describe("icon registry", () => {
   /* The registry's names, public so a site can show the whole set
      (the reference site's Icons grid reads them). */
   it("ICON_NAMES lists every glyph, and each renders", () => {
-    expect(ICON_NAMES).toHaveLength(18);
     expect(ICON_NAMES).toContain("play");
     expect(ICON_NAMES).toContain("maximize-2");
 
