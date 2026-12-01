@@ -208,7 +208,8 @@
   /* Button sizes: the medium button is uppercase bold small type, the
      house button since the blog's first theme (kept on purpose, owner
      2026-11-29); the large one is bold, larger and tracked. Button.astro
-     renders them; the consent banner's buttons wear the medium size. */
+     renders them; the header's nav links and the consent banner's
+     buttons wear the medium size. */
   .press-box-md {
     padding: 7px 15px;
     font-size: var(--font-size-sm);

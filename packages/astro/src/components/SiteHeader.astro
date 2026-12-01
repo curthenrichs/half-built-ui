@@ -115,6 +115,7 @@ const isCurrent = (href: string) =>
                         <a
                           class:list={[
                             "press-box",
+                            "press-box-md",
                             isCurrent(item.href) && "tint-overlay",
                           ]}
                           href={item.href}
@@ -313,15 +314,11 @@ const isCurrent = (href: string) =>
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
-    font-size: var(--font-size-sm);
   }
 
-  /* Box, ink, and press feedback from .press-box; the nav's own size,
-     case, and hover ring are here. */
+  /* Box, ink, press feedback and the medium button size from .press-box
+     and .press-box-md; the block display and hover ring are the nav's. */
   .main-navigation .menu a {
-    padding: 7px 15px;
-    text-transform: uppercase;
-    font-weight: bold;
     display: block;
   }
 

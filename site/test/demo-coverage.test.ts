@@ -564,8 +564,9 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
   /* Owner, 2026-11-29: the banner's buttons keep the uppercase button
      type, at the system's medium button size. The cookies page's save
-     button is the same button. */
-  it("the consent buttons, on the banner and the cookies page, are the medium button: same padding, size, weight and caps as Button", async () => {
+     button is the same button, and so are the header's nav links
+     (owner, 2026-11-30). */
+  it("the consent buttons, the cookies page's save and the header nav links are the medium button: same padding, size, weight and caps as Button", async () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
 
     const p = await desktopPage(browser);
@@ -600,6 +601,10 @@ describe.skipIf(!enabled)("demo coverage", () => {
           ...document.querySelectorAll("#consent-banner [data-consent]"),
           document.querySelector("#consent-banner [data-consent-hide]"),
         ].map(pick),
+        nav: [...document.querySelectorAll("#primary-menu a")].map((el) => ({
+          look: pick(el),
+          md: el.classList.contains("press-box-md"),
+        })),
       };
     });
 
@@ -626,6 +631,12 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
     for (const c of looks.choices) expect(c).toEqual(looks.button);
     expect(save).toEqual(looks.button);
+    expect(looks.nav.length).toBeGreaterThan(0);
+
+    for (const n of looks.nav) {
+      expect(n.md).toBe(true);
+      expect(n.look).toEqual(looks.button);
+    }
   });
 
   /* Owner, 2026-11-29: the video spots lost the plate frame's faded
