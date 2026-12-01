@@ -6,7 +6,7 @@
 
 import { claim, release, type Island, type IslandHandle } from "./core/island";
 import { announce, iconButton, docOf } from "./core/dom";
-import { buildPlateModal } from "./plate-modal";
+import { buildPlateModal, type PlateModalRefs } from "./plate-modal";
 import { watchImage } from "./image-loading";
 import { ICON_CHEVRON_LEFT, ICON_CHEVRON_RIGHT } from "./core/icons";
 
@@ -208,6 +208,17 @@ interface Refs {
   homeBtn: HTMLButtonElement;
   thumbs: HTMLDivElement;
   pmOpen: (opener: HTMLElement | null) => void;
+  onStage: PlateModalRefs["onStage"];
+}
+
+/* The box the image fits: the viewbox's client box, inside its border,
+   so an image at FIT is not tucked under the stroke. 0 means no layout
+   (jsdom), and then the fallback box stands in. */
+function measureBox(viewbox: HTMLElement): { w: number; h: number } {
+  return {
+    w: viewbox.clientWidth || FALLBACK_BOX.w,
+    h: viewbox.clientHeight || FALLBACK_BOX.h,
+  };
 }
 
 function itemFor(link: HTMLAnchorElement): Item {
@@ -374,6 +385,7 @@ function buildDialog(doc: Document, labels: LightboxLabels): Refs {
     homeBtn,
     thumbs,
     pmOpen: pm.open,
+    onStage: pm.onStage,
   };
 }
 
@@ -410,10 +422,6 @@ export const mountLightbox: Island<LightboxOptions> = (
   let view: ZoomView = { zoom: 1, x: 0, y: 0 };
   let boxW = FALLBACK_BOX.w;
   let boxH = FALLBACK_BOX.h;
-  /* Registered while the dialog is open, one at a time: refit on
-     resize, torn down on close so a reopen registers a fresh one
-     rather than piling up. */
-  let onResize: (() => void) | null = null;
 
   const applyView = (r: Refs): void => {
     const item = items[index];
@@ -433,6 +441,11 @@ export const mountLightbox: Island<LightboxOptions> = (
     fit = fitZoom(item.w, item.h, boxW, boxH);
     view = initialView(item.w, item.h, boxW, boxH);
     applyView(r);
+  };
+
+  const refit = (r: Refs): void => {
+    ({ w: boxW, h: boxH } = measureBox(r.viewbox));
+    resetToFit(r);
   };
 
   const goTo = (r: Refs, i: number): void => {
@@ -648,14 +661,10 @@ export const mountLightbox: Island<LightboxOptions> = (
     r.viewbox.addEventListener("pointerup", lift);
     r.viewbox.addEventListener("pointercancel", lift);
 
-    /* Torn down here rather than in destroy(): every close (veil,
-       Escape, close box, or a consumer's own close()) fires this, so
-       the listener never outlives the open dialog. */
-    r.dialog.addEventListener("close", () => {
-      if (onResize) {
-        window.removeEventListener("resize", onResize);
-        onResize = null;
-      }
+    /* The plate modal's space changed while open (the window, or the
+       dialog's own scrollbar): measure the box again and refit. */
+    r.onStage(() => {
+      refit(r);
     });
 
     refs = r;
@@ -674,21 +683,8 @@ export const mountLightbox: Island<LightboxOptions> = (
     if (!solo) buildThumbs(r);
     r.dialog.toggleAttribute("data-solo", solo);
     r.pmOpen(link);
-    const rect = r.viewbox.getBoundingClientRect();
-    boxW = rect.width || FALLBACK_BOX.w;
-    boxH = rect.height || FALLBACK_BOX.h;
+    ({ w: boxW, h: boxH } = measureBox(r.viewbox));
     goTo(r, Math.max(0, set.indexOf(link)));
-
-    if (!onResize) {
-      onResize = (): void => {
-        const rr = r.viewbox.getBoundingClientRect();
-        boxW = rr.width || FALLBACK_BOX.w;
-        boxH = rr.height || FALLBACK_BOX.h;
-        resetToFit(r);
-      };
-
-      window.addEventListener("resize", onResize);
-    }
   };
 
   const mounted: {

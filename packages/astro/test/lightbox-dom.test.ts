@@ -10,7 +10,10 @@ import {
   FALLBACK_BOX,
 } from "../src/scripts/lightbox";
 import { LOADING_GRACE_MS } from "../src/scripts/image-loading";
-import { polyfillDialog } from "../../tooling/src/test-kit/helpers";
+import {
+  polyfillDialog,
+  stubResizeObserver,
+} from "../../tooling/src/test-kit/helpers";
 
 const PAGE = `
   <main class="prose">
@@ -668,16 +671,7 @@ describe("island lifecycle", () => {
     const img = d.querySelector<HTMLImageElement>(".lb-img");
     expect(img?.style.width).toBe("800px");
 
-    viewbox.getBoundingClientRect = () =>
-      ({
-        left: 0,
-        right: 400,
-        top: 0,
-        bottom: 300,
-        width: 400,
-        height: 300,
-      }) as DOMRect;
-
+    sizeBox(viewbox, 400, 300);
     window.dispatchEvent(new Event("resize"));
     // 1600x1200 in the new 400x300 box: fit 0.25, width 400px.
     expect(img?.style.width).toBe("400px");
@@ -687,7 +681,60 @@ describe("island lifecycle", () => {
        live percentage instead of FIT. */
     expect(d.querySelector(".lb-readout")?.textContent).toBe("FIT · 0,0");
   });
+
+  it("a stage change with no window resize re-measures the box", () => {
+    const ro = stubResizeObserver();
+    document.body.innerHTML = PAGE;
+    mountLightbox(document);
+    openViaClick(".blog-image a.lightbox-link");
+    const d = dialog();
+    const viewbox = d.querySelector<HTMLElement>(".lb-viewbox");
+    const img = d.querySelector<HTMLImageElement>(".lb-img");
+    if (!viewbox) throw new Error("no viewbox");
+    expect(img?.style.width).toBe("800px");
+
+    // The dialog's own scrollbar narrowed the stage: only the observer fires.
+    sizeBox(viewbox, 400, 300);
+    ro.fire();
+    expect(img?.style.width).toBe("400px");
+    vi.unstubAllGlobals();
+  });
+
+  it("the box is the viewbox's client box, not its border box", () => {
+    document.body.innerHTML = PAGE;
+    mountLightbox(document);
+    openViaClick(".blog-image a.lightbox-link");
+    const viewbox = dialog().querySelector<HTMLElement>(".lb-viewbox");
+    if (!viewbox) throw new Error("no viewbox");
+    dialog().close();
+
+    /* Built at the first open: give the box a 2px border, then reopen.
+       1600x1200 fits the 400x300 inside the border at 0.25, so 400px
+       wide, not 404px (fit to the 404x304 border box is 0.2525). */
+    viewbox.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        right: 404,
+        bottom: 304,
+        width: 404,
+        height: 304,
+      }) as DOMRect;
+
+    sizeBox(viewbox, 400, 300);
+    openViaClick(".blog-image a.lightbox-link");
+
+    expect(
+      document.querySelector<HTMLImageElement>(".lb-img")?.style.width,
+    ).toBe("400px");
+  });
 });
+
+/* The viewbox's client box (inside its border), which jsdom leaves 0. */
+function sizeBox(el: HTMLElement, w: number, h: number): void {
+  Object.defineProperty(el, "clientWidth", { configurable: true, value: w });
+  Object.defineProperty(el, "clientHeight", { configurable: true, value: h });
+}
 
 describe("custom selector grouping", () => {
   const CUSTOM = `

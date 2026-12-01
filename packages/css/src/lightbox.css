@@ -36,6 +36,12 @@
     );
     --lb-beside: calc(2 * (var(--icon-box) + var(--lb-gap)));
     --lb-below: calc(var(--lb-caption) + var(--lb-strip));
+
+    /* The least the viewbox shrinks to. In a very short window the
+       reserved controls leave no room, and without a floor the image
+       fitted to nothing; with one, the image stays visible and the
+       dialog scrolls instead. */
+    --lb-min-box: 120px;
   }
 
   .lb-dialog[data-solo] {
@@ -71,7 +77,7 @@
     overflow: hidden;
     border: var(--stroke) solid var(--rule);
     width: calc(var(--pm-stage-w) - var(--lb-beside));
-    height: calc(var(--pm-stage-h) - var(--lb-below));
+    height: max(var(--lb-min-box), calc(var(--pm-stage-h) - var(--lb-below)));
     background-image:
       linear-gradient(to right, var(--mat-line) 1px, transparent 1px),
       linear-gradient(to bottom, var(--mat-line) 1px, transparent 1px);
