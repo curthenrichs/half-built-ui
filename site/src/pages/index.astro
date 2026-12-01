@@ -2048,9 +2048,14 @@ const npmPackages = [
   }
 
   /* The Icons grid: the card grid at tile size, one glyph and its name
-     per ruled box. */
+     per ruled box. A 160px tile holds the longest name on one line; on a
+     phone the tile stays half the column (less half the gap), so the grid
+     keeps two columns and a long name breaks at its hyphen. */
   .demo-card-grid-icons {
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(160px, calc(50% - 10px)), 1fr)
+    );
     padding: 0;
     list-style: none;
   }
