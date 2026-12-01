@@ -4,7 +4,7 @@ import Base from "../layouts/Base.astro";
 import Rail from "../components/Rail.astro";
 import Toc from "@half-built/astro/components/Toc.astro";
 import { SECTION_TOC, componentGroup } from "../data/sections";
-import Imports from "../components/Imports.astro";
+import ShowCode from "../components/ShowCode.astro";
 import EditorNote from "@half-built/astro/content/EditorNote.astro";
 import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
 import WhenPublished from "@half-built/astro/content/WhenPublished.astro";
@@ -554,7 +554,7 @@ const npmPackages = [
                 pickers. All toggles on a page stay in sync.
               </p>
             </div>
-            <Imports code={frameImports} />
+            <ShowCode code={frameImports} lang="ts" label="Show imports" />
           </div>
 
           <div class="prose">
@@ -637,7 +637,7 @@ const npmPackages = [
                 left out.
               </p>
             </div>
-            <Imports code={cardImports} />
+            <ShowCode code={cardImports} lang="ts" label="Show imports" />
           </div>
 
           <h3>Post cards</h3>
@@ -692,7 +692,7 @@ const npmPackages = [
                 of text. Text width comes from the layout's column.
               </p>
             </div>
-            <Imports code={componentImports} />
+            <ShowCode code={componentImports} lang="ts" label="Show imports" />
           </div>
 
           <div class="prose">
@@ -1502,7 +1502,7 @@ const npmPackages = [
                 pattern sheets cover paragraph spacing and the boxed styles.
               </p>
             </div>
-            <Imports code={cssImports} />
+            <ShowCode code={cssImports} lang="ts" label="Show imports" />
           </div>
 
           <h3>Table</h3>

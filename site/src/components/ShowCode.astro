@@ -1,0 +1,39 @@
+---
+/* The demo's one code disclosure (owner, 2026-11-30: a snippet stays
+   hidden until the reader opts in). Section imports and usage samples
+   both come through here; only the blocks that are themselves the demo
+   render open (test/show-code.test.ts). */
+import type { ComponentProps } from "astro/types";
+import { Code } from "astro:components";
+import CodeBlock from "@half-built/astro/content/CodeBlock.astro";
+import codeTheme from "@half-built/astro/shiki/code-theme";
+import codeVars from "@half-built/astro/shiki/code-vars";
+
+interface Props {
+  code: string;
+  lang: ComponentProps<typeof Code>["lang"];
+  label?: string;
+  filename?: string;
+}
+
+const { code, lang, label = "Show code", filename }: Props = Astro.props;
+---
+
+<details class="demo-show-code">
+  <summary class="summary-plain demo-quiet-summary">{label}</summary>
+  <CodeBlock filename={filename}>
+    <Code code={code} lang={lang} theme={codeTheme} transformers={[codeVars]} />
+  </CodeBlock>
+</details>
+
+<style>
+  /* The summary is the site's quiet disclosure (.demo-quiet-summary in
+     site.css). The block below it is the code island's own furniture. */
+  .demo-show-code {
+    margin: 0 0 1.5em;
+  }
+
+  .demo-show-code[open] > summary {
+    margin-bottom: 10px;
+  }
+</style>
