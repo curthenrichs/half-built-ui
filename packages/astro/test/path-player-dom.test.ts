@@ -7,6 +7,7 @@ import { createPathPlayer } from "../src/scripts/path-player";
 import {
   polyfillDialog,
   stubRafOnFakeTimers,
+  stubResizeObserver,
   recordingContext,
   type RecordingContext,
 } from "../../tooling/src/test-kit/helpers";
@@ -190,6 +191,25 @@ describe("createPathPlayer", () => {
     window.dispatchEvent(new Event("resize"));
     expect(canvas.width).toBe(Math.floor(300 * (window.devicePixelRatio || 1)));
     player.close();
+  });
+
+  it("a stage change with no window resize re-lays the timeline", () => {
+    const ro = stubResizeObserver();
+    const player = makePlayer();
+    player.open(null);
+    const timeline = document.querySelector<HTMLElement>(".pp-timeline");
+    const canvas = document.querySelector<HTMLCanvasElement>(".pp-tracks");
+    if (!timeline || !canvas) throw new Error("no timeline");
+
+    Object.defineProperty(timeline, "clientWidth", {
+      configurable: true,
+      value: 300,
+    });
+
+    ro.fire();
+    expect(canvas.width).toBe(Math.floor(300 * (window.devicePixelRatio || 1)));
+    player.close();
+    vi.unstubAllGlobals();
   });
 
   it("Space toggles play only when not on a button", () => {
