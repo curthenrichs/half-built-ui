@@ -396,7 +396,6 @@
     padding: 8px 10px;
     overflow: auto;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
     background: var(--code-bg);
     color: var(--code-fg);
     border: var(--stroke) solid var(--code-line);

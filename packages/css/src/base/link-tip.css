@@ -15,12 +15,12 @@
     font-size: var(--font-size-sm);
     line-height: 1.3;
 
-    /* A URL is one unbroken word; capped and wrapped it folds into a
-       few short lines instead of a spear off the viewport edge. UI
-       label, not prose: the no-cap rule does not apply. */
+    /* A URL is one unbroken word; capped, and wrapped by the
+       .wrap-anywhere pattern the island adds, it folds into a few short
+       lines instead of a spear off the viewport edge. UI label, not
+       prose: the no-cap rule does not apply. */
     max-width: calc(100vw - 40px);
     width: max-content;
-    overflow-wrap: anywhere;
     box-sizing: border-box;
     pointer-events: none;
     opacity: 0;

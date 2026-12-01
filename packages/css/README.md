@@ -55,7 +55,7 @@ the imports above:
 | `Popout` with `mountPopouts` (`scripts/popout`) | `popout.css` |
 | `Toc`, either form, and `mountToc` (`scripts/toc`) | `toc.css` |
 | Highlighted code and the code island (`scripts/code-island`) | `code.css`, inside a `.prose` wrapper |
-| The link tip and scroll-to-top button (`scripts/link-tip`, `scripts/scroll-top`) | none: they are in the base entry |
+| The link tip and scroll-to-top button (`scripts/link-tip`, `scripts/scroll-top`) | none: they are in the base entry, and the link tip wraps with `.wrap-anywhere` from `patterns.css` |
 
 The three plate-modal files can load in any order; see Layers below.
 
@@ -214,6 +214,11 @@ in scoped styles.
 - `.summary-plain`: a `<summary>` without the browser's disclosure
   marker, for one that draws its own (the inline `Toc`, `Footer`'s
   collapsible groups).
+- `.wrap-anywhere`: a long unbroken word (a handle, a URL, a big
+  number) breaks at the box's edge instead of widening it, with the
+  fallback the oldest supported WebKit needs (`AuthorBox`, `PostCard`'s
+  author, `StatLedger` values, the link tip). Wear it rather than
+  writing `overflow-wrap: anywhere`.
 - `.tint-overlay`: a positioned `::before` filling the element with
   `--tint-color` (default `--ink`) at `--tint-opacity` (default 0.1).
   `Callout.astro` sets its own tint color instead of reimplementing the

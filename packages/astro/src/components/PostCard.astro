@@ -73,7 +73,7 @@ const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
         ><a href={href} rel="bookmark">{title}</a></Heading
       >
       <ul class="entry-meta">
-        <li class="post-author">
+        <li class="post-author wrap-anywhere">
           <Icon name="user" size={11} />
           {author}
         </li>
@@ -265,14 +265,12 @@ const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
 
   /* The author is a real person's name, shown as given: no
      recapitalizing ("danah boyd" stays lowercase), and a handle with no
-     break point wraps inside the card instead of widening it. min-width
-     lets the item shrink below the name's length; anywhere lowers the
-     text's min-content so the anonymous flex item beside the icon can
-     shrink too. */
+     break point wraps inside the card instead of widening it:
+     .wrap-anywhere breaks it, and min-width lets the item shrink below
+     the name's length. */
   .entry-meta .post-author {
     text-transform: none;
     min-width: 0;
-    overflow-wrap: anywhere;
   }
 
   /* The name wraps; the person glyph beside it keeps its size. */

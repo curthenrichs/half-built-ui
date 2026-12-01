@@ -2,7 +2,9 @@
    one home (owner, 2026-11-29: use existing patterns whole). A summary
    without the disclosure marker is .summary-plain in patterns.css; a
    color swatch on the demo site is .demo-swatch in site.css, and its
-   quiet underlined summary is .demo-quiet-summary there. */
+   quiet underlined summary is .demo-quiet-summary there. A long word
+   wraps with .wrap-anywhere, which carries the floor engine's fallback
+   (owner, 2026-11-30: shared pattern, not copies). */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +36,16 @@ describe("pattern reuse", () => {
     ).map(rel);
 
     expect(hiding).toEqual(["packages/css/src/patterns.css"]);
+  });
+
+  it("only .wrap-anywhere writes the anywhere wrap and its fallback", () => {
+    const wrapping = SOURCES.filter((f) =>
+      /overflow-wrap:\s*anywhere|word-break:\s*break-word/.test(
+        readFileSync(f, "utf-8"),
+      ),
+    ).map(rel);
+
+    expect(wrapping).toEqual(["packages/css/src/patterns.css"]);
   });
 
   it("one rule draws the quiet underlined summary", () => {
