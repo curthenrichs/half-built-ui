@@ -61,6 +61,15 @@ local working files, gitignored and never committed.
 
 ## House style
 
+- **STOP REIMPLEMENTING AD HOC IMPLEMENTATIONS. USE EXISTING GOOD
+  PATTERNS AND SUGGEST REFACTORS TO KEEP THE PATTERNS CLEAN.** (owner,
+  2026-11-29). A component or site rule applies the pattern class,
+  token or component whole (`patterns.css`, the tokens, `PlateFrame`,
+  `Button`, `Field`), never a partial copy of it; `demo-coverage` and
+  `token-audit` tests hold some of this. When a pattern lacks something,
+  or the same pieces get reassembled in two places, propose the
+  refactor first.
+
 - No em dashes anywhere: code comments, docs, READMEs.
 - Formatting and whitespace are tooling's job, never a hand pass
   (owner, 2026-09-10). Prettier (the tooling preset, defaults plus the
@@ -89,6 +98,10 @@ local working files, gitignored and never committed.
 - html-validate cannot `extends` the package's JSON preset (upstream
   import-attribute gap); consumers keep a local copy of
   `htmlvalidate.json`.
+  So a component that sets a new inline property (`--meter-*`,
+  `--yt-*`, `--range-segments`) adds it to the preset's
+  `no-inline-style` allowlist and says in its README that local copies
+  need it too; the blog's copy is updated at its pin bump.
 - The css breakpoints are `@custom-media`; consumers wire
   postcss-custom-media plus postcss-global-data fed the breakpoints
   file (recipe in `packages/css/README.md`).

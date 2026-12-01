@@ -34,3 +34,23 @@ export function iconButton(
 export function docOf(root: ParentNode): Document {
   return root.ownerDocument ?? (root as Document);
 }
+
+/* Every write to a live region goes through here. New words are written
+   as they are. The same words again are not a change a screen reader
+   hears, so they gain (or lose) a trailing no-break space: the text
+   changes and is spoken, and sounds the same. The region is never
+   emptied on the way; VoiceOver spoke a clear as a blank and dropped the
+   words that followed it (screen-reader trial, 2026-11-29). WordPress's
+   wp.a11y.speak repeats a message the same way. */
+const NBSP = String.fromCharCode(0xa0);
+
+export function announce(region: HTMLElement, text: string): void {
+  const current = region.textContent;
+  const bare = current.endsWith(NBSP) ? current.slice(0, -1) : current;
+
+  if (text === "" || bare !== text) {
+    region.textContent = text;
+  } else {
+    region.textContent = current.endsWith(NBSP) ? text : `${text}${NBSP}`;
+  }
+}

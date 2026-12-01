@@ -52,6 +52,32 @@ describe.skipIf(!enabled)("built html", () => {
     expect(failures).toEqual([]);
   });
 
+  /* Nothing on a built page fetches from Google: a YouTube embed's
+     thumbnail and player are added by script only after the reader
+     allows all cookies. A plain link to the watch page is fine, since
+     nothing is requested until the reader follows it, so a link (its
+     href and its text) is the one place a Google host may appear.
+     Anywhere else (a src, a poster, a preload, an inline style or
+     script) could fetch. */
+  it("no built page names a Google host outside a link, and has no iframe", () => {
+    const google =
+      /(?:^|[^a-z0-9-])(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|google\.com)/i;
+
+    for (const file of htmlFiles(DIST)) {
+      const html = readFileSync(file, "utf-8").replace(
+        /<a\b[^>]*>[\s\S]*?<\/a>/gi,
+        "",
+      );
+
+      expect(google.exec(html)?.[0], file).toBeUndefined();
+
+      expect(
+        /<iframe\b/.exec(html)?.[0],
+        `${file} has an iframe`,
+      ).toBeUndefined();
+    }
+  });
+
   /* Crawlers follow hrefs, so no lightbox link may point at a raster
      original: the href is the page's own webp rendition and the
      original rides in data-lb-original for the lightbox script. SVGs

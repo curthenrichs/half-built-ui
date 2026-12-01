@@ -133,6 +133,72 @@
     min-width: 11em;
   }
 
+  /* The Used for column holds sentences: on a phone the table scrolls
+     rather than squeezing it to a word a line. */
+  .demo-pattern-table td:nth-child(3),
+  .demo-pattern-table th:nth-child(3) {
+    min-width: 16em;
+  }
+
+  /* The primitives ledger: each value beside a swatch of itself, on one
+     line, so the alpha values do not wrap and stretch their rows (the
+     table scrolls sideways instead). */
+  .demo-primitives td {
+    white-space: nowrap;
+  }
+
+  .demo-swatch-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .demo-swatch {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: var(--stroke) solid var(--rule);
+  }
+
+  .demo-meter {
+    margin: 0;
+  }
+
+  .demo-meter figcaption {
+    margin-top: 4px;
+  }
+
+  .demo-pattern-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .demo-pattern-row .press-box,
+  .demo-pattern-table .button-row .press-box,
+  .demo-pattern-join .field-join-button {
+    padding: 4px 8px;
+    font-size: var(--font-size-xs);
+  }
+
+  .demo-pattern-box {
+    padding: 6px 10px;
+  }
+
+  .demo-pattern-stage {
+    position: relative;
+    min-height: 40px;
+  }
+
+  .demo-pattern-join {
+    max-width: 14em;
+  }
+
+  .demo-pattern-choices {
+    margin: 0;
+    padding: 4px 10px;
+  }
+
   /* The straddle specimen: room above for the label and an empty box
      under it. */
   .demo-straddle-specimen {
@@ -154,48 +220,17 @@
     position: relative;
   }
 
+  /* The knob is the first accent's press box (.press-box-accent-1 in
+     patterns.css, on the summary in Rail.astro): its line, ink, tint
+     and hover step come from there; this rule adds only layout. */
   .site-knob > summary {
-    cursor: pointer;
-    list-style: none;
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 8px 14px;
-    color: var(--accent-1-ink);
-    background: var(--surface);
-    border: var(--stroke) solid var(--accent-1);
     box-shadow: var(--shadow);
     font-size: var(--font-size-sm);
     white-space: nowrap;
-  }
-
-  /* The tints hold var(): behind @supports, or a browser without
-     color-mix drops them to a transparent ground. */
-  @supports (color: color-mix(in srgb, red, red)) {
-    .site-knob > summary {
-      background: color-mix(in srgb, var(--accent-1) 6%, var(--surface));
-    }
-  }
-
-  .site-knob > summary::-webkit-details-marker {
-    display: none;
-  }
-
-  /* Hover is the accent press box's tint step (patterns.css), not an
-     outline: an outline in the rule ink sat as a dark rim outside the
-     accent border, and touch browsers keep :hover applied after a tap,
-     so the rim stayed on the knob just tapped (owner report
-     2026-09-09). */
-  @supports (color: color-mix(in srgb, red, red)) {
-    .site-knob > summary:hover {
-      background: color-mix(in srgb, var(--accent-1) 14%, var(--surface));
-    }
-  }
-
-  .site-toolbar-swatch {
-    width: 12px;
-    height: 12px;
-    border: 1px solid var(--rule);
   }
 
   .site-toolbar-swatch-1 {
@@ -226,7 +261,9 @@
   }
 
   .site-toolbar-scroll {
-    max-height: calc(100vh - 12rem);
+    /* Short of the consent banner while it shows (--consent-h is its
+       live height, 0 otherwise), so the upward panel never runs under it. */
+    max-height: calc(100vh - 12rem - var(--consent-h, 0px));
     overflow: auto;
     padding: 14px;
     display: flex;
@@ -275,15 +312,13 @@
     margin-left: auto;
   }
 
+  /* The toolbar's buttons are press boxes (.press-box on each in
+     Rail.astro), here at the toolbar's compact size. */
   .site-toolbar-presets button,
   .site-toolbar-flip,
   .site-toolbar-actions button {
-    color: var(--ink);
-    background: var(--surface);
-    border: var(--stroke) solid var(--rule);
     padding: 4px 8px;
     font-size: var(--font-size-sm);
-    cursor: pointer;
   }
 
   /* The chip whose bases are live wears the accent-box treatment (the
@@ -337,16 +372,15 @@
     white-space: nowrap;
   }
 
-  .site-toolbar-more summary {
+  /* A quiet disclosure: an underlined small summary instead of a marker
+     triangle, so it reads as a control and not a list item (the
+     palette panel's details and the demo's import blocks). */
+  .demo-quiet-summary {
     cursor: pointer;
-    list-style: none;
+    width: fit-content;
     font-size: var(--font-size-sm);
     text-decoration: underline;
     text-underline-offset: 3px;
-  }
-
-  .site-toolbar-more summary::-webkit-details-marker {
-    display: none;
   }
 
   .site-toolbar-more[open] summary {
@@ -362,7 +396,6 @@
     padding: 8px 10px;
     overflow: auto;
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
     background: var(--code-bg);
     color: var(--code-fg);
     border: var(--stroke) solid var(--code-line);
@@ -393,8 +426,6 @@
     /* The knob's inset from the viewport corner, shared with the
        footer's reserve below so the two cannot drift apart. */
     :root {
-      --site-rail-inset: 1rem;
-
       /* A fixed knob takes no room in flow, so the footer's last
          links ended under it (owner report 2026-09-09): Portfolio and
          Okos Polip at phone widths, and the Site column's Components and
@@ -405,14 +436,24 @@
          it to the knob's room: the inset, the knob (font-size-sm plus
          8px of padding and the stroke each side, 40px), and a line of
          air. */
-      --dock-bottom: calc(var(--site-rail-inset) + 40px + 1rem);
+      --dock-bottom: calc(var(--floater-bottom) + var(--floater-size) + 1rem);
     }
 
     .site-rail {
       position: fixed;
       top: auto;
-      bottom: var(--site-rail-inset);
-      left: var(--site-rail-inset);
+
+      /* Rides above the consent banner while it shows. */
+      bottom: calc(var(--floater-bottom) + var(--consent-h, 0px));
+      left: var(--floater-side);
+      transition: bottom var(--transition-dock);
+    }
+
+    /* Floating, the knob is a floater like scroll-to-top: the same
+       inset (the package's --floater-* tokens) and no shadow (owner
+       report 2026-11-28). */
+    .site-knob > summary {
+      box-shadow: none;
     }
 
     .site-rail .toc-panel {
@@ -439,14 +480,16 @@
   margin: 0 0 2em;
 }
 
-.demo-plate-frame img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .demo-meter-stack {
   display: grid;
   gap: 16px;
   margin: 0 0 2em;
+}
+
+/* The knob's lift above the consent banner is instant under reduced
+   motion. */
+@media (prefers-reduced-motion: reduce) {
+  .site-rail {
+    transition: none;
+  }
 }

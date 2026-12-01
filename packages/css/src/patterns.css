@@ -24,8 +24,8 @@
     background: linear-gradient(
       to bottom,
       var(--rule) 0%,
-      rgba(0, 0, 0, 0) 35%,
-      rgba(0, 0, 0, 0) 65%,
+      transparent 35%,
+      transparent 65%,
       var(--rule) 100%
     );
   }
@@ -72,13 +72,13 @@
   .boxed-label-straddle-compact {
     left: 10px;
     padding: 3px 8px;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
   }
 
   /* Icon box: 30x30 bordered interactive square (social icons, magnifier). */
   .icon-box {
-    width: 30px;
-    height: 30px;
+    width: var(--icon-box);
+    height: var(--icon-box);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -96,7 +96,7 @@
      amber ring (base/reset.css), which is why this is :hover alone (a
      mouse click must never leave a ring behind, review 2026-08-23, R3). */
   .icon-box:hover {
-    outline: 2px solid currentColor;
+    outline: var(--stroke) solid currentColor;
   }
 
   /* Pressable box: a bordered light box that inverts to ink while held,
@@ -190,6 +190,39 @@
     }
   }
 
+  /* Status line: the bold line a form writes its outcome into, a
+     role="status" live region (Subscribe, the cookie settings). It stays
+     rendered while empty and only its margin collapses: a live region
+     hidden with display: none is not in the accessibility tree when its
+     text arrives, and screen readers skip the announcement (the NVDA and
+     VoiceOver trial, 2026-11-29). Type size stays with the component. */
+  .status-line {
+    margin: 10px 0 0;
+    font-weight: 700;
+  }
+
+  .status-line:empty {
+    margin: 0;
+  }
+
+  /* Button sizes: the medium button is uppercase bold small type, the
+     house button since the blog's first theme (kept on purpose, owner
+     2026-11-29); the large one is bold, larger and tracked. Button.astro
+     renders them; the consent banner's buttons wear the medium size. */
+  .press-box-md {
+    padding: 7px 15px;
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .press-box-lg {
+    padding: 10px 24px;
+    font-size: var(--font-size-md);
+    font-weight: 700;
+    letter-spacing: var(--tracking-label);
+  }
+
   /* Button row: a run of buttons side by side with air between them,
      wrapping onto a second line when the column runs out (the style
      guide's variant rows). The gap is the row's only spacing; the
@@ -246,7 +279,7 @@
     color: var(--on-ink);
     background-color: var(--ink);
     font-size: var(--font-size-xs);
-    font-weight: bold;
+    font-weight: 700;
     line-height: 1;
   }
 
@@ -263,7 +296,7 @@
     color: var(--accent-1);
     font-weight: 700;
     letter-spacing: 0.2em;
-    text-shadow: 0 2px 10px rgb(0 0 0 / 65%);
+    text-shadow: var(--shadow-text);
   }
 
   /* Rule box: the plain bordered prose container at frame padding
@@ -272,6 +305,31 @@
   .rule-box {
     border: var(--stroke) solid var(--rule);
     padding: var(--frame-pad);
+  }
+
+  /* Summary plain: a <summary> without the browser's disclosure marker,
+     for a summary that draws its own (the inline Toc, the footer's
+     collapsible groups, a press-box knob). */
+  .summary-plain {
+    list-style: none;
+  }
+
+  .summary-plain::-webkit-details-marker {
+    display: none;
+  }
+
+  /* Wrap anywhere: a long unbroken word (an author handle, a URL, a
+     big number) breaks at the box's edge instead of widening it, and
+     can shrink a flex item below its length. word-break: break-word is
+     the deprecated spelling of the same break; the floor's WebKit 15.4
+     drops overflow-wrap: anywhere and honors only that (the post card's
+     long author handle ran 576px in a 310px card, floor job
+     2026-11-30). Wear this rather than writing either line. */
+  .wrap-anywhere {
+    overflow-wrap: anywhere;
+
+    /* stylelint-disable-next-line declaration-property-value-keyword-no-deprecated, plugin/use-baseline -- the floor engine's fallback, see above */
+    word-break: break-word;
   }
 
   /* Caption: the quiet small line under an image, beside media text, or
@@ -287,7 +345,7 @@
   .micro-label {
     font-size: var(--font-size-xs);
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
   }
 
   /* Joined field: a text entry and its action button fused in one
@@ -329,7 +387,7 @@
     min-width: 0;
     border: 0;
     border-radius: 0;
-    padding: 10px 12px;
+    padding: var(--field-pad);
     background: transparent;
     color: var(--field-text, var(--field-ink, var(--ink)));
     font-family: var(--font-body);
@@ -388,7 +446,7 @@
     font-size: var(--font-size-sm);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
     cursor: pointer;
     position: relative;
     z-index: var(--z-raised);
@@ -399,18 +457,412 @@
     outline-offset: -4px;
   }
 
+  /* Choice: the house radio and checkbox, worn by a label that wraps
+     its input. An ink ring at the stroke width in place of the
+     browser's blue control, round for a radio and square for a
+     checkbox, with an accent mark that shows only when checked: a dot
+     for the radio, a check for the checkbox. .choice-set is the
+     fieldset that groups them. Forced colors get the system control
+     back, since the mark is a background. */
+  .choice-set {
+    margin: 0 0 14px;
+    padding: 14px 18px;
+    border: var(--stroke) solid var(--rule);
+  }
+
+  .choice-set legend {
+    padding: 0 6px;
+    font-weight: 700;
+  }
+
+  .choice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+    cursor: pointer;
+  }
+
+  .choice input {
+    appearance: none;
+    display: grid;
+    place-content: center;
+    flex: none;
+    width: var(--control-sm);
+    height: var(--control-sm);
+    margin: 0;
+    border: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    background: var(--surface);
+    cursor: pointer;
+  }
+
+  .choice input[type="radio"] {
+    border-radius: 50%;
+  }
+
+  .choice input::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    background: var(--accent-1-ink);
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0, 43% 62%);
+    transform: scale(0);
+  }
+
+  .choice input[type="radio"]::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    clip-path: none;
+  }
+
+  .choice input:checked::before {
+    transform: none;
+  }
+
+  .choice input:disabled {
+    cursor: not-allowed;
+    opacity: var(--opacity-disabled);
+  }
+
+  /* Only forced-colors browsers apply this, so older ones lose nothing. */
+  /* stylelint-disable-next-line plugin/use-baseline -- forced-colors mode only */
+  @media (forced-colors: active) {
+    .choice input {
+      appearance: auto;
+    }
+  }
+
+  /* Fields: the house text field, dropdown, text area, file picker and
+     color picker, each the joined field's box standing alone (square,
+     an ink rule at the stroke width, the --well ground, small body
+     type) and the site's keyboard ring. .field stacks a .field-label,
+     an optional .field-hint, the control, and a .field-error line;
+     Field.astro writes the same markup with the ARIA wiring. A control
+     marked aria-invalid="true" takes the error ink on its rule. Number
+     spinners stay native: Firefox cannot restyle them without removing
+     them, and color-scheme already themes them. */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 16px;
+  }
+
+  .field-label {
+    font-weight: 700;
+  }
+
+  .field-hint {
+    color: var(--ink-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  .field-error {
+    color: var(--error-ink);
+    font-size: var(--font-size-sm);
+    font-weight: 700;
+  }
+
+  .field-input,
+  .field-select,
+  .field-textarea,
+  .field-file {
+    width: 100%;
+    margin: 0;
+    border: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    padding: var(--field-pad);
+    background-color: var(--well);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--font-size-sm);
+    line-height: 1.4;
+  }
+
+  .field-input::placeholder,
+  .field-textarea::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+  }
+
+  .field-textarea {
+    display: block;
+    min-height: 6em;
+
+    /* stylelint-disable-next-line plugin/use-baseline -- browsers without it keep their own handle */
+    resize: vertical;
+  }
+
+  /* The dropdown's chevron is two gradient triangles in the ink, not an
+     image, so it follows the theme and a palette edit. */
+  .field-select {
+    appearance: none;
+    padding-right: 36px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+      linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position:
+      calc(100% - 18px) 50%,
+      calc(100% - 12px) 50%;
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+
+  /* The file picker's button is the joined field's button on the
+     other side: flush with the box's edge, a rule between it and the
+     file name, the shaded press box's ground and the button type
+     (owner call 2026-11-28). */
+  .field-file {
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .field-file::file-selector-button {
+    margin: 0 12px 0 0;
+    border: 0;
+    border-right: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    padding: 10px 18px;
+    background-color: var(--hairline);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: var(--tracking-label);
+    cursor: pointer;
+  }
+
+  @supports (color: color-mix(in srgb, red, red)) {
+    .field-file::file-selector-button {
+      background-color: color-mix(in srgb, var(--ink) 20%, var(--surface));
+    }
+  }
+
+  .field-file::file-selector-button:active {
+    background-color: var(--ink);
+    color: var(--on-ink);
+  }
+
+  /* The color picker: a flat square swatch inside the ink rule, in
+     place of the browser's rounded gray bevel. */
+  .field-color {
+    appearance: none;
+    width: 44px;
+    height: 28px;
+    margin: 0;
+    border: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    padding: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .field-color::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  .field-color::-webkit-color-swatch {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .field-color::-moz-color-swatch {
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* The slider: Meter's bar as the range input itself (the band
+     ground, an ink rule at the stroke width, square ends) with the
+     first accent's ink filled to the value, and a square press-box
+     knob. The fill is a background sized by --range-fill, which the
+     range-fill island in @half-built/astro keeps at the value's share;
+     Firefox also paints it natively through ::-moz-range-progress, so
+     there it shows without the script. .field-range-segmented lays
+     Meter's ticks over the fill, --range-segments of them (10 by
+     default). Forced colors get the system slider back. */
+  .field-range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: var(--control-sm);
+    margin: 6px 0;
+    border: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    padding: 0;
+    background:
+      linear-gradient(var(--accent-1-ink), var(--accent-1-ink)) 0 0 /
+        var(--range-fill, 0%) 100% no-repeat,
+      var(--band);
+    cursor: pointer;
+  }
+
+  /* The ticks follow the knob's travel, half a knob (8px) in from each
+     end, so a tick sits where the knob stops. The tick layer starts 9px
+     in and ends 9px short; its period is (layer + 2px) / segments, the
+     travel divided evenly, so each 2px tick centers on a stop and the
+     last one, which would land on the bar's end, falls outside the
+     layer. */
+  .field-range-segmented {
+    background-color: var(--band);
+    background-image:
+      repeating-linear-gradient(
+        to right,
+        transparent 0 calc((100% + 2px) / var(--range-segments, 10) - 2px),
+        var(--rule) calc((100% + 2px) / var(--range-segments, 10) - 2px)
+          calc((100% + 2px) / var(--range-segments, 10))
+      ),
+      linear-gradient(var(--accent-1-ink), var(--accent-1-ink));
+    background-position:
+      9px 0,
+      0 0;
+    background-size:
+      calc(100% - 18px) 100%,
+      var(--range-fill, 0%) 100%;
+    background-repeat: no-repeat;
+  }
+
+  /* Scale: labels under a Meter or a slider. Each span sits at
+     --scale-at, a fraction of the bar; the end labels hug the bar's
+     edges instead of centering over them. .scale-knob insets the
+     middle labels by half the slider's knob so they sit under the
+     knob's stops. Meter.astro and Field.astro render it, aria-hidden,
+     since the control already carries its value. */
+  .scale {
+    position: relative;
+    height: 1.5em;
+    margin-top: 4px;
+    color: var(--ink-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.5;
+  }
+
+  .scale span {
+    position: absolute;
+    top: 0;
+    left: calc(
+      var(--scale-inset, 0px) + (100% - 2 * var(--scale-inset, 0px)) *
+        var(--scale-at, 0)
+    );
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .scale span[data-edge="start"] {
+    left: 0;
+    transform: none;
+  }
+
+  .scale span[data-edge="end"] {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+
+  .scale-knob {
+    --scale-inset: 8px;
+  }
+
+  .field-range::-webkit-slider-runnable-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .field-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 28px;
+    margin-top: -7px;
+    border: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    background: var(--surface);
+  }
+
+  .field-range:active::-webkit-slider-thumb {
+    background: var(--ink);
+  }
+
+  .field-range::-moz-range-track {
+    height: 100%;
+    background: transparent;
+  }
+
+  .field-range::-moz-range-progress {
+    height: 100%;
+    background: var(--accent-1-ink);
+  }
+
+  .field-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 16px;
+    height: 28px;
+    border: var(--stroke) solid var(--rule);
+    border-radius: 0;
+    background: var(--surface);
+  }
+
+  .field-range:active::-moz-range-thumb {
+    background: var(--ink);
+  }
+
+  .field-range:disabled {
+    cursor: not-allowed;
+    opacity: var(--opacity-disabled);
+  }
+
+  /* The fill and ticks are backgrounds, which forced colors drop. */
+  /* stylelint-disable-next-line plugin/use-baseline -- forced-colors mode only */
+  @media (forced-colors: active) {
+    .field-range {
+      appearance: auto;
+    }
+  }
+
+  :is(
+    .field-input,
+    .field-select,
+    .field-textarea,
+    .field-file,
+    .field-color
+  )[aria-invalid="true"] {
+    border-color: var(--error-ink);
+  }
+
+  :is(
+    .field-input,
+    .field-select,
+    .field-textarea,
+    .field-file,
+    .field-color
+  ):disabled {
+    cursor: not-allowed;
+    opacity: var(--opacity-disabled);
+  }
+
+  /* The chevron is a background, which forced colors drop: the system
+     dropdown comes back there. */
+  /* stylelint-disable-next-line plugin/use-baseline -- forced-colors mode only */
+  @media (forced-colors: active) {
+    .field-select {
+      appearance: auto;
+    }
+  }
+
   /* Plate frame: the plate modal's frame inline (0.15.0). The outer box
-     is the modal's zone (.pm-zone's padding) and paints the four 22px
+     is the modal's zone (.pm-zone's padding) and paints the four
      accent corner strokes as eight solid gradient layers, so the
      consumer adds no corner elements; forced colors may drop the
      strokes, and the content is untouched either way. The plate inside
      is .pm-plate's surface and shadow, and an .icon-box carrying
      .plate-frame-corner straddles the plate's top-right corner at
-     .pm-close's offsets. These values mirror plate-modal.css and must
-     stay in step with it, phone rule included. */
+     .pm-close's offsets. Frame and modal read the same tokens
+     (--plate-pad, --corner-size, --corner-straddle), and the phone rule
+     below matches the modal's. */
   .plate-frame {
     position: relative;
-    padding: 26px 30px;
+    padding: var(--plate-pad);
     max-width: 100%;
     box-sizing: border-box;
     background-image:
@@ -433,14 +885,14 @@
       right bottom,
       right bottom;
     background-size:
-      22px var(--stroke),
-      var(--stroke) 22px,
-      22px var(--stroke),
-      var(--stroke) 22px,
-      22px var(--stroke),
-      var(--stroke) 22px,
-      22px var(--stroke),
-      var(--stroke) 22px;
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size),
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size),
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size),
+      var(--corner-size) var(--stroke),
+      var(--stroke) var(--corner-size);
   }
 
   .plate-frame-plate {
@@ -453,8 +905,8 @@
 
   .plate-frame-corner {
     position: absolute;
-    top: -17px;
-    right: -17px;
+    top: var(--corner-straddle);
+    right: var(--corner-straddle);
     z-index: var(--z-raised);
   }
 
@@ -467,13 +919,22 @@
   /* Phone: the corners crowd the edges, as in the modal. */
   @media (--bp-phone) {
     .plate-frame {
-      padding: 16px 9px;
+      padding: var(--plate-pad-phone);
       background-image: none;
     }
 
     .plate-frame-corner {
       right: 16px;
     }
+  }
+
+  /* Media in a plate frame fills the frame's width at its own shape,
+     inline and in the plate modal (where plate-modal.css sizes the
+     content element), so a consumer writes no sizing of its own. */
+  [data-plate-frame-content] > :is(img, svg, video, canvas) {
+    display: block;
+    width: 100%;
+    height: auto;
   }
 
   /* Image loading state (mountImageLoading in @half-built/astro). The
@@ -495,7 +956,7 @@
 
   .img-frame > img {
     display: block;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   .img-frame::before {
@@ -525,7 +986,7 @@
       var(--band);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   .img-frame[data-loading]::before {
@@ -550,7 +1011,7 @@
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   [data-loading] > .img-loading {

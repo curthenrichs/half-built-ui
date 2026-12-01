@@ -75,19 +75,22 @@ describe("code island decorator (DOM runtime)", () => {
     expect(btn.textContent).toBe("FAILED");
   });
 
-  it("announces the copy outcome through a status region", async () => {
+  /* The status line goes through announce() (core/dom.ts): the outcome
+     is written once it is known, and the region is never emptied on the
+     way, since a reader can speak the clear as a blank and drop the
+     words after it. */
+  it("announces the copy outcome through a status region, and keeps it after the button resets", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     mountCodeIslands(document);
     const status = document.querySelector('.code-island-bar [role="status"]');
     expect(status?.classList.contains("screen-reader-text")).toBe(true);
-    clickCopy(0);
-    await Promise.resolve();
-    await Promise.resolve();
-    vi.advanceTimersByTime(0);
+    const btn = clickCopy(0);
+    await settle();
     expect(status?.textContent).toBe("COPIED");
     vi.advanceTimersByTime(1500);
-    expect(status?.textContent).toBe("");
+    expect(btn.textContent).toBe("COPY");
+    expect(status?.textContent).toBe("COPIED");
   });
 
   it("announces a failed copy through the same status region", async () => {
@@ -96,48 +99,34 @@ describe("code island decorator (DOM runtime)", () => {
     mountCodeIslands(document);
     const status = document.querySelector('.code-island-bar [role="status"]');
     clickCopy(0);
-    await Promise.resolve();
-    await Promise.resolve();
-    vi.advanceTimersByTime(0);
+    await settle();
     expect(status?.textContent).toBe("FAILED");
   });
 
-  it("clears the status before re-announcing so a repeat copy is a fresh DOM change", async () => {
+  it("a repeat copy changes the status without ever emptying it", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     mountCodeIslands(document);
     const status = document.querySelector('.code-island-bar [role="status"]');
     const btn = clickCopy(0);
     await settle();
-    vi.advanceTimersByTime(0);
     expect(status?.textContent).toBe("COPIED");
 
-    /* Second click inside the reset window. If the handler wrote "COPIED"
-       straight over the existing "COPIED" text, that is not a DOM change
-       and a screen reader would stay silent on the repeat copy. Clearing
-       first, synchronously, before the outcome is known makes the later
-       re-announcement an observable change. */
     btn.click();
-    expect(status?.textContent).toBe("");
-
-    await settle();
-    vi.advanceTimersByTime(0);
     expect(status?.textContent).toBe("COPIED");
+    await settle();
+    expect(status?.textContent).toBe("COPIED ");
   });
 
-  it("destroy mid-copy leaves no timer behind to write into the removed status", async () => {
+  it("destroy after a copy leaves no timer behind", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     const handle = mountCodeIslands(document);
-    const status = document.querySelector('.code-island-bar [role="status"]');
     clickCopy(0);
     await settle();
 
-    /* The outcome is known but its announcement is still queued. */
     handle.destroy();
     expect(vi.getTimerCount()).toBe(0);
-    vi.advanceTimersByTime(1500);
-    expect(status?.textContent).toBe("");
   });
 
   it("mounting twice decorates each pre once (claim guards the second pass)", () => {

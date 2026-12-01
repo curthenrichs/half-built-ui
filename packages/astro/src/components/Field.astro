@@ -1,0 +1,154 @@
+---
+import type { HTMLAttributes } from "astro/types";
+import { mergeStyle, rangeTicks } from "../lib/field";
+import { scaleMarks } from "../lib/scale";
+
+type FieldType =
+  | "text"
+  | "email"
+  | "number"
+  | "search"
+  | "url"
+  | "tel"
+  | "password"
+  | "textarea"
+  | "select"
+  | "file"
+  | "color"
+  | "range";
+
+type Props = {
+  label: string;
+  name: string;
+  type?: FieldType;
+  id?: string;
+  hint?: string;
+  error?: string;
+  required?: boolean;
+  segments?: number;
+  tickLabels?: boolean;
+  minLabel?: string;
+  maxLabel?: string;
+  class?: string;
+} & Omit<
+  HTMLAttributes<"input">,
+  "type" | "id" | "name" | "required" | "class"
+> &
+  Pick<HTMLAttributes<"textarea">, "rows" | "cols" | "wrap">;
+
+const props: Props = Astro.props;
+
+const {
+  label,
+  name,
+  type = "text",
+  id = `field-${name}`,
+  hint,
+  error,
+  required = false,
+  segments,
+  tickLabels = false,
+  minLabel,
+  maxLabel,
+  class: className,
+  ...rest
+} = props;
+
+const hintId = hint ? `${id}-hint` : undefined;
+const errorId = error ? `${id}-error` : undefined;
+const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+
+/* A textarea's starting text is its content, not a value attribute;
+   a consumer's style is merged with the slider's tick count. */
+const { value, style: ownStyle, ...passed } = rest;
+
+const control = {
+  ...passed,
+  id,
+  name,
+  required: required || undefined,
+  "aria-describedby": describedBy,
+  "aria-invalid": error ? "true" : undefined,
+};
+
+const CLASS_BY_TYPE: Partial<Record<FieldType, string>> = {
+  textarea: "field-textarea",
+  select: "field-select",
+  file: "field-file",
+  color: "field-color",
+  range: "field-range",
+};
+
+const fieldClass = CLASS_BY_TYPE[type] ?? "field-input";
+
+/* A slider can carry Meter's ticks: segments sets how many, and 0
+   draws a plain bar, as on Meter. */
+const ticks = rangeTicks(type, segments);
+
+/* A slider's scale: numbered ticks and min/max labels, under the
+   knob's stops. min and max default to the range input's own 0 and
+   100. */
+const marks =
+  type === "range"
+    ? scaleMarks({
+        min: Number(rest.min ?? 0),
+        max: Number(rest.max ?? 100),
+        segments: ticks,
+        tickLabels,
+        minLabel,
+        maxLabel,
+      })
+    : [];
+
+const controlClass =
+  ticks === undefined ? fieldClass : `${fieldClass} field-range-segmented`;
+
+const controlStyle = mergeStyle(
+  ticks === undefined ? undefined : `--range-segments: ${String(ticks)};`,
+  typeof ownStyle === "string" ? ownStyle : undefined,
+);
+---
+
+{/* One labeled form control in the house field look (the .field
+    classes in @half-built/css patterns.css). The label sits above; an
+    optional hint sits under it; the error line, when set, sits under
+    the control, marks it aria-invalid, and joins the hint in
+    aria-describedby. A select's options go in the default slot; every
+    other attribute passes through to the control. */}
+<div class:list={["field", className]}>
+  <label class="field-label" for={id}>
+    {label}{required && " (required)"}
+  </label>
+  {hint && <span class="field-hint" id={hintId}>{hint}</span>}
+  {type === "textarea" && <textarea
+    class={fieldClass}
+    style={controlStyle}
+    {...control}
+  >{value}</textarea>}
+  {type === "select" && <select
+    class={fieldClass}
+    style={controlStyle}
+    {...control}
+  >
+    <slot />
+  </select>}
+  {type !== "textarea" && type !== "select" && (
+    <input
+      class={controlClass}
+      type={type}
+      value={value}
+      style={controlStyle}
+      {...control}
+    />
+  )}
+  {marks.length > 0 && <div class="scale scale-knob" aria-hidden="true">
+    {marks.map((m) => <span
+      data-at={m.at}
+      data-edge={m.edge}
+      style={`--scale-at: ${String(m.at)};`}
+    >
+      {m.text}
+    </span>)}
+  </div>}
+  {error && <span class="field-error" id={errorId}>{error}</span>}
+</div>

@@ -21,17 +21,18 @@ How to use each package is in its README.
 
 These never move into a package:
 
-- The site's layouts and page shells, its sidebar, `PostLink`,
-  `WhenPublished`, the fluid path player and its vendored simulation, the
-  values in its `config.ts`, its prose overrides, and its own CSS layer.
+- The site's layouts and page shells, its sidebar, the one-line
+  wrappers that hand `PostLink` and `WhenPublished` the site's
+  collection and draft gate, the fluid simulation it plays through the
+  path player, the values in its `config.ts`, its prose overrides, and
+  its own CSS layer. `PostLink`, `WhenPublished`, and the path player
+  itself ship in `@half-built/astro`.
 - Everything Henry. If Henry ever entered a package, that package's
   LICENSE would first need the same brand-assets carve-out every other
   repo carries.
 - Meta, OG, and JSON-LD tags. Those go in a site-side `Seo` component.
   `Shell` and `TwoColumn` hold structure only, so another site can reuse
   the frame without forking it.
-- The blog's three-band header. It recreates a retired WordPress theme,
-  and BEADZ has its own masthead.
 - Rules that depend on a page's context, like hiding Subscribe after a
   post. The layout owns those.
 
@@ -43,6 +44,8 @@ Buttondown list. The endpoint and the copy are props.
 - Package components import nothing from a site: no `astro:content`, no
   site `lib`, no site `config`. Callers pass view-models (typed in
   `components/models.ts`), and links arrive as an `href`, never a slug.
+  The exception is `PostLink` and `WhenPublished`, which resolve a slug
+  against the collection the caller passes in.
 - The package ships no image assets. `CategoryCard`'s image is
   required, and the caller supplies it.
 - `@fontsource/roboto-mono` is the one runtime dependency of
@@ -108,6 +111,19 @@ the DOM after its fade so no finished image keeps hidden text or running
 animations. The lightbox shows the label whenever its current item has
 not loaded; its swap to the full original stays silent.
 
+The plate modals size against one available space (owner, 2026-11-29).
+The lightbox (fixed at 70% of the window width, max 990px, by 66% of
+the height, max 740px, from the mockup session), the player, the video,
+and plate frame content each carried their own guess of the window,
+which capped the view on large screens and, at phone width, could open
+content smaller than it was in the page. `buildPlateModal` now measures
+the space at open and on resize and sets it on the dialog; the lightbox
+fills it less its own controls, plate frame content (the video
+included) fills it at its inline shape (shrinking only content larger
+than the window allows, rather than scrolling), and the player keeps its square
+and its 640px cap inside it. Measured in script rather than written in
+container units, which are newer than the browser floor.
+
 ## Tokens and CSS
 
 - Components read roles, never primitives. That split is what makes the
@@ -156,6 +172,27 @@ not loaded; its swap to the full original stays silent.
   change: `.site-header-wrapper` dropped its `z-index: 1`, since that
   low-rung context capped the mobile menu and search flyout under a
   consumer's fixed panel. See the css README, Stacking.
+- Form controls (owner, 2026-11-28: "the UI site is a general tool").
+  Every native control has a house look in `patterns.css`, as classes
+  that work in any markup: `.choice` and `.choice-set` for radios and
+  checkboxes, and the `.field-*` classes for text, number, dropdown,
+  text area, file and color, each the joined field's box standing
+  alone. `Field.astro` writes the field markup from props and wires the
+  label, hint, error and required state; the owner chose classes plus
+  the component over either alone. Number spinners stay native, since
+  browsers allow hiding them but not restyling them, so they do not
+  match the dropdown's chevron. A house stepper (two buttons and a
+  script) was offered; the owner left them native (2026-11-28). The
+  demo says so. The slider (`.field-range`, `Field type="range"`)
+  wears Meter's bar and ticks but is a native range input, not built
+  on the Meter component, which is a read-only display (owner,
+  2026-11-28). Chromium and Safari have no progress pseudo-element, so
+  its fill comes from `--range-fill`, kept by the range-fill island. Anything a
+  consumer adds without a class falls back to `accent-color:
+  var(--accent-1-ink)` in `base/reset.css`, and selected text is
+  `--accent-2` with `--on-accent-2` (owner's pick of the second
+  accent). `ConsentSettings` and the demo's palette pickers wear the
+  classes; each control is demoed and pinned by the browser suite.
 - The browser floor is Chrome and Edge 99, Firefox 98, and Safari 15.4
   on macOS and iOS, with Android Chrome and Firefox at their desktop
   versions (owner, 2026-11-21). It is the `@layer` floor, set one month
@@ -176,6 +213,43 @@ not loaded; its swap to the full original stays silent.
   (`site/test/engines.test.ts`) and in the floor engines themselves
   (`site/floor`, old Playwright releases: Chromium 99, Firefox 98,
   WebKit 15.4). See the tooling README, Browser support floor.
+
+## Consent
+
+Owner's design, 2026-11-27, replacing the earlier "no banner,
+click-to-load only" rule once the demo really embedded YouTube.
+
+- One site-wide banner asks once, with Essential only and All cookies
+  as equal choices, and links to the consumer's cookies page. The
+  choice is a versioned record under a consumer-chosen storage key;
+  raising the version asks again. Its title, "Half-Built Cookies", is
+  the brand default on every half-built-* site (owner, 2026-11-28);
+  all other copy comes through props.
+- Global Privacy Control counts as Essential only and the banner does
+  not ask. The cookies page's settings control can still choose all on
+  purpose.
+- Nothing loads from Google before consent. Until All cookies, a
+  YouTube spot shows a stand-in and links; after it, the thumbnail
+  loads, and the youtube-nocookie player loads only on play.
+  Withdrawing removes thumbnails and players, and closes a popped-out
+  spot.
+- Shell's `consentStorageKey` stamps `data-consent-state` before
+  first paint, so a returning reader never sees the wrong state flash.
+  `consentchange` and the storage event keep the page and other tabs in
+  step.
+- Stacking: the banner takes `--z-consent: 19`, over page floaters
+  and consumer panels and under popouts, menus, tooltips and the
+  top-layer modal; `--z-popout` moved from 19 to 20 to make room.
+  `--shadow-up` is `--shadow` cast upward for a bottom-docked band.
+- `ECOSYSTEM_CACHE_KEY` is exported so a consumer's cookies page can
+  list the footer island's local-storage key by name.
+- Screen readers (owner, 2026-11-29): the nightly workflow supports
+  NVDA and treats VoiceOver as experimental. Seven trial runs showed
+  NVDA reliable once the flows drove the reader's own cursor, and
+  VoiceOver on hosted macOS runners speaking the cookies page's saved
+  line on one save in one run and on none in the next, with the page
+  right both times. VoiceOver failures mark only their own job; NVDA
+  failures turn the run red. Neither gates a push or a release.
 
 ## Consumers
 

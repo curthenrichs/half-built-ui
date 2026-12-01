@@ -9,7 +9,6 @@
     --gray-075: #ececec;
     --gray-100: #efefef;
     --gray-200: #d9d9d9;
-    --gray-300: #cccccc;
     --gray-600: #555555;
     --gray-700: #404040;
     --black-a10: rgba(0, 0, 0, 0.1);
@@ -29,12 +28,13 @@
     --black-900: #111111;
     --black-850: #1a1a1a;
     --gray-800: #2a2a2a;
-    --gray-750: #3a3a3a;
     --gray-400: #9a9a9a;
 
-    /* Brand ramps, the entire third-party theming surface. Family 1 is
-       the ecosystem amber by default, family 2 its cyan complement; the
-       names are hue-neutral because a consumer may override all six.
+    /* Brand ramps, the core of the palette override (with the code kin
+       below and the four code chrome roles; the css README, Theming).
+       Family 1 is the ecosystem amber by default, family 2 its cyan
+       complement; the names are hue-neutral because a consumer may
+       override every stop.
        500 is the base, 700 its AA text ink on the light paper, 600 the
        chart kin, 300 the light kin legible as text on the dark ground.
        The 700 stops also carry the light theme's non-text graphical
@@ -108,8 +108,74 @@
        last line so the page scrolls on far enough to clear it. Zero
        when nothing is pinned. */
     --dock-bottom: 0px;
+
+    /* A floating corner control (the scroll-to-top button, a site's
+       pinned knob): its square size and its inset from the viewport's
+       bottom and side, so every floater lines up. No shadow: a floater
+       sits flat like the page's other boxes. */
+    --floater-size: 40px;
+    --floater-bottom: 53px;
+    --floater-side: 30px;
+
+    /* Shared measures, each written once (token audit 2026-11-28). */
+
+    /* A corner box straddling a frame's corner (the plate modal's close
+       box, the plate frame's, the popout's), and a label straddling a
+       frame's edge. */
+    --corner-straddle: -17px;
+    --label-straddle: -12px;
+
+    /* The plate modal's frame padding, inline (plate frame) and in the
+       modal, and its phone-width step. */
+    --plate-pad: 26px 30px;
+    --plate-pad-phone: 16px 9px;
+
+    /* The plate frame's four accent corner strokes, inline and in the
+       modal. */
+    --corner-size: 22px;
+
+    /* The square icon box (close, enlarge, the lightbox arrows). */
+    --icon-box: 30px;
+
+    /* The blur behind a modal's veil. */
+    --veil-blur: 7px;
+
+    /* A small boxed label's padding (code filename, plate and popout
+       labels). */
+    --label-pad: 2px 8px;
+
+    /* A text field's padding (the joined field and the .field-*
+       controls). */
+    --field-pad: 10px 12px;
+
+    /* The tracked uppercase type of labels and buttons. */
+    --tracking-label: 0.08em;
+
+    /* A disabled control. */
+    --opacity-disabled: 0.5;
+
+    /* Floaters and the consent banner riding the banner's height. */
+    --transition-dock: 0.2s ease;
+
+    /* An image or label fading in once it has loaded. */
+    --transition-fade: opacity 0.35s ease;
+
+    /* Text over an image (the draft stamp). */
+    --shadow-text: 0 2px 10px rgb(0 0 0 / 65%);
+
+    /* A hairline divider's width, under the --stroke rules. */
+    --hairline-width: 1px;
+
+    /* The small square control: a choice box, the meter and slider
+       track, a palette chip. */
+    --control-sm: 18px;
     --shadow:
       0 3px 12px -1px rgb(7 10 25 / 20%), 0 22px 27px -20px rgb(7 10 25 / 20%);
+
+    /* --shadow cast upward, for a band docked to the viewport bottom
+       (the consent banner): the same values with the y offsets negated. */
+    --shadow-up:
+      0 -3px 12px -1px rgb(7 10 25 / 20%), 0 -22px 27px -20px rgb(7 10 25 / 20%);
     --transition: all 0.1s ease;
 
     /* Local stacking inside one component: a child over its siblings. */
@@ -134,7 +200,13 @@
 
     /* Consumer fixed panels: over page floaters, under popouts and tips. */
     --z-panel: 18;
-    --z-popout: 19;
+
+    /* The consent banner: over page floaters and consumer panels, under
+       popouts, the search flyout and mobile menu, tooltips, and the
+       top-layer plate modal, so anything opened over the page still
+       covers it. */
+    --z-consent: 19;
+    --z-popout: 20;
 
     /* 49 and 50 are reserved for a consumer's own floating elements,
        defined consumer-side. */

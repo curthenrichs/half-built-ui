@@ -5,3 +5,7 @@ coverage/
 .superpowers/
 # Specs and plans are local working files, never committed.
 docs/superpowers/
+# The nightly screen-reader runs: Playwright output and spoken logs,
+# and the macOS setup recordings.
+site/sr/results/
+recordings/

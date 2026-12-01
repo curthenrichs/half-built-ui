@@ -22,8 +22,10 @@ const nameId = `${idBase}-name`;
   <p class="author-box-label boxed-label boxed-label-straddle" id={labelId}>
     {label}
   </p>
-  <p class="author-box-name" id={nameId}><a href={url}>{name}</a></p>
-  <p class="author-box-bio">{bio}</p>
+  <p class="author-box-name wrap-anywhere" id={nameId}>
+    <a href={url}>{name}</a>
+  </p>
+  <p class="author-box-bio wrap-anywhere">{bio}</p>
 </aside>
 
 <style>
@@ -32,13 +34,6 @@ const nameId = `${idBase}-name`;
   .author-box {
     position: relative;
     margin: 30px 0;
-  }
-
-  /* A handle or a URL-like name is one unbroken word: it wraps inside
-     the box instead of pushing it wider than the column. */
-  .author-box-name,
-  .author-box-bio {
-    overflow-wrap: anywhere;
   }
 
   .author-box-name {

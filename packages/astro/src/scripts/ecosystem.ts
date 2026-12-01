@@ -95,7 +95,11 @@ export function sortEntries(
   return capped;
 }
 
-const CACHE_KEY = "half-built-ecosystem";
+/* The island's default local storage key, exported so a site's
+   cookies page can list it without repeating the string. */
+export const ECOSYSTEM_CACHE_KEY = "half-built-ecosystem";
+
+const CACHE_KEY = ECOSYSTEM_CACHE_KEY;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const ATTEMPT_TIMEOUT_MS = 3000;
 const RETRY_DELAYS_MS = [400, 1200];

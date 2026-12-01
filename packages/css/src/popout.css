@@ -36,7 +36,7 @@
 
   .popout::backdrop {
     background: var(--veil);
-    backdrop-filter: blur(7px);
+    backdrop-filter: blur(var(--veil-blur));
   }
 
   .popout-body {
@@ -49,11 +49,11 @@
      clear of the close box's corner. */
   .popout-label {
     position: absolute;
-    top: -12px;
+    top: var(--label-straddle);
     left: 12px;
     box-sizing: border-box;
     max-width: calc(100% - 12px - 30px);
-    padding: 2px 8px;
+    padding: var(--label-pad);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -61,8 +61,8 @@
 
   .popout-close {
     position: absolute;
-    top: -17px;
-    right: -17px;
+    top: var(--corner-straddle);
+    right: var(--corner-straddle);
   }
 
   /* A floating UI box, not text in the layout column: the no-prose-cap

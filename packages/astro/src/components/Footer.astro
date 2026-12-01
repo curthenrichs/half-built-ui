@@ -46,7 +46,7 @@ const year = new Date().getFullYear();
               open
               data-phone-open={group.phoneOpen ? "" : undefined}
             >
-              <summary><h2>{group.title}</h2></summary>
+              <summary class="summary-plain"><h2>{group.title}</h2></summary>
               <ul>
                 {group.links.map((link) => <li>
                   <a
@@ -81,7 +81,7 @@ const year = new Date().getFullYear();
           ),
         )}
         <details class="footer-sitemap-group footer-sitemap-collapsible" open>
-          <summary><h2>{ecosystemTitle}</h2></summary>
+          <summary class="summary-plain"><h2>{ecosystemTitle}</h2></summary>
           <ul data-ecosystem>
             {ecosystem.map((entry) => {
               /* Three states, one block each: this site, a live
@@ -110,16 +110,29 @@ const year = new Date().getFullYear();
            script decides layout. Inline so it
            runs before the footer paints; without script the groups stay
            open, which is the graceful state.
-           The value rides define:vars from core/breakpoints.ts. */
-        if (window.matchMedia(`(max-width: ${bpPhoneMax}px)`).matches) {
+           The value rides define:vars from core/breakpoints.ts.
+           Crossing the breakpoint re-applies the state for the new width:
+           desktop has no toggle, so every group opens there, and back on
+           a phone the defaults return (a group closed on a phone stayed
+           hidden on desktop, owner report 2026-11-28). */
+        const phone = window.matchMedia(`(max-width: ${bpPhoneMax}px)`);
+        const applyFooterGroups = (isPhone) => {
           document
-            .querySelectorAll(
-              ".footer-sitemap-collapsible:not([data-phone-open])",
-            )
+            .querySelectorAll(".footer-sitemap-collapsible")
             .forEach((d) => {
-              d.removeAttribute("open");
+              if (!isPhone || d.hasAttribute("data-phone-open")) {
+                d.setAttribute("open", "");
+              } else {
+                d.removeAttribute("open");
+              }
             });
-        }
+        };
+
+        if (phone.matches) applyFooterGroups(true);
+
+        phone.addEventListener("change", (e) => {
+          applyFooterGroups(e.matches);
+        });
       </script>
     </div>
   </div>
@@ -169,7 +182,7 @@ const year = new Date().getFullYear();
     gap: 20px 90px;
     margin-top: 15px;
     padding-top: 20px;
-    border-top: 1px solid var(--hairline);
+    border-top: var(--hairline-width) solid var(--hairline);
     font-size: var(--font-size-sm);
   }
 
@@ -217,13 +230,8 @@ const year = new Date().getFullYear();
      on desktop (owner call); keyboard toggling of a focused
      summary remains, reopening is one keypress. */
   .footer-sitemap-collapsible summary {
-    list-style: none;
     cursor: default;
     pointer-events: none;
-  }
-
-  .footer-sitemap-collapsible summary::-webkit-details-marker {
-    display: none;
   }
 
   .footer-sitemap-collapsible summary h2 {

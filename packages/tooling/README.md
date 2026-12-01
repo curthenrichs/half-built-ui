@@ -2,45 +2,252 @@
 
 Lint presets, the test kit, and the palette math for half-built sites.
 
-## Presets
+## Contents
 
-- `@half-built/tooling/eslint`: flat config for JS, TS (type-checked
-  strict tier), and Astro, plus the vertical-whitespace policy: a
-  blank line after imports and around interfaces, types, classes,
-  functions, exports, and any statement that spans several lines, and
-  braces on any control-statement body that drops to its own line
-  (`curly: multi-line`). Autofixable with `eslint --fix`.
-- `@half-built/tooling/stylelint`: stylelint-config-standard tuned for
-  the house CSS (no hex outside tokens, no `ch` widths), with the
-  empty-line rules on so rules and comment groups get their own air.
-  Autofixable with `stylelint --fix`, except the `z-index` rule: new
-  in 0.19.0, it limits `z-index` to `auto` or a `var(--z-*)` token.
-  That is a breaking lint change and not autofixable, since a raw value
-  needs a named rung chosen by hand; see the @half-built/css README,
-  Stacking. The browser-floor rules (below) are new in 0.20.0 and are
-  breaking lint changes too, also not autofixable.
-- `@half-built/tooling/prettier`: Prettier's defaults plus the Astro
-  plugin. Prettier is a peer dependency; consumers import the preset
-  from `prettier.config.mjs` and add `*.md` to `.prettierignore` if
-  their prose should stay as written. `astroCompressHTML` is set to
-  match Astro's own `compressHTML` default (`true`); a consumer that
-  turns `compressHTML` off in `astro.config.mjs` must override
-  `astroCompressHTML` to match, or the plugin reformats around
-  whitespace the build no longer collapses. In 0.21.0 the preset also
-  formats `<style>` and `<script>` bodies in `.astro` files, which it
-  skipped before. That is a breaking `prettier --check` change,
-  autofixable with `prettier --write`.
-- `@half-built/tooling/htmlvalidate`: html-validate cannot `extends` a
-  package's JSON preset yet, so consumers keep a local copy of this
-  file. Needs the optional `html-validate` peer.
+- [Requirements](#requirements)
+- [Exports](#exports)
+- [ESLint](#eslint)
+- [Stylelint](#stylelint)
+- [Prettier](#prettier)
+- [Running the fixers](#running-the-fixers)
+- [html-validate](#html-validate): the local copy and the inline-style
+  allowlist
+- [Test kit](#test-kit)
+- [Palette](#palette)
+- [Browser support floor](#browser-support-floor)
+- [Version notes](#version-notes)
+- [For contributors](#for-contributors)
+- [Provenance](#provenance)
 
-Prettier keeps blank lines but never adds them, so run it first, then
-the two linters' fixers, then Prettier once more to tidy what the
-fixers rewrote. The workspace's `lint:fix` script is that sequence.
+## Requirements
+
+```sh
+npm i -D @half-built/tooling eslint stylelint prettier typescript
+```
+
+Node `^22.13.0 || >=24`. Required peers: `eslint`, `stylelint`,
+`prettier`. The ESLint preset's TypeScript tier also needs
+`typescript` and a `tsconfig.json` (see ESLint). Optional peers:
+`html-validate` (the html-validate preset) and `vitest` (the test
+kit). The test kit's browser helpers also need `puppeteer-core`,
+installed by the consumer and tested with 25.x. It is not declared as
+a peer: npm walks optional peers when it resolves, and html-validate's
+chain (vitest, @vitest/browser, webdriverio) caps puppeteer-core at
+24.x, so declaring 25.x made a fresh install fail with ERESOLVE.
+
+The test kit and the palette ship as TypeScript source with `.ts`
+import specifiers. Vite, Vitest, and Astro load them as they are. Plain
+Node does not, at any version: Node's type stripping refuses files
+under `node_modules` (`ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING`),
+with or without `--experimental-strip-types`. Import them from a Vitest
+suite, an Astro or Vite build, or a script you run through one of
+those. The presets and `browser-floor` are plain `.mjs` and JSON and
+load anywhere.
+
+## Exports
+
+| Specifier | What it is |
+|---|---|
+| `@half-built/tooling/eslint` | Flat ESLint config (an array) |
+| `@half-built/tooling/stylelint` | Stylelint config (JSON), for `extends` |
+| `@half-built/tooling/prettier` | Prettier config object |
+| `@half-built/tooling/htmlvalidate` | html-validate config (JSON); copy it, see html-validate |
+| `@half-built/tooling/test-kit/browser-server.ts` | Preview server and headless Chrome helpers |
+| `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
+| `@half-built/tooling/palette` | The palette derivation and contrast math |
+| `@half-built/tooling/browser-floor` | The browser support floor (JSON) |
+
+## ESLint
+
+```js
+// eslint.config.mjs
+import halfBuilt from "@half-built/tooling/eslint";
+
+export default [...halfBuilt];
+```
+
+Add your own config objects after the spread; later entries win.
+
+What the preset sets:
+
+- `@eslint/js` recommended and `typescript-eslint` recommended for
+  every file, plus `eslint-plugin-astro` recommended for `.astro`
+  files.
+- `**/*.ts`: the type-checked strict and stylistic tiers
+  (`strictTypeChecked`, `stylisticTypeChecked`), with numbers allowed
+  in template literals. Astro's virtual `<script>` files
+  (`**/*.astro/*.ts`) match this glob too.
+- The vertical-whitespace policy, through `@stylistic`'s
+  `padding-line-between-statements`: a blank line after imports and
+  directives, around interfaces, types, enums, classes, functions, and
+  exports, and around any statement that spans several lines. Runs of
+  one-line type aliases or re-exports may sit together. Also
+  `curly: multi-line` (a body that drops to its own line takes braces)
+  and `no-nested-ternary`. All but the last are autofixable with
+  `eslint --fix`.
+- Ignores `**/dist/`, `**/node_modules/`, `**/.astro/`, and
+  `**/public/`.
+
+File-scoped overrides, matched anywhere in the tree:
+
+| Files | Globals |
+|---|---|
+| `**/scripts/**/*.mjs` | Node |
+| `**/eslint.config.mjs` | Node |
+| `**/src/pages/**/*.js` (Astro endpoints) | Node, plus `Response` |
+| `**/*.astro/*.js` (client scripts in `.astro` files) and `**/src/pages/**/*.astro` | Browser |
+
+The typed tier sets `tsconfigRootDir` to `process.cwd()`, so
+TypeScript's project service looks for `tsconfig.json` from wherever
+ESLint was started. Run ESLint from the project root, next to the
+`tsconfig.json` that includes your `.ts` files. Started from a
+subdirectory, every `.ts` file fails with "was not found by the
+project service". A `.ts` file outside every tsconfig's `include`
+fails the same way.
+
+## Stylelint
+
+In `.stylelintrc.json`:
+
+```json
+{
+  "extends": ["@half-built/tooling/stylelint"]
+}
+```
+
+```sh
+npx stylelint "src/**/*.{css,astro}"
+```
+
+The preset handles `.astro` files itself (an override sets
+`customSyntax: "postcss-html"` for `**/*.astro`), so no extra syntax
+config is needed. It builds on `stylelint-config-standard` with the
+empty-line rules on, so rules and comment groups get their own air,
+and adds:
+
+- `color-no-hex` everywhere except files named `tokens.css` and files
+  in a `tokens/` directory (`**/tokens.css`, `**/tokens/*.css`). Put a
+  site's own hex values in a token file and read them as `var(--...)`.
+- No `ch` value on `width`, `min-width`, or `max-width`: a `ch`
+  measure only ever caps prose, which the system never does. See the
+  @half-built/css README, Prose width.
+- `z-index` takes `auto` or a `var(--z-*)` token, any case of the
+  property name. See the @half-built/css README, Stacking.
+- The browser-floor rules: `plugin/use-baseline` and
+  `half-built/require-fallback`. See Browser support floor.
+- `property-no-vendor-prefix`, except `-webkit-mask` and
+  `-webkit-mask-image`.
+- `:global` is accepted as a pseudo-class (Astro's scoped styles).
+- Ignores `**/dist/**`, `**/node_modules/**`, and `**/public/**`.
+
+Everything is autofixable with `stylelint --fix` except the `z-index`
+and floor rules, since a raw z-index needs a named rung chosen by hand
+and a floor violation needs a fallback written by hand.
+
+## Prettier
+
+```js
+// prettier.config.mjs
+export { default } from "@half-built/tooling/prettier";
+```
+
+Prettier's defaults plus the Astro plugin, which ships with this
+package and is handed to Prettier as an object, so it resolves from
+here wherever your config lives. `astroCompressHTML` is set to
+`"html"` to match Astro's own `compressHTML` default (`true`); a
+consumer that turns `compressHTML` off in `astro.config.mjs` must
+override `astroCompressHTML` to match, or the plugin reformats around
+whitespace the build no longer collapses. `<style>` and `<script>`
+bodies in `.astro` files are formatted too. Add `*.md` to
+`.prettierignore` if your prose should stay as written.
+
+To extend it, spread it:
+
+```js
+import halfBuilt from "@half-built/tooling/prettier";
+
+export default { ...halfBuilt, printWidth: 100 };
+```
+
+## Running the fixers
+
+Prettier keeps blank lines but never adds them, and the blank-line
+policy belongs to the linters. Run Prettier first, then the two
+linters' fixers, then Prettier once more to tidy what the fixers
+rewrote:
+
+```sh
+npx prettier --write . && npx eslint --fix . && npx stylelint --fix "src/**/*.{css,astro}" && npx prettier --write .
+```
+
+## html-validate
+
+`@half-built/tooling/htmlvalidate` is the house html-validate config:
+`html-validate:recommended`, a `no-inline-style` allowlist, relaxed
+`valid-id`, and `void-style`, `no-trailing-whitespace`,
+`prefer-button`, and `long-title` off. It needs the optional
+`html-validate` peer.
+
+### Keep a local copy
+
+html-validate cannot `extends` this preset: it loads a JSON preset
+from a package without the import attribute Node requires for JSON
+modules, and fails with `ERR_IMPORT_ATTRIBUTE_MISSING`. So copy the
+file into your project:
+
+```sh
+cp node_modules/@half-built/tooling/src/htmlvalidate.json .htmlvalidate.json
+```
+
+```sh
+npx html-validate "dist/**/*.html"
+```
+
+Re-sync the copy at every pin bump of `@half-built/tooling` or
+`@half-built/astro`: copy it again, then re-apply any local changes.
+A release that adds a component writing a new inline property adds the
+property here, and a stale copy fails validation on the package's own
+markup. Your own additions go in your copy only; keep them in a short
+list so the re-sync is easy.
+
+### The inline-style allowlist
+
+`no-inline-style` rejects every `style` attribute except these
+properties. Each is there because a package component, or Shiki's code
+highlighting, writes it inline:
+
+| Property | Written by | What for |
+|---|---|---|
+| `height` | `Spacer` | The spacer's height in px (`size`). |
+| `background-image` | `CategoryCard` | The card's image, as a CSS background. |
+| `--gallery-cols` | `Gallery` | The column count (`columns`). |
+| `object-position` | `PostCard` | The hero image's focal point (`heroPosition`). |
+| `color` | Shiki | Token colors on highlighted code spans and the `<pre>`. |
+| `background-color` | Shiki, `Palette` | The `<pre>` ground; each palette swatch's color. |
+| `overflow-x` | Shiki | `overflow-x: auto` on the `<pre>`. |
+| `font-style` | Shiki | Italic comments (the house code theme). |
+| `--meter-fill` | `Meter` | The filled share, in percent. |
+| `--meter-segments` | `Meter` | The segment tick count. |
+| `--range-segments` | `Field` (`type="range"`) | The slider's tick count (`ticks`). |
+| `--scale-at` | `Meter`, `Field` (`type="range"`) | Where each scale label sits along the bar. |
+| `--yt-aspect` | `YouTubeEmbed` | The frame's aspect ratio, as `w / h`. |
+
+Shiki's styles come from Astro's own highlighting (Markdown code and
+the `Code` component), with or without the
+`@half-built/astro/shiki/code-vars` transformer, which swaps the hex
+values for `var()` and leaves the property names as they are.
+
+`SmartImage` passes its `style` prop through and `Field` merges its
+own; whatever a caller puts there must also be on this list, or added
+to your copy.
 
 ## Test kit
 
-From `test-kit/browser-server.ts`:
+Both modules are TypeScript source; import them from Vitest (see
+Requirements).
+
+From `@half-built/tooling/test-kit/browser-server.ts` (needs
+`puppeteer-core`):
 
 - `findChrome()`: returns the absolute path to a local Chrome or
   Chromium install; throws naming every path it checked. `CHROME_PATH`
@@ -68,7 +275,16 @@ From `test-kit/browser-server.ts`:
   page, which flips `(hover: none)` and `(pointer: coarse)` on for that
   page over the launch setting.
 
-From `test-kit/helpers.ts`:
+```ts
+import {
+  startPreview,
+  stopPreview,
+  launchChrome,
+  desktopPage,
+} from "@half-built/tooling/test-kit/browser-server.ts";
+```
+
+From `@half-built/tooling/test-kit/helpers.ts`:
 
 - `stubRafOnFakeTimers()`: stubs `requestAnimationFrame` and
   `cancelAnimationFrame` on a self-advancing frame clock, for suites
@@ -93,58 +309,84 @@ derive a compliant override from two base colors and to assert the
 contrast of whatever it ships. It is pure functions with no DOM, so
 it also runs in a browser bundle (the editor imports it that way).
 
+```ts
+import { derivePalette, overrideBlock } from "@half-built/tooling/palette";
+
+const css = overrideBlock(derivePalette("#3cc74a", "#3a7bd5"));
+```
+
 - `derivePalette(base1, base2)`: the full override for two accent
-  bases: both brand ramps plus the code island's chrome, each stop
+  bases, a `PaletteOverride` of twelve properties: both brand ramps
+  (`--brand-1-300`, `-500`, `-vivid`, `-600`, `-700`; `--brand-2-300`,
+  `-500`, `-700`) plus the code island's chrome (`--code-bg`,
+  `--code-line`, `--code-fg`, `--code-token-comment`). Each stop is
   walked in OKLCH until it clears its WCAG gate against the ground it
   renders on. The light text stops (the 700s) must hold 4.5:1 on the
   paper and on the accent's strongest tint, `TINT_MAX` of the base
   mixed into the paper (`tintGround`), since accent text sits on those
   tints in buttons and summaries. The shipped amber pair returns the
-  package's own tokens exactly.
+  package's own tokens exactly. The @half-built/css README, Theming,
+  lists every gate.
 - `readBases(base1, base2)`: the bases' own ratios and pass flags (as
   text on the dark ground, as a fill on light paper, and for base 1,
   as code keyword ink on its derived code ground).
 - `overrideBlock(palette)`: the override as a ready-to-paste `:root`
-  block, in `RAMP_ORDER`.
+  block, in `RAMP_ORDER`, under a one-line comment.
 - `contrastRatio(a, b)`: the WCAG 2.x ratio between two CSS colors,
   through culori's `wcagContrast`; throws on a string culori cannot
   parse.
-- `RAMP_ORDER`, `SHIPPED_B1`, `SHIPPED_B2`, and the grounds the gates
-  are measured against (`LIGHT_PAPER`, `DARK_GROUND`, `CODE_GROUND`,
-  and the code chrome references). The package's tests pin every
-  ground and shipped stop to `@half-built/css`'s tokens, so they move
-  together.
+- `RAMP_ORDER`: the twelve keys in print order. `SHIPPED_B1`
+  (`#ffaa3c`) and `SHIPPED_B2` (`#3cc7dd`): the default bases.
+- The grounds the gates are measured against: `LIGHT_PAPER`
+  (`#ffffff`), `DARK_GROUND` (`#111111`), and `CODE_GROUND`
+  (`#1b140c`, the code block).
+- The code chrome references the hue swap starts from: `CODE_LINE`
+  (`#3b2e1e`), `CODE_FG` (`#e8d9c3`), and `CODE_COMMENT` (`#8e7e67`).
+- `TINT_MAX` (`0.14`): the strongest accent tint the packages paint
+  under text.
+- `tintGround(color, ground, share)`: `color-mix(in srgb, color share,
+  ground)` as a hex, for 6-digit hex inputs. `tintGround(base,
+  LIGHT_PAPER, TINT_MAX)` is the tint the 700 stops are checked on.
 - Types: `PaletteOverride`, `BaseReadout`, `Base1Readout`.
 
-The module ships as TypeScript source with `.ts` import specifiers,
-like the test kit: Vite and Astro load it as is, and so does Node
-with type stripping (on by default from 22.18).
+The package's tests pin every ground and shipped stop to
+`@half-built/css`'s tokens, so they move together.
 
 ## Browser support floor
-
-New in 0.20.0, and a breaking lint change: a consumer's CSS that uses
-a feature above the floor without a fallback, or puts a `var()` or
-`env()` value straight after a plain fallback, fails lint at the bump
-and moves the value behind `@supports` as shown below.
 
 The packages support Chrome 99, Edge 99, Firefox 98, and Safari 15.4
 on macOS and iOS (early 2022), with Chrome and Firefox for Android at
 their desktop versions. Below that, `@layer` is missing and
 every layered rule drops, and the modals' `<dialog>` is missing in
-Firefox 97. The floor is recorded once, in
-`@half-built/tooling/browser-floor` (a JSON map of web-features browser
-ids to versions).
+Firefox 97.
+
+The floor is recorded once, in `@half-built/tooling/browser-floor`: a
+JSON object mapping web-features browser ids to minimum versions, as
+strings.
+
+```json
+{
+  "chrome": "99",
+  "chrome_android": "99",
+  "edge": "99",
+  "firefox": "98",
+  "firefox_android": "98",
+  "safari": "15.4",
+  "safari_ios": "15.4"
+}
+```
+
+```js
+import floor from "@half-built/tooling/browser-floor" with { type: "json" };
+```
 
 The stylelint preset enforces it with `stylelint-plugin-use-baseline`
 at `available: 2021`, a bucket entirely below the floor, so anything
 newer is reported. The features between that bucket and the floor are
 allowlisted in the preset. Each one is either supported at the floor
 (the package tests check its support data against `browser-floor`),
-degrades harmlessly below it, or is compiled away at build time. The
-allowlist is maintained in this repository: a new entry means a row in
-the allowlist table in `packages/tooling/test/stylelint-baseline.test.ts`
-(not shipped in the tarball), which fails if the preset and the table
-disagree. A consumer that needs a harmless one-off can use a
+degrades harmlessly below it, or is compiled away at build time. A
+consumer that needs a harmless one-off can use a
 `stylelint-disable-next-line plugin/use-baseline` comment with its
 reason.
 
@@ -179,26 +421,38 @@ The same rule requires `mask` and `mask-image` to come straight after
 their `-webkit-` twins, since Chrome below 120 knows only the prefixed
 forms; the preset's vendor-prefix rule lets those two through.
 
-The lint holds the floor's age, and this repo's demo site checks it in
-browsers two ways. `site/test/engines.test.ts` runs every page, and the
-image loading state, in Playwright's current Chromium, Firefox, and
-WebKit, for engine differences. `site/floor/run.mjs` runs the pages,
-the fallback grounds (axe contrast at rest and on hover, both themes),
-and the image loading state in the floor engines themselves: Chromium
-99 from Playwright 1.18, and Firefox 98 and WebKit 15.4 from Playwright
-1.21. It is a separate package with its own install, so the old
-releases' browser downloads never reach a normal install.
+The lint holds the floor's age. The repository's demo site also runs
+in browsers two ways: every page in Playwright's current Chromium,
+Firefox, and WebKit, for engine differences, and the pages, the
+fallback grounds, and the image loading state in the floor engines
+themselves (Chromium 99, Firefox 98, WebKit 15.4).
 
-## Requirements
+## Version notes
 
-Node `^22.13.0 || >=24`. Required peers: `eslint`, `stylelint`,
-`prettier`. Optional peers: `html-validate` (the `htmlvalidate`
-preset) and `vitest` (the test kit). The test kit's browser helpers
-also need `puppeteer-core`, installed by the consumer and tested with
-25.x. It is not declared as a peer: npm walks optional peers when it
-resolves, and html-validate's chain (vitest, @vitest/browser,
-webdriverio) caps puppeteer-core at 24.x, so declaring 25.x made a
-fresh install fail with ERESOLVE.
+Changes a consumer meets at a pin bump, oldest first. Each is a
+breaking lint change.
+
+- 0.19.0: the `z-index` rule (`auto` or `var(--z-*)` only). Not
+  autofixable.
+- 0.20.0: the browser-floor rules. A consumer's CSS that uses a
+  feature above the floor without a fallback, or puts a `var()` or
+  `env()` value straight after a plain fallback, fails lint and moves
+  the value behind `@supports` as shown above. Not autofixable.
+- 0.21.0: the Prettier preset formats `<style>` and `<script>` bodies
+  in `.astro` files, which it skipped before. Autofixable with
+  `prettier --write`.
+
+## For contributors
+
+In the half-built-ui repository the presets are dogfooded by relative
+path from the root configs, and `npm run lint:fix` runs the fixer
+sequence above over the whole workspace. The floor allowlist is
+maintained there: a new `plugin/use-baseline` exemption needs a row in
+the allowlist table of the tooling package's `stylelint-baseline`
+test, which fails if the preset and the table disagree. A component
+that writes a new inline property adds it to `htmlvalidate.json` and
+to the allowlist table above; the `inline-style-allowlist` test fails
+until both are done.
 
 ## Provenance
 

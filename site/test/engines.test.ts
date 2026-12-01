@@ -28,7 +28,9 @@ import {
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
-const PORT = 4329;
+/* HB_PORT_OFFSET shifts every suite's fixed port so a second run
+   (another worktree, another session) can share the machine. */
+const PORT = Number(process.env.HB_PORT_OFFSET ?? 0) + 4329;
 const ORIGIN = `http://localhost:${PORT}`;
 const WIDTH = 390;
 
@@ -36,6 +38,7 @@ const PAGES = [
   "/",
   "/search/",
   "/privacy/",
+  "/cookies/",
   "/accessibility/",
   "/terms/",
   "/2026/09/01/sample-published/",
@@ -187,6 +190,12 @@ describe.skipIf(!enabled)("engine smoke", () => {
         for (const { s, plain, ground } of grounds) {
           expect(ground, s).not.toBe("missing");
           expect(ground, s).not.toBe(plain);
+
+          /* A box that paints nothing also differs from its token; the
+             tint must be a real, opaque ground. */
+          expect(ground, `${s} paints no ground`).not.toMatch(
+            /^transparent$|^rgba\(.*,\s*0\)$|\/\s*0\)$/,
+          );
         }
 
         for (const selector of HOVER_TINTS) {

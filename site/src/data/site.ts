@@ -96,6 +96,7 @@ export const FOOTER_SITEMAP: SitemapGroup[] = [
     collapsible: true,
     links: [
       { label: "Privacy", href: "/privacy/" },
+      { label: "Cookies", href: "/cookies/" },
       { label: "Terms", href: "/terms/" },
       { label: "Accessibility", href: "/accessibility/" },
       {

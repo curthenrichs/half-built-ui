@@ -4,19 +4,40 @@
    the three files does not matter. The lightbox's elements carry both
    pm-* and lb-* names. */
 @layer components.plate {
-  /* Percentages, not vw/vh: a top-layer dialog's containing block is
+  /* The available space. buildPlateModal measures it at open and on
+     every resize while open, and sets four lengths on the dialog:
+     --pm-plate-w and --pm-plate-h, the plate's largest outer box (the
+     dialog less its gutter and the zone's padding), and --pm-stage-w and --pm-stage-h,
+     the plate's largest content box (less the plate's own padding and
+     border too). Every consumer sizes its content against these, less
+     only the controls it adds itself, so none carries its own guess of
+     the window. Measured, not written as vw/vh: the dialog excludes a
+     page scrollbar that vw includes (below), and the zone padding steps
+     at phone width.
+
+     Percentages, not vw/vh: a top-layer dialog's containing block is
      the initial containing block, which excludes the page scrollbar;
      100vw includes it and leaked a horizontal scrollbar on narrow
      viewports (found 2026-08-23). overflow: auto is the UA default made
      explicit; overscroll-behavior keeps a touch scroll that reaches the
-     dialog's end from chaining to the page (phone report 2026-08-25). */
+     dialog's end from chaining to the page (phone report 2026-08-25).
+
+     The padding is the gutter: 2% of each window dimension stays clear
+     between the zone and the window's edges, the sides from the width
+     and the top and bottom from the height (owner, 2026-11-30). It is
+     outside the zone, so it applies the same at phone width, where the
+     zone loses its corners and steps to the phone padding. vw and vh
+     here, not percentages: a percentage padding resolves against the
+     width on both axes. The scrollbar vw counts is under half a pixel
+     at 2%. measureStage subtracts it. */
   .pm-dialog {
     width: 100%;
     height: 100%;
     max-width: 100%;
     max-height: 100%;
+    box-sizing: border-box;
     border: 0;
-    padding: 0;
+    padding: 2vh 2vw;
     margin: 0;
     background: transparent;
     overflow: auto;
@@ -36,7 +57,7 @@
 
   .pm-dialog::backdrop {
     background: var(--veil);
-    backdrop-filter: blur(7px);
+    backdrop-filter: blur(var(--veil-blur));
   }
 
   /* The page must not scroll under an open modal; plate-modal.ts sets
@@ -55,15 +76,15 @@
   .pm-zone {
     position: relative;
     margin: auto;
-    padding: 26px 30px;
+    padding: var(--plate-pad);
     max-width: 100%;
     box-sizing: border-box;
   }
 
   .pm-corner {
     position: absolute;
-    width: 22px;
-    height: 22px;
+    width: var(--corner-size);
+    height: var(--corner-size);
     border: 0 solid var(--accent-1);
   }
 
@@ -103,6 +124,17 @@
     box-sizing: border-box;
   }
 
+  /* Content a plate frame moves in (mountPlateFrames) fills the
+     available space at the shape it had inline: --pm-ratio is its
+     width over height, measured at open. Media inside fills the
+     content's width (patterns.css), so an image or a video is as large
+     as the window allows. Content that fit the window inline is never
+     smaller here; content larger than the window allows (a 9:16 video
+     in a short window) shrinks to fit rather than scroll. */
+  .pm-plate > [data-plate-frame-content] {
+    width: min(var(--pm-stage-w), calc(var(--pm-stage-h) * var(--pm-ratio, 1)));
+  }
+
   /* Labels are .boxed-label (border, ink, surface) plus .micro-label
      (type); placement is here. Every label is one line and truncates
      with an ellipsis rather than wrapping or crowding the close box
@@ -110,7 +142,7 @@
      is content-box, so the 8px padding and 2px border sit outside it. */
   .pm-label {
     position: absolute;
-    padding: 2px 8px;
+    padding: var(--label-pad);
     z-index: var(--z-raised);
     white-space: nowrap;
     overflow: hidden;
@@ -120,7 +152,7 @@
   /* Top-left leaves the close box's corner free; the bottom pair share
      the bottom rule, so each gets half less its inset and a gap. */
   .pm-label-tl {
-    top: -12px;
+    top: var(--label-straddle);
     left: 25px;
     max-width: calc(100% - 25px - 70px);
   }
@@ -131,20 +163,20 @@
   }
 
   .pm-label-bl {
-    bottom: -12px;
+    bottom: var(--label-straddle);
     left: 25px;
   }
 
   .pm-label-br {
-    bottom: -12px;
+    bottom: var(--label-straddle);
     right: 25px;
   }
 
   /* The close box is an .icon-box; only its straddle offset is here. */
   .pm-close {
     position: absolute;
-    top: -17px;
-    right: -17px;
+    top: var(--corner-straddle);
+    right: var(--corner-straddle);
     z-index: var(--z-raised);
   }
 
@@ -152,7 +184,7 @@
      2026-08-20, mirrored from the lightbox). */
   @media (--bp-phone) {
     .pm-zone {
-      padding: 16px 9px;
+      padding: var(--plate-pad-phone);
     }
 
     .pm-corner {

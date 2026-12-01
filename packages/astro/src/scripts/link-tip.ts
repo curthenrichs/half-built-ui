@@ -50,7 +50,7 @@ export const mountLinkTips: Island<LinkTipOptions> = (
   }
 
   const tip = doc.createElement("div");
-  tip.className = "link-tip";
+  tip.className = "link-tip wrap-anywhere";
   /* Presentation only: it duplicates the href or title assistive tech
      already reads from the link itself. */
   tip.setAttribute("aria-hidden", "true");

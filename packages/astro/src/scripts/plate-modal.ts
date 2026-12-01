@@ -1,8 +1,9 @@
 /* Shared plate-window chrome, built for the fluid path player and
    generalized for shared use: dialog + veil, corner-stroked zone, ink
-   plate, boxed labels, close. Consumers: the image lightbox
-   (legacyPrefix "lb" keeps its old class names alive) and the path
-   player. */
+   plate, boxed labels, close, and the available space every consumer
+   sizes against (setStage). Consumers: the image lightbox
+   (legacyPrefix "lb" keeps its old class names alive), the path
+   player, and the plate frame's enlarge box. */
 
 import { ICON_X } from "./core/icons";
 
@@ -18,6 +19,65 @@ export interface PlateModalRefs {
   open: (opener: HTMLElement | null) => void;
   close: () => void;
   isOpen: () => boolean;
+}
+
+/* The available space, in CSS px: the plate's largest outer box (the
+   dialog less its own padding, the gutter, and the zone's padding) and its largest content box (less the
+   plate's padding and border as well). Never negative. */
+export interface Stage {
+  plateW: number;
+  plateH: number;
+  stageW: number;
+  stageH: number;
+}
+
+export function measureStage(
+  dialog: HTMLElement,
+  zone: HTMLElement,
+  plate: HTMLElement,
+): Stage {
+  const win = dialog.ownerDocument.defaultView;
+  const px = (v: string | undefined): number => Number.parseFloat(v ?? "") || 0;
+  const d = win?.getComputedStyle(dialog);
+  const z = win?.getComputedStyle(zone);
+  const p = win?.getComputedStyle(plate);
+
+  const plateW = Math.max(
+    0,
+    dialog.clientWidth -
+      px(d?.paddingLeft) -
+      px(d?.paddingRight) -
+      px(z?.paddingLeft) -
+      px(z?.paddingRight),
+  );
+
+  const plateH = Math.max(
+    0,
+    dialog.clientHeight -
+      px(d?.paddingTop) -
+      px(d?.paddingBottom) -
+      px(z?.paddingTop) -
+      px(z?.paddingBottom),
+  );
+
+  const insetW =
+    px(p?.paddingLeft) +
+    px(p?.paddingRight) +
+    px(p?.borderLeftWidth) +
+    px(p?.borderRightWidth);
+
+  const insetH =
+    px(p?.paddingTop) +
+    px(p?.paddingBottom) +
+    px(p?.borderTopWidth) +
+    px(p?.borderBottomWidth);
+
+  return {
+    plateW,
+    plateH,
+    stageW: Math.max(0, plateW - insetW),
+    stageH: Math.max(0, plateH - insetH),
+  };
 }
 
 const POS_CLASS = {
@@ -71,11 +131,31 @@ export function buildPlateModal(
      unlocks it. */
   const root = doc.documentElement;
 
+  /* Sets the available space on the dialog (plate-modal.css reads
+     it). Registered on resize while open, before any consumer's own
+     resize handler (they register after open), so a consumer that
+     measures its content on resize sees the new space. */
+  const setStage = (): void => {
+    const s = measureStage(dialog, zone, plate);
+
+    for (const [name, value] of [
+      ["--pm-plate-w", s.plateW],
+      ["--pm-plate-h", s.plateH],
+      ["--pm-stage-w", s.stageW],
+      ["--pm-stage-h", s.stageH],
+    ] as const) {
+      dialog.style.setProperty(name, `${String(value)}px`);
+    }
+  };
+
+  const win = doc.defaultView;
+
   closeBtn.addEventListener("click", () => {
     dialog.close();
   });
 
   dialog.addEventListener("close", () => {
+    win?.removeEventListener("resize", setStage);
     root.classList.remove("pm-open");
     opener?.focus();
   });
@@ -129,6 +209,8 @@ export function buildPlateModal(
       opener = o;
       dialog.showModal();
       root.classList.add("pm-open");
+      setStage();
+      win?.addEventListener("resize", setStage);
     },
     close: () => {
       dialog.close();

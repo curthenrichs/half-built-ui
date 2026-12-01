@@ -8,20 +8,27 @@
    .is-popped, which hides its corner box. Every way out (close box,
    veil, Escape) fires the dialog's close event, which moves the content
    back and returns focus to the corner box. The plate is built on first
-   use and kept.
+   use and kept. At open the content's inline shape goes on it as
+   --pm-ratio (width over height), and plate-modal.css fills the modal's
+   available space at that shape; it comes off when the content goes
+   back.
 
    Per frame, optional: data-plate-label names the dialog (default
    "Enlarged view"), and data-plate-class adds classes to the modal's
    plate and data-zone-class to its zone, for consumer sizing. */
 import { buildPlateModal, type PlateModalRefs } from "./plate-modal";
+import { claim, release } from "./core/island";
 
 function mountOne(frame: HTMLElement): { destroy(): void } {
   const content = frame.querySelector("[data-plate-frame-content]");
   const btn = frame.querySelector(".plate-frame-corner");
 
+  /* Claimed per frame, so a second mount (the site's and the YouTube
+     embed's) is a no-op rather than a second click handler. */
   if (
     !(content instanceof HTMLElement) ||
-    !(btn instanceof HTMLButtonElement)
+    !(btn instanceof HTMLButtonElement) ||
+    !claim(frame, "plate-frame")
   ) {
     return {
       destroy() {
@@ -38,6 +45,7 @@ function mountOne(frame: HTMLElement): { destroy(): void } {
     if (!slot) return;
     slot.replaceWith(content);
     slot = undefined;
+    content.style.removeProperty("--pm-ratio");
     frame.classList.remove("is-popped");
     /* The package returns focus before the content is back, while the
        corner box is still hidden in the frame, so focus it again. */
@@ -65,8 +73,17 @@ function mountOne(frame: HTMLElement): { destroy(): void } {
   const onClick = (): void => {
     if (slot) return;
     const refs = plate();
+    const inline = content.getBoundingClientRect();
     slot = doc.createElement("div");
-    slot.style.height = `${String(content.getBoundingClientRect().height)}px`;
+    slot.style.height = `${String(inline.height)}px`;
+
+    if (inline.width > 0 && inline.height > 0) {
+      content.style.setProperty(
+        "--pm-ratio",
+        String(inline.width / inline.height),
+      );
+    }
+
     content.before(slot);
     frame.classList.add("is-popped");
     refs.plate.append(content);
@@ -82,6 +99,7 @@ function mountOne(frame: HTMLElement): { destroy(): void } {
       putBack();
       pm?.dialog.remove();
       pm = undefined;
+      release(frame, "plate-frame");
     },
   };
 }

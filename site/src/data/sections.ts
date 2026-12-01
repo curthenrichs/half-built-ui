@@ -20,10 +20,82 @@ export const SECTIONS: SectionEntry[] = [
   { id: "css", title: "CSS" },
 ];
 
-/* The same list as the package Toc's items, one level deep: the rail's
-   panel and the inline disclosure under the title both read it. */
+/* Components grouped one level deep (owner, 2026-11-28: "components
+   get another level deep for grouping"). Components stays one section,
+   per the call above; each group is an h3 in index.astro with its parts
+   as h4s, and the TOC lists the groups under Components. parts names
+   each part's heading, in order. */
+export interface GroupEntry {
+  id: string;
+  title: string;
+  parts: string[];
+}
+
+export const COMPONENT_GROUPS: GroupEntry[] = [
+  {
+    id: "navigation",
+    title: "Navigation",
+    parts: ["Pagination", "Post navigation"],
+  },
+  {
+    id: "widgets",
+    title: "Widgets",
+    parts: ["Link list widget and Widget", "Stat ledger", "Meter"],
+  },
+  {
+    id: "media",
+    title: "Media",
+    parts: [
+      "Path player",
+      "Plate frame",
+      "YouTube embed",
+      "Gallery",
+      "Blog image",
+      "Media text",
+    ],
+  },
+  {
+    id: "forms",
+    title: "Forms",
+    parts: ["Subscribe", "Button", "Radio and checkbox", "Form fields"],
+  },
+  {
+    id: "feedback",
+    title: "Feedback",
+    parts: ["Consent banner", "Callout", "Editor's note"],
+  },
+  {
+    id: "content-blocks",
+    title: "Content blocks",
+    parts: [
+      "Popout",
+      "Author box",
+      "When published and Post link",
+      "Group",
+      "Code block",
+      "Spacer",
+      "Quote",
+      "Walkthrough and Step",
+    ],
+  },
+];
+
+export function componentGroup(id: string): GroupEntry {
+  const found = COMPONENT_GROUPS.find((g) => g.id === id);
+
+  if (!found) throw new Error(`no component group "${id}"`);
+
+  return found;
+}
+
+/* The package Toc's items: the sections, with Components' groups as its
+   children. The rail's panel and the inline disclosure under the title
+   both read it. */
 export const SECTION_TOC: TocItem[] = SECTIONS.map((s) => ({
   id: s.id,
   text: s.title,
-  children: [],
+  children:
+    s.id === "components"
+      ? COMPONENT_GROUPS.map((g) => ({ id: g.id, text: g.title, children: [] }))
+      : [],
 }));

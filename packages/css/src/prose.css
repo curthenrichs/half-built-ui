@@ -94,7 +94,7 @@
    the same gray ground with only its own hairline marking it. */
   .prose blockquote {
     background: var(--band);
-    border: 1px solid var(--hairline);
+    border: var(--hairline-width) solid var(--hairline);
     padding: 12px 16px;
     margin: 20px 0;
   }
@@ -135,7 +135,7 @@
 
   .prose thead tr {
     background: var(--band);
-    border-bottom: 3px solid var(--rule);
+    border-bottom: var(--stroke-heavy) solid var(--rule);
   }
 
   .prose th {
@@ -151,7 +151,7 @@
   }
 
   .prose tbody tr:not(:last-child) {
-    border-bottom: 1px solid var(--hairline);
+    border-bottom: var(--hairline-width) solid var(--hairline);
   }
 
   /* Legacy tolerance: a header faked as a bold first body row still reads fine

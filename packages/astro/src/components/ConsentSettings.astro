@@ -1,0 +1,76 @@
+---
+/* The settings control for a site's cookies page: essential only, or
+   additional cookies allowed. It saves through the same consent module
+   as ConsentBanner, so the stamp, the consentchange event and an open
+   banner all agree. Mount scripts/consent-settings.ts. Use the same
+   storageKey and version as the banner. Every word is a prop. */
+interface Props {
+  storageKey: string;
+  version?: number;
+  legend?: string;
+  onLabel?: string;
+  offLabel?: string;
+  saveLabel?: string;
+  savedLine?: string;
+  gpcLine?: string;
+  noScriptLine?: string;
+}
+
+const {
+  storageKey,
+  version = 1,
+  legend = "Additional cookies",
+  onLabel = "Allow additional cookies",
+  offLabel = "Essential only",
+  saveLabel = "Save cookie settings",
+  savedLine = "Your cookie settings were saved.",
+  gpcLine = "Your browser is sending Global Privacy Control, so additional cookies are off unless you turn them on here.",
+  noScriptLine = "The cookie settings need JavaScript. Without it, only essential cookies are used.",
+} = Astro.props;
+---
+
+<form
+  class="consent-settings"
+  data-consent-settings
+  data-storage-key={storageKey}
+  data-version={version}
+  data-saved-line={savedLine}
+  hidden
+>
+  <fieldset class="choice-set">
+    <legend>{legend}</legend>
+    <label class="choice">
+      <input type="radio" name="consent-choice" value="all" />
+      {onLabel}
+    </label>
+    <label class="choice">
+      <input type="radio" name="consent-choice" value="essential" checked />
+      {offLabel}
+    </label>
+  </fieldset>
+  <p class="consent-settings-gpc" data-consent-gpc hidden>{gpcLine}</p>
+  <button type="submit" class="press-box press-box-shaded press-box-md">
+    {saveLabel}
+  </button>
+  <p
+    class="status-line consent-settings-saved"
+    role="status"
+    data-consent-saved
+  ></p>
+</form>
+<noscript><p class="consent-settings-noscript">{noScriptLine}</p></noscript>
+
+<style>
+  .consent-settings {
+    margin: 1.5em 0;
+  }
+
+  .consent-settings-gpc {
+    margin: 0 0 14px;
+    font-size: var(--font-size-sm);
+  }
+
+  .consent-settings-saved {
+    font-size: var(--font-size-sm);
+  }
+</style>

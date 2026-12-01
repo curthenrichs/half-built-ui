@@ -1,0 +1,51 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  label: string;
+  enlargeLabel?: string;
+  cornerClass?: string;
+  plateClass?: string;
+  zoneClass?: string;
+  class?: string;
+}
+
+const {
+  label,
+  enlargeLabel = `Enlarge ${label}`,
+  cornerClass,
+  plateClass,
+  zoneClass,
+  class: className,
+} = Astro.props;
+---
+
+{/* The plate frame, whole: the outer box with the four accent corners,
+    the plate (surface and shadow) wearing the bracket frame's rule and
+    padding, the corner box that opens the content full size, and the
+    content element mountPlateFrames moves into the plate modal. Every
+    component that frames content in a plate renders this instead of
+    reassembling the pattern's classes, so none can drop a piece (the
+    YouTube embed once lost the bracket rule and its band). label names
+    the modal's plate; the default slot is the content. Inside a Gallery
+    the frame becomes a tile (Gallery.astro). plateClass and zoneClass
+    go to the modal's plate and zone, for consumer sizing. */}
+<div
+  class:list={["plate-frame", className]}
+  data-plate-label={label}
+  data-plate-class={plateClass}
+  data-zone-class={zoneClass}
+>
+  <div class="plate-frame-plate bracket-frame">
+    <button
+      type="button"
+      class:list={["icon-box", "plate-frame-corner", cornerClass]}
+      aria-label={enlargeLabel}
+    >
+      <Icon name="maximize-2" size={16} strokeWidth={2} />
+    </button>
+    <div data-plate-frame-content>
+      <slot />
+    </div>
+  </div>
+</div>

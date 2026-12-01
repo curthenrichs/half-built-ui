@@ -434,8 +434,14 @@ export function mountPaletteEditor(
     if (e.target instanceof Node && !editor.contains(e.target)) closePanel();
   });
 
+  /* Escape from inside the panel hands focus back to the knob: closing
+     the details hides the focused control, which would otherwise drop
+     focus to the page's start. */
   root.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closePanel();
+    if (e.key !== "Escape") return;
+    const inside = editor.contains(editor.ownerDocument.activeElement);
+    closePanel();
+    if (inside) editor.querySelector("summary")?.focus();
   });
 
   const flipBtn = editor.querySelector<HTMLButtonElement>(

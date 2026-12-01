@@ -2,7 +2,7 @@
 /* DOM tests for the shared plate-modal chrome, in the manner of
    lightbox-dom.test.ts. */
 import { describe, it, expect, beforeEach } from "vitest";
-import { buildPlateModal } from "../src/scripts/plate-modal";
+import { buildPlateModal, measureStage } from "../src/scripts/plate-modal";
 import { polyfillDialog } from "../../tooling/src/test-kit/helpers";
 
 describe("buildPlateModal", () => {
@@ -149,5 +149,67 @@ describe("buildPlateModal", () => {
 
     refs.dialog.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(root.classList.contains("pm-open")).toBe(false);
+  });
+
+  /* The available space every consumer sizes against: the dialog less
+     the zone's padding (the plate's outer box), less the plate's padding
+     and border too (its content box). */
+  it("measureStage subtracts the zone's padding, then the plate's padding and border", () => {
+    const refs = buildPlateModal(document, { ariaLabel: "x" });
+
+    Object.defineProperty(refs.dialog, "clientWidth", { value: 1000 });
+    Object.defineProperty(refs.dialog, "clientHeight", { value: 800 });
+    refs.dialog.style.padding = "0";
+    refs.zone.style.padding = "26px 30px";
+    refs.plate.style.padding = "25px";
+    refs.plate.style.borderStyle = "solid";
+    refs.plate.style.borderWidth = "2px 0";
+
+    expect(measureStage(refs.dialog, refs.zone, refs.plate)).toEqual({
+      plateW: 940,
+      plateH: 748,
+      stageW: 890,
+      stageH: 694,
+    });
+  });
+
+  /* The dialog's padding is the gutter kept clear between the zone and
+     the window's edges; clientWidth includes it, so it comes off too. */
+  it("measureStage subtracts the dialog's gutter before the zone's padding", () => {
+    const refs = buildPlateModal(document, { ariaLabel: "x" });
+
+    Object.defineProperty(refs.dialog, "clientWidth", { value: 1000 });
+    Object.defineProperty(refs.dialog, "clientHeight", { value: 800 });
+    refs.dialog.style.padding = "18px 29px";
+    refs.zone.style.padding = "26px 30px";
+    refs.plate.style.padding = "25px";
+
+    expect(measureStage(refs.dialog, refs.zone, refs.plate)).toEqual({
+      plateW: 882,
+      plateH: 712,
+      stageW: 832,
+      stageH: 662,
+    });
+  });
+
+  it("open sets the available space on the dialog, and a resize while open updates it", () => {
+    const refs = buildPlateModal(document, { ariaLabel: "x" });
+    let width = 600;
+
+    Object.defineProperty(refs.dialog, "clientWidth", { get: () => width });
+    Object.defineProperty(refs.dialog, "clientHeight", { value: 400 });
+    refs.dialog.style.padding = "0";
+    refs.open(null);
+    expect(refs.dialog.style.getPropertyValue("--pm-stage-w")).toBe("600px");
+    expect(refs.dialog.style.getPropertyValue("--pm-plate-h")).toBe("400px");
+
+    width = 900;
+    window.dispatchEvent(new Event("resize"));
+    expect(refs.dialog.style.getPropertyValue("--pm-stage-w")).toBe("900px");
+
+    refs.close();
+    width = 300;
+    window.dispatchEvent(new Event("resize"));
+    expect(refs.dialog.style.getPropertyValue("--pm-stage-w")).toBe("900px");
   });
 });

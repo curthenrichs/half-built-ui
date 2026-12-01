@@ -23,7 +23,7 @@ const Wrap = label ? "section" : "div";
       <dt class="stat-ledger-label micro-label">{item.label}</dt>
       <dd
         class:list={[
-          "stat-ledger-value",
+          "stat-ledger-value wrap-anywhere",
           { "stat-ledger-value-accent": item.accent },
         ]}
       >
@@ -63,7 +63,6 @@ const Wrap = label ? "section" : "div";
 
   .stat-ledger-value {
     margin: 7px 0 0;
-    overflow-wrap: anywhere;
     color: var(--ink);
     font-size: var(--font-size-lg);
     font-weight: 700;

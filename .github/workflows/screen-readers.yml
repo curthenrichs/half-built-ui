@@ -1,0 +1,83 @@
+name: Screen readers
+
+# The consent flows under real screen readers (site/sr): NVDA with
+# Chromium on Windows, VoiceOver with WebKit on macOS, through Guidepup.
+# Nightly and by hand only. Nothing calls this from ci.yml or
+# release.yml, and nothing depends on it: screen-reader runs on shared
+# runners flake, so a failure is a signal to read the spoken log, never
+# a gate on a push or a release. NVDA is supported: its failure turns
+# the run red. VoiceOver is experimental: hosted macOS runners speak
+# live regions unreliably (the saved line was heard on one save in one
+# run and on none in the next, with the page right both times), so its
+# failure marks only its own job. site/test/screen-readers.test.ts
+# holds that ruling. GitHub runs schedule and workflow_dispatch from the
+# default branch's copy of this file.
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screen-readers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flows:
+    name: ${{ matrix.reader }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    # An experimental reader marks its job red and leaves the run green.
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - reader: nvda
+            experimental: false
+            os: windows-latest
+            browser: chromium
+            setup-flags: --ci
+          - reader: voiceover
+            experimental: true
+            os: macos-latest
+            browser: webkit
+            # --macos-record films a failed setup into ./recordings.
+            setup-flags: --ci --macos-record
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env: { PUPPETEER_SKIP_DOWNLOAD: "1" }
+      - run: npm run build:site
+      - run: npx playwright install ${{ matrix.browser }}
+      # The @guidepup/setup CLI is the supported route (the old
+      # guidepup/setup-action is archived and points here). setup
+      # readies the OS for automation (on macOS, the VoiceOver
+      # preferences and permissions, the step known to flake on hosted
+      # runners, so it gets one retry); install fetches the reader
+      # assets for the pinned @guidepup/guidepup.
+      - name: Set up the screen reader
+        run: |
+          npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }} ||
+            npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }}
+      - run: npx --yes @guidepup/setup@0.29.3 install ${{ matrix.reader }}
+      # Playwright retries a failed flow once (site/sr/playwright.config.ts).
+      - run: npm run test:sr --workspace site -- --project ${{ matrix.reader }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spoken-phrases-${{ matrix.reader }}
+          path: |
+            site/sr/results
+            recordings
+          if-no-files-found: warn
+          retention-days: 14

@@ -63,7 +63,7 @@
     --panel-bg: var(--black-850);
     --panel-ink: var(--parchment);
     --panel-rule: var(--brand-1-500);
-    --panel-error: var(--red-300);
+    --panel-error: var(--error-ink);
     --panel-ring: var(--brand-1-500);
   }
 }

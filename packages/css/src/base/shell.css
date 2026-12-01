@@ -14,6 +14,19 @@
     min-height: 100dvh;
   }
 
+  /* The consent banner (ConsentBanner in @half-built/astro) keeps its
+     live height in --consent-h while it shows, so a focused element
+     scrolls clear of it instead of landing behind it (WCAG 2.4.11).
+     Zero, and so no padding, when there is no banner. The min() term
+     adds 16px of air while the banner shows and nothing once it is gone
+     (min(0px, 16px) is 0): Chrome lands a focused block's edge a couple
+     of pixels past the padding line. */
+  html {
+    scroll-padding-bottom: calc(
+      var(--consent-h, 0px) + min(var(--consent-h, 0px), 16px)
+    );
+  }
+
   .primary-site-content {
     flex: 1 0 auto;
   }

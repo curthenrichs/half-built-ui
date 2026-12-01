@@ -1,0 +1,924 @@
+/* Demo coverage: the ui site shows everything a consumer can use. The
+   Components section is grouped one level deep, the Patterns table
+   names every class patterns.css defines, the Tokens table lists every
+   role the light theme defines, the primitives table shows each color,
+   and the demo's own controls look like the system's. Gated behind
+   BROWSER_TESTS=1 and run through the site's test:browser script, like
+   browser.test.ts. */
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import type { ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
+import type { Browser, Page } from "puppeteer-core";
+import {
+  startPreview,
+  stopPreview,
+  launchChrome,
+  desktopPage,
+  phonePage,
+} from "@half-built/tooling/test-kit/browser-server.ts";
+import sharp from "sharp";
+import { SECTION_TOC } from "../src/data/sections";
+
+const enabled = process.env.BROWSER_TESTS === "1";
+/* HB_PORT_OFFSET shifts every suite's fixed port so a second run
+   (another worktree, another session) can share the machine. */
+const PORT = Number(process.env.HB_PORT_OFFSET ?? 0) + 4336;
+const ORIGIN = `http://localhost:${PORT}`;
+
+const css = (path: string): string =>
+  readFileSync(
+    new URL(`../../packages/css/src/${path}`, import.meta.url),
+    "utf-8",
+  );
+
+/* The first class of every selector that starts a rule at the layer's
+   top level: the classes a consumer writes. */
+function patternClasses(): string[] {
+  const names = new Set<string>();
+
+  for (const m of css("patterns.css").matchAll(/^ {2}([.:][^{]*)\{/gm)) {
+    for (const sel of m[1].split(",")) {
+      const first = /^\s*\.([a-z][a-z0-9-]*)/.exec(sel);
+
+      if (first?.[1]) names.add(first[1]);
+    }
+  }
+
+  return [...names].sort();
+}
+
+/* Every color role the light theme defines (the --stroke roles are
+   widths). */
+function lightRoles(): string[] {
+  return [...css("tokens/theme-light.css").matchAll(/^ {4}(--[a-z0-9-]+):/gm)]
+    .map((m) => m[1])
+    .filter((r) => r !== "" && !r.startsWith("--stroke"));
+}
+
+describe.skipIf(!enabled)("demo coverage", () => {
+  let server: ChildProcess | undefined;
+  let browser: Browser | undefined;
+
+  beforeAll(async () => {
+    server = await startPreview(PORT, "/");
+    browser = await launchChrome();
+  }, 90_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    stopPreview(server);
+  });
+
+  async function open(phone = false): Promise<Page> {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const p = phone ? await phonePage(browser) : await desktopPage(browser);
+
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+
+        localStorage.setItem(
+          "hbui-consent",
+          JSON.stringify({ choice: "essential", version: 1, date: "x" }),
+        );
+      } catch {
+        /* storage unavailable */
+      }
+    });
+
+    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+    return p;
+  }
+
+  it("Components is grouped one level deep, and the TOC lists the groups in order", async () => {
+    const p = await open();
+
+    const headings = await p.$$eval("#components :is(h3, h4)", (els) =>
+      els.map((e) => ({ tag: e.tagName.toLowerCase(), id: e.id })),
+    );
+
+    await p.close();
+
+    const groups = headings.filter((h) => h.tag === "h3");
+
+    const tocGroups =
+      SECTION_TOC.find((s) => s.id === "components")?.children.map(
+        (c) => c.id,
+      ) ?? [];
+
+    expect(groups.length).toBeGreaterThanOrEqual(5);
+    expect(groups.map((g) => g.id)).toEqual(tocGroups);
+    expect(headings[0]?.tag).toBe("h3");
+
+    for (const h of headings) expect(h.id, JSON.stringify(h)).not.toBe("");
+  });
+
+  it("the Patterns table names every class patterns.css defines", async () => {
+    const classes = patternClasses();
+    const p = await open();
+
+    const named = await p.$$eval(
+      'section[aria-label="Patterns"] td code',
+      (els) => els.map((e) => e.textContent).join(" "),
+    );
+
+    await p.close();
+
+    expect(classes.length).toBeGreaterThan(20);
+
+    const missing = classes.filter(
+      (c) => !new RegExp(`\\.${c}(?![a-z0-9-])`).test(named),
+    );
+
+    expect(missing).toEqual([]);
+  });
+
+  it("the Tokens table lists every light-theme role, colors with a swatch of their value", async () => {
+    const roles = lightRoles();
+    const p = await open();
+
+    const rows = await p.$$eval(
+      'section[aria-label="Tokens"] tbody tr',
+      (trs) =>
+        trs.map((tr) => {
+          const name = tr.querySelectorAll("td")[1].textContent.trim();
+          const swatch = tr.querySelector<HTMLElement>(".palette-chip");
+          const probe = document.createElement("span");
+
+          probe.style.color = `var(${name})`;
+          document.body.append(probe);
+
+          const want = getComputedStyle(probe).color;
+
+          probe.remove();
+
+          return {
+            name,
+            swatch: swatch ? getComputedStyle(swatch).backgroundColor : null,
+            want,
+          };
+        }),
+    );
+
+    await p.close();
+
+    expect(roles.length).toBeGreaterThan(30);
+    expect(rows.map((r) => r.name).sort()).toEqual([...roles].sort());
+
+    for (const r of rows) expect(r.swatch, r.name).toBe(r.want);
+  });
+
+  it("the primitives table shows a swatch of each color, and its rows are one height", async () => {
+    const p = await open();
+
+    const table = await p.$eval(
+      'section[aria-label="Color primitives"] table',
+      (t) => {
+        const cells = [...t.querySelectorAll("tbody td")]
+          .filter((td) => /#[0-9a-f]{6}/i.test(td.textContent))
+          .map((td) => {
+            const hex = /#[0-9a-f]{6}/i.exec(td.textContent)?.[0] ?? "";
+            const swatch = td.querySelector<HTMLElement>("[data-swatch]");
+            const probe = document.createElement("span");
+
+            probe.style.color = hex;
+            document.body.append(probe);
+
+            const want = getComputedStyle(probe).color;
+
+            probe.remove();
+
+            return {
+              hex,
+              got: swatch ? getComputedStyle(swatch).backgroundColor : null,
+              want,
+            };
+          });
+
+        const heights = [...t.querySelectorAll("tbody tr")].map((tr) =>
+          Math.round(tr.getBoundingClientRect().height),
+        );
+
+        return { cells, heights };
+      },
+    );
+
+    await p.close();
+
+    expect(table.cells.length).toBeGreaterThan(20);
+
+    for (const c of table.cells) expect(c.got, c.hex).toBe(c.want);
+
+    expect(
+      Math.max(...table.heights) - Math.min(...table.heights),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it("every Meter sample has a visible caption naming it", async () => {
+    const p = await open();
+
+    const captions = await p.$$eval("#components [role='meter']", (els) =>
+      els.map((m) => {
+        const cap = m.closest("figure")?.querySelector("figcaption");
+
+        return cap && cap.getBoundingClientRect().height > 0
+          ? cap.textContent.trim()
+          : "";
+      }),
+    );
+
+    await p.close();
+
+    expect(captions.length).toBeGreaterThanOrEqual(5);
+
+    for (const c of captions) expect(c).not.toBe("");
+  });
+
+  it("the demo's trigger buttons are the system's Button", async () => {
+    const p = await open();
+
+    const triggers = await p.$$eval(
+      "#components :is(.demo-consent-open, .demo-path-player)",
+      (els) => els.map((e) => [...e.classList]),
+    );
+
+    await p.close();
+
+    expect(triggers.length).toBe(2);
+
+    for (const t of triggers) {
+      expect(t).toEqual(expect.arrayContaining(["button", "press-box"]));
+    }
+
+    /* Button passes other attributes through, so the consent trigger
+       keeps the data-consent-open hook the banner listens for. */
+    const hook = await (async () => {
+      const q = await open();
+
+      const has = await q.$eval(".demo-consent-open", (e) =>
+        e.hasAttribute("data-consent-open"),
+      );
+
+      await q.close();
+
+      return has;
+    })();
+
+    expect(hook).toBe(true);
+  });
+
+  /* A bar's scale: each label's box against the bar. inset is the
+     slider's half-knob, since its ticks and labels follow the knob's
+     travel; a Meter's run edge to edge. */
+  async function scaleBoxes(
+    p: Page,
+    bar: string,
+  ): Promise<{
+    left: number;
+    width: number;
+    labels: { left: number; right: number; center: number; at: number }[];
+  }> {
+    return p.$eval(bar, (el) => {
+      const r = el.getBoundingClientRect();
+      const scale = el.closest(".field, figure")?.querySelector(".scale");
+
+      return {
+        left: r.left,
+        width: r.width,
+        labels: [...(scale?.querySelectorAll("span") ?? [])].map((s) => {
+          const b = s.getBoundingClientRect();
+
+          return {
+            left: b.left,
+            right: b.right,
+            center: b.left + b.width / 2,
+            at: Number(s.dataset.at),
+          };
+        }),
+      };
+    });
+  }
+
+  function expectScale(
+    box: Awaited<ReturnType<typeof scaleBoxes>>,
+    count: number,
+    inset: number,
+  ): void {
+    expect(box.labels.length).toBe(count);
+
+    const first = box.labels[0];
+    const last = box.labels[box.labels.length - 1];
+
+    expect(Math.abs(first.left - box.left)).toBeLessThanOrEqual(2);
+
+    expect(Math.abs(last.right - (box.left + box.width))).toBeLessThanOrEqual(
+      2,
+    );
+
+    for (const l of box.labels.slice(1, -1)) {
+      const want = box.left + inset + l.at * (box.width - 2 * inset);
+
+      expect(Math.abs(l.center - want), JSON.stringify(l)).toBeLessThanOrEqual(
+        3,
+      );
+    }
+  }
+
+  it("a Meter can number its ticks, and min and max labels work without segments", async () => {
+    const p = await open();
+
+    expectScale(
+      await scaleBoxes(
+        p,
+        "#components [role='meter'][aria-label='Sample scale']",
+      ),
+      5,
+      0,
+    );
+
+    expectScale(
+      await scaleBoxes(
+        p,
+        "#components [role='meter'][aria-label='Sample ends']",
+      ),
+      2,
+      0,
+    );
+
+    await p.close();
+  });
+
+  it("a slider can number its ticks under the knob's travel, and take min and max labels", async () => {
+    const p = await open();
+
+    expectScale(await scaleBoxes(p, "#field-demo-level"), 6, 8);
+    expectScale(await scaleBoxes(p, "#field-demo-volume"), 2, 8);
+
+    await p.close();
+  });
+
+  /* The last tick fell on the bar's right border and doubled it. Read
+     the pixels just inside the right border against a mid-segment pixel
+     of the same empty band. */
+  it("no tick is drawn against the right end of a segmented bar", async () => {
+    const p = await open();
+
+    for (const sel of [
+      "#components [role='meter'][aria-label='Sample empty total']",
+      "#field-demo-level",
+    ]) {
+      const el = await p.$(sel);
+
+      if (!el) throw new Error(`missing ${sel}`);
+
+      await el.scrollIntoView();
+
+      const png = await el.screenshot({ type: "png" });
+
+      const { data, info } = await sharp(png)
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+
+      const px = (x: number): string => {
+        const y = Math.floor(info.height / 2);
+        const i = (y * info.width + x) * info.channels;
+
+        return `${String(data[i])},${String(data[i + 1])},${String(data[i + 2])}`;
+      };
+
+      /* 2px border, then the 2px where the last tick used to sit. */
+      const nearEnd = px(info.width - 4);
+      const band = px(info.width - 24);
+
+      expect(nearEnd, sel).toBe(band);
+    }
+
+    await p.close();
+  });
+
+  /* Bug report (owner, 2026-11-28): groups collapsed at phone width
+     stayed hidden after the window widened to desktop, where they have
+     no toggle. */
+  it("footer groups collapsed on a phone show again at desktop width, and the phone defaults come back", async () => {
+    /* A real window resize, not phonePage: changing Puppeteer's mobile
+       emulation reloads the page, which would hide the bug. */
+    const p = await open();
+
+    await p.setViewport({ width: 390, height: 844 });
+    await p.reload({ waitUntil: "networkidle0" });
+
+    const state = (): Promise<{ open: boolean; linksShown: boolean }[]> =>
+      p.$$eval(".footer-sitemap-collapsible", (ds) =>
+        ds.map((d) => ({
+          open: d.hasAttribute("open"),
+          linksShown: [...d.querySelectorAll("a")].every(
+            (a) => a.getBoundingClientRect().height > 0,
+          ),
+        })),
+      );
+
+    /* Close every group the way a reader would on a phone. */
+    await p.$$eval(".footer-sitemap-collapsible[open]", (ds) => {
+      for (const d of ds) d.removeAttribute("open");
+    });
+
+    expect((await state()).every((g) => !g.open)).toBe(true);
+
+    await p.setViewport({ width: 1440, height: 900 });
+
+    const desk = await state();
+
+    expect(desk.length).toBeGreaterThan(0);
+    expect(desk).toEqual(desk.map(() => ({ open: true, linksShown: true })));
+
+    await p.setViewport({ width: 390, height: 844 });
+
+    const phone = await p.$$eval(".footer-sitemap-collapsible", (ds) =>
+      ds.map((d) => ({
+        open: d.hasAttribute("open"),
+        phoneOpen: d.hasAttribute("data-phone-open"),
+      })),
+    );
+
+    await p.close();
+
+    for (const g of phone) expect(g.open).toBe(g.phoneOpen);
+  });
+
+  /* Owner, 2026-11-28: the Choose File button should look like the
+     search and newsletter buttons, fused into its box. */
+  it("the file picker's button is the joined field's button, fused into the box", async () => {
+    const p = await open();
+
+    const look = await p.evaluate(() => {
+      const file = document.querySelector(".demo-fields .field-file");
+      const join = document.querySelector(".field-join-button");
+      const text = document.querySelector(".demo-fields .field-input");
+
+      if (!file || !join || !text) return null;
+
+      const fb = getComputedStyle(file, "::file-selector-button");
+      const jb = getComputedStyle(join);
+
+      return {
+        filePad: getComputedStyle(file).paddingLeft,
+        left: fb.borderLeftWidth,
+        right: fb.borderRightWidth === jb.borderLeftWidth,
+        transform: fb.textTransform === jb.textTransform,
+        tracking: fb.letterSpacing === jb.letterSpacing,
+        weight: fb.fontWeight === jb.fontWeight,
+        ground: fb.backgroundColor === jb.backgroundColor,
+        heights: Math.abs(
+          file.getBoundingClientRect().height -
+            text.getBoundingClientRect().height,
+        ),
+      };
+    });
+
+    await p.close();
+
+    expect(look).not.toBeNull();
+
+    expect(look).toMatchObject({
+      filePad: "0px",
+      left: "0px",
+      right: true,
+      transform: true,
+      tracking: true,
+      weight: true,
+      ground: true,
+    });
+
+    expect(look?.heights ?? 99).toBeLessThanOrEqual(2);
+  });
+
+  /* Owner, 2026-11-28: at the middle width the palette knob and the
+     scroll-to-top button sat at different heights with different
+     shadows. Both float at the same inset, with no shadow, banner shut
+     and open. */
+  it("at tablet width the palette knob and scroll-to-top float at one inset with one shadow rule", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    for (const banner of [false, true]) {
+      const p = await desktopPage(browser, 900, 800);
+
+      await p.evaluateOnNewDocument((ask: boolean) => {
+        try {
+          localStorage.clear();
+
+          if (!ask) {
+            localStorage.setItem(
+              "hbui-consent",
+              JSON.stringify({ choice: "essential", version: 1, date: "x" }),
+            );
+          }
+        } catch {
+          /* storage unavailable */
+        }
+      }, banner);
+
+      await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+      await p.addStyleTag({
+        content: "*, *::before, *::after { transition: none !important; }",
+      });
+
+      await p.evaluate(() => {
+        document.documentElement.style.scrollBehavior = "auto";
+        window.scrollTo(0, 3000);
+      });
+
+      await p.waitForSelector("#scroll-to-top.show");
+
+      const m = await p.evaluate(() => {
+        const knob = document.querySelector(".site-knob > summary");
+        const top = document.getElementById("scroll-to-top");
+
+        if (!knob || !top) return null;
+
+        const k = knob.getBoundingClientRect();
+        const t = top.getBoundingClientRect();
+
+        return {
+          bottoms: Math.abs(k.bottom - t.bottom),
+          sides: Math.abs(k.left - (window.innerWidth - t.right)),
+          knobShadow: getComputedStyle(knob).boxShadow,
+          topShadow: getComputedStyle(top).boxShadow,
+        };
+      });
+
+      await p.close();
+
+      expect(m, `banner ${String(banner)}`).not.toBeNull();
+
+      expect(m?.bottoms ?? 99, `banner ${String(banner)}`).toBeLessThanOrEqual(
+        1,
+      );
+
+      expect(m?.sides ?? 99, `banner ${String(banner)}`).toBeLessThanOrEqual(1);
+      expect(m?.knobShadow, `banner ${String(banner)}`).toBe(m?.topShadow);
+    }
+  });
+
+  /* Owner, 2026-11-29: the banner's buttons keep the uppercase button
+     type, at the system's medium button size. The cookies page's save
+     button is the same button. */
+  it("the consent buttons, on the banner and the cookies page, are the medium button: same padding, size, weight and caps as Button", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const p = await desktopPage(browser);
+
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch {
+        /* storage unavailable */
+      }
+    });
+
+    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+    const looks = await p.evaluate(() => {
+      const pick = (el: Element | null) => {
+        if (!el) return null;
+
+        const cs = getComputedStyle(el);
+
+        return {
+          padding: cs.padding,
+          size: cs.fontSize,
+          weight: cs.fontWeight,
+          caps: cs.textTransform,
+        };
+      };
+
+      return {
+        button: pick(document.querySelector(".button-row .button")),
+        choices: [
+          ...document.querySelectorAll("#consent-banner [data-consent]"),
+          document.querySelector("#consent-banner [data-consent-hide]"),
+        ].map(pick),
+      };
+    });
+
+    await p.goto(`${ORIGIN}/cookies/`, { waitUntil: "networkidle0" });
+
+    const save = await p.$eval(
+      "[data-consent-settings] button[type=submit]",
+      (el) => {
+        const cs = getComputedStyle(el);
+
+        return {
+          padding: cs.padding,
+          size: cs.fontSize,
+          weight: cs.fontWeight,
+          caps: cs.textTransform,
+        };
+      },
+    );
+
+    await p.close();
+
+    expect(looks.button).not.toBeNull();
+    expect(looks.choices.length).toBe(3);
+
+    for (const c of looks.choices) expect(c).toEqual(looks.button);
+    expect(save).toEqual(looks.button);
+  });
+
+  /* Owner, 2026-11-29: the video spots lost the plate frame's faded
+     bracket rule and its white band. A standalone video wears the same
+     frame as the Plate frame demo, property for property; inside a
+     Gallery, whose own bracket frame holds the tiles, it is a tile. */
+  it("a video spot wears the whole plate frame, and is a tile inside a Gallery", async () => {
+    const p = await open();
+
+    const looks = await p.evaluate(() => {
+      const plate = (sel: string) => {
+        const el = document.querySelector(sel);
+
+        if (!el) return null;
+
+        const cs = getComputedStyle(el);
+        const side = getComputedStyle(el, "::before");
+
+        return {
+          borderTopWidth: cs.borderTopWidth,
+          borderLeftWidth: cs.borderLeftWidth,
+          paddingTop: cs.paddingTop,
+          paddingLeft: cs.paddingLeft,
+          backgroundColor: cs.backgroundColor,
+          boxShadow: cs.boxShadow,
+          /* Rendered at all, and drawn as the fading gradient. */
+          fadedSide:
+            side.content !== "none" &&
+            side.backgroundImage.includes("gradient"),
+        };
+      };
+
+      return {
+        demo: plate(".demo-plate-frame .plate-frame-plate"),
+        video: plate("#youtube-embed-demo > .yt-spot .plate-frame-plate"),
+        tile: plate(".gallery-plates .yt-spot .plate-frame-plate"),
+      };
+    });
+
+    await p.close();
+
+    expect(looks.demo).not.toBeNull();
+    expect(looks.video).toEqual(looks.demo);
+
+    expect(looks.tile).toMatchObject({
+      paddingTop: "0px",
+      fadedSide: false,
+      boxShadow: "none",
+    });
+
+    expect(looks.tile?.borderLeftWidth).toBe(looks.tile?.borderTopWidth);
+  });
+
+  /* The screen-reader trial (2026-11-29): "Your cookie settings were
+     saved." was never spoken. Both status lines were display: none while
+     empty, so the live region was not in the accessibility tree when its
+     text arrived. A status line stays rendered and only its margin
+     collapses when empty. */
+  it("status lines stay rendered while empty, so screen readers hear what arrives", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const shown: Record<string, string> = {};
+
+    for (const [path, sel] of [
+      ["/cookies/", "[data-consent-saved]"],
+      ["/", ".subscribe-status"],
+    ] as const) {
+      const p = await desktopPage(browser);
+
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+
+      shown[sel] = await p.$eval(sel, (el) => {
+        const cs = getComputedStyle(el);
+
+        return `${el.textContent === "" ? "empty" : "text"} ${cs.display} ${el.className.includes("status-line") ? "pattern" : "own"}`;
+      });
+
+      await p.close();
+    }
+
+    expect(shown).toEqual({
+      "[data-consent-saved]": "empty block pattern",
+      ".subscribe-status": "empty block pattern",
+    });
+  });
+
+  /* Owner, 2026-11-29: the enlarged view was capped on large screens,
+     and on small ones opening it could shrink the thing. Every plate
+     modal sizes against one available space, which plate-modal.ts
+     measures at open: plate frame content (the video included) fills it
+     at its own shape, the lightbox fills it less its own controls, and
+     the player stays square inside it. Nothing scrolls. Content only
+     comes out smaller than it was inline when it was larger than the
+     window allows, as a tall video in a short window is. */
+  const WINDOWS = [
+    [390, 664, true],
+    [820, 1180, false],
+    [1280, 600, false],
+    [1440, 900, false],
+    [2560, 1440, false],
+  ] as const;
+
+  interface Opened {
+    content: { w: number; h: number };
+    zone: { w: number; h: number };
+    dialog: { w: number; h: number };
+    gutter: boolean;
+    scrolls: boolean;
+  }
+
+  async function windowPage(w: number, h: number, phone: boolean) {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+
+    const p = phone
+      ? await phonePage(browser, w, h)
+      : await desktopPage(browser, w, h);
+
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+
+        localStorage.setItem(
+          "hbui-consent",
+          JSON.stringify({ choice: "essential", version: 1, date: "x" }),
+        );
+      } catch {
+        /* storage unavailable */
+      }
+    });
+
+    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+    return p;
+  }
+
+  async function enlarge(
+    p: Page,
+    opener: string,
+    content: string,
+  ): Promise<Opened> {
+    await p.$eval(opener, (el) => {
+      el.scrollIntoView({ behavior: "instant", block: "center" });
+      (el as HTMLElement).click();
+    });
+
+    await p.waitForSelector(".pm-dialog[open]");
+    await new Promise((r) => setTimeout(r, 300));
+
+    const opened = await p.evaluate((sel) => {
+      const d = document.querySelector(".pm-dialog[open]");
+      const z = d?.querySelector(".pm-zone");
+      const c = d?.querySelector(sel);
+
+      if (!d || !z || !c) return null;
+
+      const box = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      };
+
+      /* The dialog's content box: the window less the scrollbar and
+         the gutter, the most the zone may fill. */
+      const ds = getComputedStyle(d);
+      const px = (v: string) => Number.parseFloat(v) || 0;
+      const dr = d.getBoundingClientRect();
+      const zr = z.getBoundingClientRect();
+      const left = dr.left + px(ds.paddingLeft);
+      const top = dr.top + px(ds.paddingTop);
+      const right = dr.left + d.clientWidth - px(ds.paddingRight);
+      const bottom = dr.top + d.clientHeight - px(ds.paddingBottom);
+
+      /* Owner, 2026-11-30: a gutter of 2% of each window dimension
+         stays clear between the zone and the window's edges. */
+      const gx = window.innerWidth * 0.02 - 1;
+      const gy = window.innerHeight * 0.02 - 1;
+
+      return {
+        content: box(c),
+        zone: box(z),
+        dialog: { w: right - left, h: bottom - top },
+        gutter:
+          zr.left - dr.left >= gx &&
+          dr.left + d.clientWidth - zr.right >= gx &&
+          zr.top - dr.top >= gy &&
+          dr.top + d.clientHeight - zr.bottom >= gy,
+        scrolls:
+          d.scrollHeight > d.clientHeight + 1 ||
+          d.scrollWidth > d.clientWidth + 1,
+      };
+    }, content);
+
+    await p.keyboard.press("Escape");
+    await p.waitForSelector(".pm-dialog[open]", { hidden: true });
+
+    if (!opened) throw new Error(`nothing opened from ${opener}`);
+    return opened;
+  }
+
+  /* The zone (plate plus its padding) reaches the window's edges on one
+     axis, within slack. */
+  const fills = (o: Opened, slack: number): boolean =>
+    o.zone.w >= o.dialog.w - slack || o.zone.h >= o.dialog.h - slack;
+
+  for (const [w, h, phone] of WINDOWS) {
+    it(`at ${String(w)}x${String(h)} plate frame content and the video enlarge to fill the window at their own shape`, async () => {
+      const p = await windowPage(w, h, phone);
+      const seen: Record<string, unknown> = {};
+
+      for (const [name, frame] of [
+        ["sample", ".demo-plate-frame"],
+        ["video", "#youtube-embed-demo > .yt-spot:not(.yt-spot-tall)"],
+        ["tall", "#youtube-embed-demo > .yt-spot-tall"],
+      ] as const) {
+        const inline = await p.$eval(
+          `${frame} [data-plate-frame-content]`,
+          (el) => {
+            const r = el.getBoundingClientRect();
+            return { w: r.width, h: r.height };
+          },
+        );
+
+        const o = await enlarge(
+          p,
+          `${frame} .plate-frame-corner`,
+          "[data-plate-frame-content]",
+        );
+
+        seen[name] = {
+          gutter: o.gutter,
+          scrolls: o.scrolls,
+          fills: fills(o, 2),
+          shape:
+            Math.abs(o.content.w / o.content.h - inline.w / inline.h) < 0.01,
+          smallerOnlyWhenTheWindowIs:
+            o.content.w >= inline.w - 1 || fills(o, 2),
+        };
+      }
+
+      await p.close();
+
+      const ok = {
+        gutter: true,
+        scrolls: false,
+        fills: true,
+        shape: true,
+        smallerOnlyWhenTheWindowIs: true,
+      };
+
+      expect(seen).toEqual({ sample: ok, video: ok, tall: ok });
+    });
+
+    it(`at ${String(w)}x${String(h)} the lightbox fills the window and the player stays square`, async () => {
+      const p = await windowPage(w, h, phone);
+
+      const gallery = await enlarge(
+        p,
+        ".gallery-plates a.lightbox-link",
+        ".lb-viewbox",
+      );
+
+      const player = await enlarge(p, ".demo-path-player", ".pp-viewbox");
+
+      await p.close();
+
+      expect({
+        gutter: gallery.gutter,
+        scrolls: gallery.scrolls,
+        fills: fills(gallery, 40),
+      }).toEqual({ gutter: true, scrolls: false, fills: true });
+
+      expect({ gutter: player.gutter, scrolls: player.scrolls }).toEqual({
+        gutter: true,
+        scrolls: false,
+      });
+
+      expect(Math.abs(player.content.w - player.content.h)).toBeLessThan(1);
+    });
+  }
+
+  it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
+    const p = await open(true);
+
+    /* The "Used for" column holds sentences: below 200px it wraps to
+       a word or two a line (102px and ten lines before the fix). */
+    const box = await p.$eval('section[aria-label="Patterns"]', (s) => ({
+      scrolls: s.scrollWidth > s.clientWidth,
+      usedFor:
+        s.querySelector("thead th:last-child")?.getBoundingClientRect().width ??
+        0,
+    }));
+
+    await p.close();
+
+    expect(box.scrolls).toBe(true);
+    expect(box.usedFor).toBeGreaterThanOrEqual(200);
+  });
+});

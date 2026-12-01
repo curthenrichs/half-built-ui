@@ -11,10 +11,42 @@
     cursor: zoom-in;
   }
 
+  /* The viewbox fills the plate modal's available space (--pm-stage-w
+     and --pm-stage-h, plate-modal.css) less what the lightbox adds
+     around it: the arrows and their gaps beside it, the caption under
+     it, and the thumb strip under the plate. A solo image (data-solo,
+     lightbox.ts) has no arrows and no strip, so it takes that room
+     too. A caption longer than one line scrolls the dialog a little. */
+  .lb-dialog {
+    --lb-gap: 16px;
+    --lb-thumb: 44px;
+
+    /* The spacing the rules below use, named once so the reserved
+       heights read the same values. */
+    --lb-caption-above: 12px;
+    --lb-caption-below: 14px;
+    --lb-strip-above: 12px;
+    --lb-strip-ring: 4px;
+    --lb-caption: calc(
+      var(--lb-caption-above) + var(--lb-caption-below) + var(--font-size-xs) *
+        1.5
+    );
+    --lb-strip: calc(
+      var(--lb-thumb) + var(--lb-strip-above) + 2 * var(--lb-strip-ring)
+    );
+    --lb-beside: calc(2 * (var(--icon-box) + var(--lb-gap)));
+    --lb-below: calc(var(--lb-caption) + var(--lb-strip));
+  }
+
+  .lb-dialog[data-solo] {
+    --lb-beside: 0px;
+    --lb-below: var(--lb-caption);
+  }
+
   .lb-main {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: var(--lb-gap);
   }
 
   /* Arrows: ink on filled white squares (mockup v3 decision). .icon-box
@@ -31,15 +63,15 @@
     display: contents;
   }
 
-  /* Normalized viewbox: constant viewport-derived size; fine-grid mat
-     centered behind the image (also the ground under transparent
+  /* Viewbox: the available space less the lightbox's own controls
+     (above); fine-grid mat centered behind the image (also the ground under transparent
      PNG/SVG). touch-action off: the script owns pan/pinch. */
   .lb-viewbox {
     position: relative;
     overflow: hidden;
     border: var(--stroke) solid var(--rule);
-    width: min(70vw, 990px);
-    height: min(66vh, 740px);
+    width: calc(var(--pm-stage-w) - var(--lb-beside));
+    height: calc(var(--pm-stage-h) - var(--lb-below));
     background-image:
       linear-gradient(to right, var(--mat-line) 1px, transparent 1px),
       linear-gradient(to bottom, var(--mat-line) 1px, transparent 1px);
@@ -55,7 +87,7 @@
     max-width: none;
     border: 0;
     cursor: grab;
-    transition: opacity 0.35s ease;
+    transition: var(--transition-fade);
   }
 
   /* Nothing to show yet: the viewbox keeps its own mat and border and
@@ -71,7 +103,7 @@
     font-size: var(--font-size-xs);
     text-align: center;
     color: var(--ink);
-    margin: 12px 0 14px;
+    margin: var(--lb-caption-above) 0 var(--lb-caption-below);
 
     /* A long caption must not size the dialog: zero intrinsic width,
        then stretch to the width the viewbox establishes, wrapping
@@ -113,14 +145,14 @@
        rings (2px, offset 2px) need 4px of room all round; the top margin
        gives up the same 4px so the thumbs do not move (owner report
        2026-08-26: the ring read as a U). */
-    margin-top: 12px;
-    padding: 4px;
+    margin-top: var(--lb-strip-above);
+    padding: var(--lb-strip-ring);
   }
 
   .lb-thumb {
     flex: 0 0 auto;
-    width: 44px;
-    height: 44px;
+    width: var(--lb-thumb);
+    height: var(--lb-thumb);
     padding: 0;
     border: var(--stroke) solid var(--on-ink);
     background: none;
@@ -138,7 +170,7 @@
 
   .lb-thumb.active {
     opacity: 1;
-    outline: 2px solid var(--accent-1);
+    outline: var(--stroke) solid var(--accent-1-ink);
     outline-offset: 2px;
   }
 
@@ -177,9 +209,27 @@
       width: 100%;
     }
 
+    /* No arrows; the header row and the instrument bar join the
+       caption and the strip under the box. */
+    .lb-dialog {
+      --lb-beside: 0px;
+      --lb-below: calc(
+        var(--lb-caption) + var(--lb-strip) + var(--lb-phone-bars)
+      );
+      --lb-bar-below: 10px;
+      --lb-foot-above: 6px;
+      --lb-phone-bars: calc(
+        var(--lb-bar-below) + var(--lb-foot-above) + var(--hairline-width) + 2 *
+          var(--font-size-xs) * 1.5
+      );
+    }
+
+    .lb-dialog[data-solo] {
+      --lb-below: calc(var(--lb-caption) + var(--lb-phone-bars));
+    }
+
     .lb-viewbox {
-      width: min(86vw, 100%);
-      height: 52vh;
+      width: calc(var(--pm-stage-w) - var(--lb-beside));
       margin-inline: auto;
     }
 
@@ -187,7 +237,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: var(--lb-bar-below);
     }
 
     /* In flow on phones, no longer sharing the bottom rule: the label
@@ -203,8 +253,8 @@
       display: flex;
       justify-content: space-between;
       gap: 14px;
-      border-top: 1px solid var(--hairline);
-      padding-top: 6px;
+      border-top: var(--hairline-width) solid var(--hairline);
+      padding-top: var(--lb-foot-above);
       font-size: var(--font-size-xs);
       letter-spacing: 0.1em;
     }

@@ -53,7 +53,9 @@ const {
   ) : (
     <nav class="toc-inline-nav" aria-label={navLabel}>
       <details class="toc-inline">
-        <summary class="toc-inline-summary">{label} ({items.length})</summary>
+        <summary class="summary-plain toc-inline-summary">
+          {label} ({items.length})
+        </summary>
         <div class="toc-inline-body">
           <ul class="toc-links">
             {items.map((item) => <li>

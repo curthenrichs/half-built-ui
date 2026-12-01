@@ -73,7 +73,7 @@
     --panel-bg: var(--brand-1-500);
     --panel-ink: var(--ink-900);
     --panel-rule: var(--ink-900);
-    --panel-error: var(--red-800);
+    --panel-error: var(--error-ink);
 
     /* The email box's click highlight in the panel: ink on the amber by
        day, amber by night. Not the keyboard ring, which is the site's. */
@@ -90,5 +90,9 @@
 
     /* The signature stroke: 2px here, 3px on BEADZ. */
     --stroke: var(--stroke-2);
+
+    /* The heavy rule: the post navigation box and the prose table's
+       head (the live theme's weight). */
+    --stroke-heavy: var(--stroke-3);
   }
 }

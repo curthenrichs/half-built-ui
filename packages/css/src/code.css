@@ -17,7 +17,7 @@
    marks backticked names. Excludes code inside pre, which the island owns. */
   .prose :not(pre) > code {
     background: var(--band);
-    border: 1px solid var(--hairline);
+    border: var(--hairline-width) solid var(--hairline);
     padding: 1px 5px;
     font-size: 0.9em;
   }
@@ -27,11 +27,11 @@
     justify-content: space-between;
     align-items: center;
     border: var(--stroke) solid var(--rule);
-    border-bottom: 1px solid var(--code-line);
+    border-bottom: var(--hairline-width) solid var(--code-line);
     background: var(--code-bg);
     color: var(--accent-1);
     font-size: var(--font-size-xs);
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-label);
     text-transform: uppercase;
     padding: 6px 10px;
     margin: 20px 0 0;
@@ -50,11 +50,11 @@
     font-size: inherit;
     letter-spacing: inherit;
     text-transform: inherit;
-    padding: 2px 8px;
+    padding: var(--label-pad);
     cursor: pointer;
   }
 
   .code-copy:hover {
-    outline: 1px solid currentColor;
+    outline: var(--stroke) solid currentColor;
   }
 }

@@ -19,6 +19,37 @@ It is the reference site at `ui.half-built-robots.com`, live on
 Cloudflare Pages since 2026-09-07. `main` deploys to production and
 `dev` builds the preview.
 
+## Pages and consent
+
+Besides the demo, the site has its own privacy, cookies,
+accessibility and terms pages, linked from the footer's Rules column.
+It adopts the consent banner like any consumer, under the
+`hbui-consent` key, and `/cookies/` holds the settings control and the
+list of everything the site keeps in the browser. The browser suite
+fails if the site writes a storage key that list does not name, so a
+new key means a new entry there.
+
+`src/layouts/Base.astro` mounts the islands the pages use, the
+consent banner, the settings control and the slider fill among them;
+a new island in the packages is demoed only once it is mounted there.
+
+## Screen readers
+
+A nightly workflow (`.github/workflows/screen-readers.yml`, also run
+by hand) drives the consent flows with real screen readers through
+Guidepup: NVDA with Chromium on Windows and VoiceOver with WebKit on
+macOS. It proves that a reader can reach the banner from the "Skip to
+cookie choices" link, choose All cookies, and hear the confirmation,
+and that the cookies page speaks its saved line on every save, not
+just the first. The flows live in `sr/` and run with `npm run
+test:sr`, which is kept out of `npm test` and `test:browser`. Every
+run uploads the spoken-phrase logs. It does not gate pushes or
+releases: hosted runners make screen-reader timing flaky, so a red
+night means reading the log, not a blocked release. NVDA is the
+supported reader, and its failure turns the night red. VoiceOver is
+experimental: the hosted macOS runners speak live regions unreliably,
+so its failure marks only its own job.
+
 ## Development
 
 From the repo root:

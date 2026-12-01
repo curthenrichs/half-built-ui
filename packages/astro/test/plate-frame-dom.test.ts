@@ -75,6 +75,23 @@ describe("mountPlateFrames", () => {
     expect(document.activeElement).toBe(btn);
   });
 
+  it("a second mount is a no-op: one click pops once and builds one plate", () => {
+    const again = mountPlateFrames(document);
+    const { frame, btn, content } = parts();
+
+    btn.click();
+
+    expect(document.querySelectorAll("dialog")).toHaveLength(1);
+    expect(frame.classList.contains("is-popped")).toBe(true);
+    q("dialog", HTMLDialogElement).close();
+    expect(frame.contains(content)).toBe(true);
+    again.destroy();
+
+    /* The first mount still owns the frame after the no-op's destroy. */
+    btn.click();
+    expect(frame.classList.contains("is-popped")).toBe(true);
+  });
+
   it("builds the plate once and reuses it", () => {
     const { btn } = parts();
     btn.click();
@@ -118,5 +135,22 @@ describe("mountPlateFrames", () => {
     expect(frame.contains(content)).toBe(true);
     expect(document.querySelector("dialog")).toBeNull();
     handle = mountPlateFrames(document);
+  });
+
+  /* The modal fills its space at the content's inline shape. */
+  it("puts the content's inline shape on it at open and takes it off on close", () => {
+    const content = q("[data-plate-frame-content]", HTMLElement);
+
+    content.getBoundingClientRect = () =>
+      ({ width: 320, height: 180, top: 0, left: 0 }) as DOMRect;
+
+    q(".plate-frame-corner", HTMLButtonElement).click();
+
+    expect(Number(content.style.getPropertyValue("--pm-ratio"))).toBeCloseTo(
+      16 / 9,
+    );
+
+    q(".pm-close", HTMLButtonElement).click();
+    expect(content.style.getPropertyValue("--pm-ratio")).toBe("");
   });
 });

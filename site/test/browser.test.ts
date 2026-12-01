@@ -6,7 +6,7 @@
    never needs Chrome or a built site: describe.skipIf still calls the
    suite factory to register the (skipped) tests, but a skipped suite
    runs neither its hooks nor its bodies, so beforeAll never launches a
-   server or a browser. Run with `BROWSER_TESTS=1 npm run test:browser`
+   server or a browser. Run with `npm run test:browser` (its config sets the flag)
    after `npm run build:site` at the repo root: the root script
    delegates to this workspace (`npm run test:browser --workspace site`)
    rather than pointing vitest at this file directly, because
@@ -17,7 +17,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import type { Browser, HTTPRequest, Page } from "puppeteer-core";
+import type { Browser, HTTPRequest, HTTPResponse, Page } from "puppeteer-core";
 import { AxePuppeteer } from "@axe-core/puppeteer";
 import { contrastRatio } from "@half-built/tooling/palette";
 import type { RunOptions } from "axe-core";
@@ -28,12 +28,38 @@ import {
   desktopPage,
   phonePage,
 } from "@half-built/tooling/test-kit/browser-server.ts";
-import { SECTIONS } from "../src/data/sections";
+import { SECTIONS, SECTION_TOC } from "../src/data/sections";
 import { SITE_NAME } from "../src/data/site";
+import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
+import { PALETTE_STORAGE_KEY } from "../src/lib/palette-key";
+import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
+import { ECOSYSTEM_CACHE_KEY } from "@half-built/astro/scripts/ecosystem.ts";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
-const PORT = 4327;
+/* The demo's consent record (site/src/lib/consent-key.ts) and an
+   answered "essential" value for it. */
+const CONSENT_KEY = CONSENT_STORAGE_KEY;
+
+/* Every Google host a YouTube embed could reach, and a 1x1 PNG to
+   answer the thumbnail stubs with. */
+const GOOGLE_HOST =
+  /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com|googlevideo\.com|google\.com)$/;
+
+const PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
+
+const ANSWERED_ESSENTIAL = JSON.stringify({
+  choice: "essential",
+  version: 1,
+  date: "2026-11-28T00:00:00.000Z",
+});
+
+/* HB_PORT_OFFSET shifts every suite's fixed port so a second run
+   (another worktree, another session) can share the machine. */
+const PORT = Number(process.env.HB_PORT_OFFSET ?? 0) + 4327;
 const ORIGIN = `http://localhost:${PORT}`;
 
 /* The token sheet's accent-1 chip (the Palette table in index.astro's
@@ -158,8 +184,31 @@ describe.skipIf(!enabled)("browser suite", () => {
     p: Page,
     mode: EcosystemMode,
     extra?: (req: HTTPRequest) => boolean,
+    consent: "answered" | "unanswered" = "answered",
   ): Promise<void> {
     ecosystemAborts = 0;
+
+    /* Every page opens through here, after any storage clear, so this
+       is where the consent question gets answered for the tests that
+       are not about it: an open banner would shift the tab order and
+       cover the bottom of the viewport. The consent tests pass
+       "unanswered". */
+    if (consent === "answered") {
+      await p.evaluateOnNewDocument(
+        (key: string, value: string) => {
+          try {
+            if (localStorage.getItem(key) === null) {
+              localStorage.setItem(key, value);
+            }
+          } catch {
+            /* storage unavailable; the banner shows, nothing to seed */
+          }
+        },
+        CONSENT_KEY,
+        ANSWERED_ESSENTIAL,
+      );
+    }
+
     await p.setRequestInterception(true);
 
     p.on("request", (req) => {
@@ -185,6 +234,45 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   }
 
+  /* Paints settle at once: no transition or animation can leave a
+     color or a box mid-flight when a test reads it. */
+  const NO_MOTION =
+    "*, *::before, *::after { transition: none !important; animation: none !important; }";
+
+  /* Every page a test opens goes through here before its first goto:
+     no test inherits another's persisted palette, theme, or cached
+     ecosystem document, and the ecosystem endpoint is answered from
+     the fixture (or aborted), never fetched live. The clear must run
+     BEFORE the page's scripts, because the editor applies a stored
+     palette at mount; a post-goto clear would leave the prior test's
+     palette painted and only the storage empty. */
+  async function isolate(
+    p: Page,
+    mode: EcosystemMode = "fixture",
+    extra?: (req: HTTPRequest) => boolean,
+  ): Promise<void> {
+    await p.evaluateOnNewDocument(() => {
+      try {
+        localStorage.clear();
+      } catch {
+        /* storage unavailable; nothing persisted to clear */
+      }
+    });
+
+    await routeEcosystem(p, mode, extra);
+  }
+
+  /* A navigation inside a test loads a fresh document, which drops the
+     style open() added, so the motion stop goes back on after it. */
+  async function stillGoto(
+    p: Page,
+    path: string,
+  ): Promise<HTTPResponse | null> {
+    const res = await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+    await p.addStyleTag({ content: NO_MOTION });
+    return res;
+  }
+
   /* networkidle0, not domcontentloaded: the toc, theme toggle, and
      palette editor all mount from a module script with no DOM marker
      to wait on. */
@@ -195,30 +283,13 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await desktopPage(browser);
     page = p;
 
-    /* No test inherits another's persisted palette or theme: the clear
-       must run BEFORE the page's scripts, because the editor applies a
-       stored palette at mount; a post-goto clear would leave the prior
-       test's palette painted and only the storage empty. */
-    await p.evaluateOnNewDocument(() => {
-      try {
-        localStorage.clear();
-      } catch {
-        /* storage unavailable; nothing persisted to clear */
-      }
-    });
-
-    await routeEcosystem(p, options.ecosystem ?? "fixture");
+    await isolate(p, options.ecosystem ?? "fixture");
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
     /* Colors must be settled when axe reads them: a theme flip mid
        transition can interpolate a color past its passing endpoint.
        A test about motion itself opts out with animate. */
-    if (!options.animate) {
-      await p.addStyleTag({
-        content:
-          "*, *::before, *::after { transition: none !important; animation: none !important; }",
-      });
-    }
+    if (!options.animate) await p.addStyleTag({ content: NO_MOTION });
 
     return p;
   }
@@ -235,23 +306,8 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await phonePage(browser);
     page = p;
 
-    /* Same isolation as open(): no test inherits another's persisted
-       palette or theme. */
-    await p.evaluateOnNewDocument(() => {
-      try {
-        localStorage.clear();
-      } catch {
-        /* storage unavailable; nothing persisted to clear */
-      }
-    });
-
-    await routeEcosystem(p, options.ecosystem ?? "fixture");
-    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
-
-    await p.addStyleTag({
-      content:
-        "*, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await isolate(p, options.ecosystem ?? "fixture");
+    await stillGoto(p, "/");
 
     await p.$eval("#demo-popout-1", (t) => {
       t.scrollIntoView({ block: "center", behavior: "instant" });
@@ -277,8 +333,26 @@ describe.skipIf(!enabled)("browser suite", () => {
     return p.evaluate(() => document.activeElement?.id ?? "");
   }
 
+  /* The page ground as painted now. A "both themes" test records it on
+     each pass and asserts the passes differ, so a theme switch that
+     silently did nothing cannot let one theme be checked twice. */
+  async function surfaceColor(p: Page): Promise<string> {
+    return p.evaluate(() => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--surface)";
+      document.body.append(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
+  }
+
+  /* Typed only once the island has claimed the form: before that the
+     browser's own email check blocks the submit and the line stays
+     empty, a race CI lost once the script's chunk moved. */
   it("the Subscribe demo shows its overridden invalid line", async () => {
     const p = await open();
+    await p.waitForSelector("#components form[data-island-subscribe]");
     await p.type("#components .subscribe-email", "not-an-email");
     await p.click("#components .subscribe-submit");
 
@@ -335,6 +409,25 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(empty.fill).toBe(0);
     expect(missing).toMatchObject({ now: "0", max: "10", text: "0 of 10" });
     expect(missing.fill).toBe(0);
+  });
+
+  it("a Meter with segments={0} draws no ticks, and the segmented ones keep theirs", async () => {
+    const p = await open();
+
+    const ticks = await p.$$eval("#components [role='meter']", (els) =>
+      Object.fromEntries(
+        els.map((el) => [
+          el.getAttribute("aria-label") ?? "",
+          getComputedStyle(el, "::after").backgroundImage !== "none" &&
+            getComputedStyle(el, "::after").content !== "none",
+        ]),
+      ),
+    );
+
+    expect(ticks).toMatchObject({
+      "Sample progress": true,
+      "Sample smooth": false,
+    });
   });
 
   it("keeps the Meter fill visible in forced colors", async () => {
@@ -397,14 +490,17 @@ describe.skipIf(!enabled)("browser suite", () => {
   /* The loading-state wrapper (.img-frame) must be exactly its image's
      box in every SmartImage consumer, or the frame and label would sit
      off the picture and the wrapper would be a layout change. */
-  async function frameMismatches(p: Page): Promise<string[]> {
+  async function frameMismatches(
+    p: Page,
+  ): Promise<{ containers: number; out: string[] }> {
     return p.evaluate(() => {
       const sel =
         ".blog-image, .gallery-frame, .media-text-media, .step-media, .post-item-image";
 
       const out: string[] = [];
+      const containers = document.querySelectorAll(sel);
 
-      for (const c of document.querySelectorAll(sel)) {
+      for (const c of containers) {
         const imgs = c.querySelectorAll("img");
         const frames = c.querySelectorAll(".img-frame");
 
@@ -436,14 +532,23 @@ describe.skipIf(!enabled)("browser suite", () => {
         }
       }
 
-      return out;
+      return { containers: containers.length, out };
     });
   }
 
   it("every SmartImage wrapper is exactly its image's box, desktop and phone", async () => {
-    expect(await frameMismatches(await open())).toEqual([]);
+    const desktop = await frameMismatches(await open());
+
+    /* Zero wrappers found would pass the mismatch check vacuously. */
+    expect(desktop.containers, "desktop: no SmartImage found").toBeGreaterThan(
+      0,
+    );
+
+    expect(desktop.out).toEqual([]);
     await page?.close();
-    expect(await frameMismatches(await openPhone())).toEqual([]);
+    const phone = await frameMismatches(await openPhone());
+    expect(phone.containers, "phone: no SmartImage found").toBeGreaterThan(0);
+    expect(phone.out).toEqual([]);
   }, 30_000);
 
   /* A card names whoever wrote the post, so the author line must take a
@@ -573,11 +678,14 @@ describe.skipIf(!enabled)("browser suite", () => {
 
   it("the loading specimen shows the frame and the label in both themes", async () => {
     const p = await open();
+    const surfaces: string[] = [];
 
     for (const theme of ["light", "dark"]) {
       await p.evaluate((t) => {
         document.documentElement.dataset.theme = t;
       }, theme);
+
+      surfaces.push(await surfaceColor(p));
 
       /* The label crossfades in over 0.35s; wait for it to land. */
       await p.waitForFunction(
@@ -615,6 +723,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(m.prompt, theme).toBe(m.accent);
       expect(m.frameOn, theme).toBe("1");
     }
+
+    expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   }, 30_000);
 
   /* The category row's targets (24px for 2.5.8, plus 2px headroom) must not cost the ring or
@@ -650,6 +760,10 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     for (const row of m) {
       expect(row.nowrap).toBe(true);
+
+      expect(row.links.length, "a category row with no links").toBeGreaterThan(
+        0,
+      );
 
       for (const l of row.links) {
         /* 24px is the 2.5.8 floor; the card keeps 2px over it so a
@@ -802,6 +916,21 @@ describe.skipIf(!enabled)("browser suite", () => {
     await p.click("[data-palette-editor] summary");
     await p.click('[data-palette-preset][data-base-1="#2f9e44"]');
 
+    /* The editor applies a preset on the next animation frame; wait for
+       the repaint rather than reading the span at once. On a timeout the
+       assertion below reports the unchanged color. */
+    await p
+      .waitForFunction(
+        (sel: string, was: string) => {
+          const el = document.querySelector(sel);
+          return el !== null && getComputedStyle(el).color !== was;
+        },
+        { timeout: 5000 },
+        KEYWORD_SPAN,
+        before,
+      )
+      .catch(() => undefined);
+
     const after = await p.$eval(
       KEYWORD_SPAN,
       (el) => getComputedStyle(el).color,
@@ -834,6 +963,24 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(html).not.toContain("Curt has to supply");
     expect(html).not.toContain("Curt fill in");
   }, 30_000);
+
+  /* A gap between two tags on separate source lines is dropped by
+     Astro's HTML compression, unlike a newline next to text. The
+     2026-09-10 Prettier pass split these spans onto two lines and the
+     links read "Previous:Older post" on every consumer until 2026-11-24. */
+  it("the post navigation reads its label, a space, then the title", async () => {
+    const p = await open();
+
+    const links = await p.$$eval(".post-navigation a", (els) =>
+      els.map((el) => (el as HTMLElement).innerText.replace(/\s+/g, " ")),
+    );
+
+    expect(links.length).toBe(2);
+
+    for (const text of links) {
+      expect(text).toMatch(/^(Next|Previous): \S/);
+    }
+  });
 
   it("a PostLink to a draft degrades to text and a fallback stands in", async () => {
     const p = await open();
@@ -974,10 +1121,20 @@ describe.skipIf(!enabled)("browser suite", () => {
     const sitemap = await (await fetch(`${ORIGIN}/sitemap-0.xml`)).text();
     expect(sitemap).not.toContain("/search/</loc>");
 
-    const res = await p.goto(`${ORIGIN}/search/?s=sample`, {
-      waitUntil: "networkidle0",
-    });
+    /* Submitted the way a reader does: open the flyout, type, Enter. */
+    await p.click(".navigation-search-icon");
+    await p.waitForSelector(".site-header .search-field", { visible: true });
+    await p.type(".site-header .search-field", "sample");
 
+    const [res] = await Promise.all([
+      p.waitForNavigation({ waitUntil: "networkidle0" }),
+      p.keyboard.press("Enter"),
+    ]);
+
+    await p.addStyleTag({ content: NO_MOTION });
+
+    const landed = new URL(p.url());
+    expect(`${landed.pathname}${landed.search}`).toBe("/search/?s=sample");
     expect(res?.status()).toBe(200);
 
     expect(
@@ -1366,21 +1523,8 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await phonePage(browser);
     page = p;
 
-    await p.evaluateOnNewDocument(() => {
-      try {
-        localStorage.clear();
-      } catch {
-        /* storage unavailable; nothing persisted to clear */
-      }
-    });
-
-    await routeEcosystem(p, "fixture");
-    await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
-
-    await p.addStyleTag({
-      content:
-        "*, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await isolate(p);
+    await stillGoto(p, "/");
 
     await p.evaluate(() => {
       for (const d of document.querySelectorAll<HTMLDetailsElement>(
@@ -1426,7 +1570,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     const desk = await desktopPage(browser);
 
     try {
-      await routeEcosystem(desk, "fixture");
+      await isolate(desk);
       await desk.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
       const desktop = await desk.$eval(".footer-sitemap-group li", (li) => {
@@ -1480,9 +1624,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       (a) => a.getAttribute("href"),
     );
 
-    const res = await p.goto(`${ORIGIN}${href}`, {
-      waitUntil: "networkidle0",
-    });
+    const res = await stillGoto(p, href ?? "");
 
     expect(res?.status()).toBe(200);
     expect(await p.$eval("h1", (h) => h.textContent)).toMatch(/sample post/i);
@@ -1525,6 +1667,7 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     expect(rules).toEqual([
       ["Privacy", "/privacy/"],
+      ["Cookies", "/cookies/"],
       ["Terms", "/terms/"],
       ["Accessibility", "/accessibility/"],
       [
@@ -1538,11 +1681,19 @@ describe.skipIf(!enabled)("browser suite", () => {
         .map((a) => a.getAttribute("href"))
         .filter(
           (h) =>
-            h === "/privacy/" || h === "/terms/" || h === "/accessibility/",
+            h === "/privacy/" ||
+            h === "/cookies/" ||
+            h === "/terms/" ||
+            h === "/accessibility/",
         ),
     );
 
-    expect(hrefs.sort()).toEqual(["/accessibility/", "/privacy/", "/terms/"]);
+    expect(hrefs.sort()).toEqual([
+      "/accessibility/",
+      "/cookies/",
+      "/privacy/",
+      "/terms/",
+    ]);
 
     const sitemap = await (await fetch(`${ORIGIN}/sitemap-0.xml`)).text();
 
@@ -1551,9 +1702,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     await p.setCacheEnabled(false);
 
     for (const href of hrefs) {
-      const res = await p.goto(`${ORIGIN}${href}`, {
-        waitUntil: "networkidle0",
-      });
+      const res = await stillGoto(p, href);
 
       expect(res?.status()).toBe(200);
       expect(await p.$$eval("main", (els) => els.length)).toBe(1);
@@ -1574,6 +1723,43 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
   }, 60_000);
 
+  /* A site named in the policy prose is a link, never bare text. */
+  it("the policy pages name no domain outside a link", async () => {
+    const p = await open();
+
+    for (const path of [
+      "/privacy/",
+      "/cookies/",
+      "/terms/",
+      "/accessibility/",
+    ]) {
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+
+      const bare = await p.evaluate(() => {
+        const main = document.querySelector("main");
+        const found: string[] = [];
+
+        if (!main) return ["no main"];
+
+        const walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          if (n.parentElement?.closest("a, code")) continue;
+
+          for (const m of (n.textContent ?? "").matchAll(
+            /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io)\b/gi,
+          )) {
+            found.push(m[0]);
+          }
+        }
+
+        return found;
+      });
+
+      expect(bare, path).toEqual([]);
+    }
+  }, 60_000);
+
   /* No 404.html once meant Pages answered every unknown URL with the
      homepage and a 200 (a soft 404). The custom page must come back
      with a real 404, render the site chrome, be axe-clean, and stay out
@@ -1581,9 +1767,7 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("an unknown URL gets a real 404 page", async () => {
     const p = await open();
 
-    const res = await p.goto(`${ORIGIN}/not-a-real-page/`, {
-      waitUntil: "networkidle0",
-    });
+    const res = await stillGoto(p, "/not-a-real-page/");
 
     expect(res?.status()).toBe(404);
     expect(await p.$$eval("main", (els) => els.length)).toBe(1);
@@ -1779,16 +1963,16 @@ describe.skipIf(!enabled)("browser suite", () => {
     for (const width of [900, 1280, 390]) {
       await p.setViewport({ width, height: 900 });
 
-      const overlaps = await p.$$eval(
-        "#cards .demo-card-grid article",
-        (cards) =>
-          cards.map((card) => {
-            const time = card.querySelector(".reading-time");
-            const chips = [...card.querySelectorAll(".corner-badges .chip")];
-            if (!time) return false;
-            const t = time.getBoundingClientRect();
+      const read = await p.$$eval("#cards .demo-card-grid article", (cards) =>
+        cards.map((card) => {
+          const time = card.querySelector(".reading-time");
+          const chips = [...card.querySelectorAll(".corner-badges .chip")];
+          if (!time) return { both: false, overlap: false };
+          const t = time.getBoundingClientRect();
 
-            return chips.some((chip) => {
+          return {
+            both: chips.length > 0 && t.width > 0,
+            overlap: chips.some((chip) => {
               const c = chip.getBoundingClientRect();
               return (
                 c.left < t.right &&
@@ -1796,11 +1980,22 @@ describe.skipIf(!enabled)("browser suite", () => {
                 c.top < t.bottom &&
                 t.top < c.bottom
               );
-            });
-          }),
+            }),
+          };
+        }),
       );
 
-      expect(overlaps, `width ${String(width)}`).not.toContain(true);
+      /* At least one card carries both a reading time and a badge, or
+         no overlap could ever be found. */
+      expect(
+        read.filter((r) => r.both).length,
+        `width ${String(width)}: no card with badges and a reading time`,
+      ).toBeGreaterThan(0);
+
+      expect(
+        read.map((r) => r.overlap),
+        `width ${String(width)}`,
+      ).not.toContain(true);
     }
   });
 
@@ -1918,6 +2113,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         requested.push(new URL(r.url()).pathname);
       });
 
+      await isolate(p);
       await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
       const original = await p.$eval(
@@ -1956,6 +2152,8 @@ describe.skipIf(!enabled)("browser suite", () => {
      its box's top rule, in both themes: the label's middle lands on the
      middle of the rule, within half a pixel. */
   it("straddled labels sit centered on their box's top rule", async () => {
+    const surfaces: string[] = [];
+
     for (const theme of ["light", "dark"] as const) {
       const p = await open();
 
@@ -1963,6 +2161,8 @@ describe.skipIf(!enabled)("browser suite", () => {
         if (t === "dark") document.documentElement.dataset.theme = "dark";
         else delete document.documentElement.dataset.theme;
       }, theme);
+
+      surfaces.push(await surfaceColor(p));
 
       const offsets = await p.$$eval(".boxed-label-straddle", (labels) =>
         labels
@@ -1992,6 +2192,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       await p.close();
       page = undefined;
     }
+
+    expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   });
 
   /* The accent tints deepen on hover, which the page-wide axe runs
@@ -2020,8 +2222,29 @@ describe.skipIf(!enabled)("browser suite", () => {
         await el.scrollIntoView();
         await el.hover();
 
-        /* .press-box eases its ground over 0.1s. */
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        /* Read once the box is hovered and two frames agree on its
+           colors, whatever easing the page has. */
+        await el.evaluate(
+          (e) =>
+            new Promise<void>((resolve) => {
+              let last = "";
+
+              const tick = (): void => {
+                const cs = getComputedStyle(e);
+                const now = `${cs.color}|${cs.backgroundColor}`;
+
+                if (now === last && e.matches(":hover")) {
+                  resolve();
+                  return;
+                }
+
+                last = now;
+                requestAnimationFrame(tick);
+              };
+
+              requestAnimationFrame(tick);
+            }),
+        );
 
         const results = await new AxePuppeteer(p)
           .include(selector)
@@ -2178,6 +2401,8 @@ describe.skipIf(!enabled)("browser suite", () => {
   }
 
   it("the plate frame draws four accent corners in both themes", async () => {
+    const surfaces: string[] = [];
+
     for (const theme of ["light", "dark"] as const) {
       const p = await open();
 
@@ -2187,6 +2412,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       }, theme);
 
       await settleFrames(p);
+      surfaces.push(await surfaceColor(p));
 
       const read = await p.$eval("#components .plate-frame", (frame) => {
         const probe = document.createElement("span");
@@ -2228,6 +2454,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       await p.close();
       page = undefined;
     }
+
+    expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   }, 60_000);
 
   /* Regression (0.15.1): GalleryImage's tile used a scoped class named
@@ -2276,12 +2504,17 @@ describe.skipIf(!enabled)("browser suite", () => {
       framePopped: !!document.querySelector(
         "#components .plate-frame.is-popped",
       ),
+      /* PlateFrame's plateClass and zoneClass reach the modal. */
+      plateClass: !!document.querySelector("dialog[open] .pm-plate.demo-plate"),
+      zoneClass: !!document.querySelector("dialog[open] .pm-zone.demo-zone"),
     }));
 
     expect(popped).toEqual({
       open: "Plate frame sample",
       inModal: true,
       framePopped: true,
+      plateClass: true,
+      zoneClass: true,
     });
 
     await p.keyboard.press("Escape");
@@ -2604,12 +2837,18 @@ describe.skipIf(!enabled)("browser suite", () => {
       els.map((el) => el.getAttribute("href") ?? ""),
     );
 
-    expect(hrefs).toEqual(SECTIONS.map((s) => `#${s.id}`));
+    /* The sections, with Components' groups nested under it. */
+    const ids = SECTION_TOC.flatMap((s) => [
+      s.id,
+      ...s.children.map((c) => c.id),
+    ]);
+
+    expect(hrefs).toEqual(ids.map((id) => `#${id}`));
 
     const missing = await p.evaluate(
-      (ids: string[]) =>
-        ids.filter((id) => document.getElementById(id) === null),
-      SECTIONS.map((s) => s.id),
+      (all: string[]) =>
+        all.filter((id) => document.getElementById(id) === null),
+      ids,
     );
 
     expect(
@@ -2621,8 +2860,8 @@ describe.skipIf(!enabled)("browser suite", () => {
   /* The package Toc: the panel form in the rail under the
      Palette knob above the tablet break, the inline disclosure under
      the title at and below it (owner, 2026-11-21: the gutter strip was
-     rejected). These pages skip open()'s palette clear and axe
-     settling; nothing here reads colors. */
+     rejected). These pages also turn smooth scrolling off, so a jump
+     lands before the next read. */
   async function openAt(
     width: number,
     height: number,
@@ -2637,7 +2876,7 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     page = p;
     if (options.javascript === false) await p.setJavaScriptEnabled(false);
-    await routeEcosystem(p, "fixture");
+    await isolate(p);
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
     await p.addStyleTag({
@@ -2989,7 +3228,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     for (const viewport of viewports) {
       const p = await viewport.open();
       page = p;
-      await routeEcosystem(p, "fixture");
+      await isolate(p);
       await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
       const covered = await p.evaluate(() => {
@@ -3867,7 +4106,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
     const p = await desktopPage(browser, 1400, 900);
     page = p;
-    await routeEcosystem(p, "fixture");
+    await isolate(p);
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
     const info = await p.$eval("footer .site-info", (el) => ({
@@ -4009,5 +4248,2448 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
 
     expect(geo.page).toBeLessThanOrEqual(geo.vw);
+  });
+
+  it("the scroll-to-top box wears the house stroke like every other box", async () => {
+    const p = await open();
+
+    const look = await p.$eval("#scroll-to-top", (el) => {
+      const probe = document.createElement("span");
+
+      probe.style.border = "var(--stroke) solid var(--rule)";
+      document.body.append(probe);
+
+      const want = getComputedStyle(probe);
+      const cs = getComputedStyle(el);
+
+      const out = {
+        stroke: cs.borderTopWidth === want.borderTopWidth,
+        rule: cs.borderTopColor === want.borderTopColor,
+      };
+
+      probe.remove();
+
+      return out;
+    });
+
+    expect(look).toEqual({ stroke: true, rule: true });
+  });
+
+  describe("choice controls", () => {
+    /* The house radio and checkbox (.choice in patterns.css): an ink
+       ring at the stroke width, round for a radio and square for a
+       checkbox, with an accent mark that shows only when checked. */
+    async function looks(p: Page): Promise<
+      {
+        type: string;
+        checked: boolean;
+        appearance: string;
+        ring: boolean;
+        round: string;
+        mark: boolean;
+        drawn: boolean;
+        shown: boolean;
+      }[]
+    > {
+      return p.$$eval(".demo-choices .choice input", (inputs) => {
+        const probe = document.createElement("span");
+
+        probe.style.color = "var(--accent-1-ink)";
+        probe.style.borderColor = "var(--ink)";
+        document.body.append(probe);
+
+        const want = getComputedStyle(probe);
+
+        const out = inputs.map((el) => {
+          const input = el;
+          const cs = getComputedStyle(input);
+          const mark = getComputedStyle(input, "::before");
+
+          return {
+            type: input.type,
+            checked: input.checked,
+            appearance: cs.appearance,
+            ring: cs.borderTopColor === want.borderTopColor,
+            round: cs.borderTopLeftRadius,
+            mark: mark.backgroundColor === want.color,
+            /* The mark is generated content with a real box: without
+               content: "" there is no ::before at all, and a zero size
+               would draw nothing whatever its color. */
+            drawn:
+              mark.content === '""' &&
+              parseFloat(mark.width) > 0 &&
+              parseFloat(mark.height) > 0,
+            shown:
+              mark.transform === "none" ||
+              mark.transform === "matrix(1, 0, 0, 1, 0, 0)",
+          };
+        });
+
+        probe.remove();
+
+        return out;
+      });
+    }
+
+    it("the demo shows radios and checkboxes in the house style, light and dark", async () => {
+      const p = await open();
+      const surfaces: string[] = [];
+
+      for (const theme of ["light", "dark"] as const) {
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        surfaces.push(await surfaceColor(p));
+        const all = await looks(p);
+        const types = new Set(all.map((c) => c.type));
+
+        expect(types, theme).toEqual(new Set(["radio", "checkbox"]));
+
+        expect(
+          all.some((c) => c.checked),
+          theme,
+        ).toBe(true);
+
+        expect(
+          all.some((c) => !c.checked),
+          theme,
+        ).toBe(true);
+
+        for (const c of all) {
+          expect(c, `${theme} ${c.type}`).toEqual({
+            type: c.type,
+            checked: c.checked,
+            appearance: "none",
+            ring: true,
+            round: c.type === "radio" ? "50%" : "0px",
+            mark: true,
+            drawn: true,
+            shown: c.checked,
+          });
+        }
+      }
+
+      expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
+    });
+
+    it("clicking a checkbox's label shows its mark, and clicking again hides it", async () => {
+      const p = await open();
+      const box = '.demo-choices .choice input[type="checkbox"]:not(:checked)';
+
+      const id = await p.$eval(box, (el) => {
+        el.closest("label")?.scrollIntoView({ block: "center" });
+
+        return el.value;
+      });
+
+      const sel = `.demo-choices .choice input[type="checkbox"][value="${id}"]`;
+
+      const shown = (): Promise<boolean> =>
+        p.$eval(sel, (el) => {
+          const t = getComputedStyle(el, "::before").transform;
+
+          return t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)";
+        });
+
+      expect(await shown()).toBe(false);
+
+      /* A real pointer click on the label's text, through the page's
+         hit testing, not a scripted element.click(). */
+      const label = `.demo-choices label:has(> input[value="${id}"])`;
+
+      await p.click(label);
+      expect(await shown()).toBe(true);
+
+      await p.click(label);
+      expect(await shown()).toBe(false);
+    });
+
+    it("forced colors get the system controls back", async () => {
+      const p = await open();
+      const cdp = await p.createCDPSession();
+
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+
+      const appearances = await p.$$eval(".demo-choices .choice input", (els) =>
+        els.map((el) => getComputedStyle(el).appearance),
+      );
+
+      expect(appearances.length).toBeGreaterThan(0);
+      expect(new Set(appearances)).toEqual(new Set(["auto"]));
+    });
+  });
+
+  describe("form controls", () => {
+    async function setTheme(p: Page, t: "light" | "dark"): Promise<void> {
+      await p.evaluate((theme: string) => {
+        if (theme === "dark") document.documentElement.dataset.theme = "dark";
+        else delete document.documentElement.dataset.theme;
+      }, t);
+    }
+
+    it("an unclassed native control takes the first accent's ink, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const same = await p.evaluate(() => {
+          const box = document.createElement("input");
+          const probe = document.createElement("span");
+
+          box.type = "checkbox";
+          probe.style.color = "var(--accent-1-ink)";
+          document.body.append(box, probe);
+
+          const got = getComputedStyle(box).accentColor;
+          const want = getComputedStyle(probe).color;
+
+          box.remove();
+          probe.remove();
+
+          return { got, want };
+        });
+
+        expect(same.got, theme).toBe(same.want);
+      }
+    });
+
+    it("selected text is the second accent with its on-accent text, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const look = await p.evaluate(() => {
+          const para = document.querySelector("main p") ?? document.body;
+          const probe = document.createElement("span");
+
+          probe.style.backgroundColor = "var(--accent-2)";
+          probe.style.color = "var(--on-accent-2)";
+          document.body.append(probe);
+
+          const want = getComputedStyle(probe);
+          const sel = getComputedStyle(para, "::selection");
+
+          const out = {
+            ground: sel.backgroundColor === want.backgroundColor,
+            text: sel.color === want.color,
+            ink: sel.color,
+            fill: sel.backgroundColor,
+          };
+
+          probe.remove();
+
+          return out;
+        });
+
+        expect({ ground: look.ground, text: look.text }, theme).toEqual({
+          ground: true,
+          text: true,
+        });
+
+        expect(
+          contrastRatio(look.ink, look.fill),
+          `${theme} selection: ${look.ink} on ${look.fill}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    interface FieldLook {
+      cls: string;
+      tag: string;
+      type: string;
+      stroke: boolean;
+      ring: boolean;
+      well: boolean;
+      radius: string;
+      fills: boolean;
+      opacity: string;
+      appearance: string;
+      chevron: boolean;
+      fileRing: boolean;
+      fileRadius: string;
+    }
+
+    /* Every house field under root, measured against probes of the
+       theme tokens, so a dark theme or a palette edit cannot pass on a
+       hard-coded color. */
+    async function fieldLooks(p: Page, root: string): Promise<FieldLook[]> {
+      return p.$$eval(
+        `${root} :is(.field-input, .field-select, .field-textarea, .field-file, .field-color)`,
+        (els) => {
+          const probe = document.createElement("span");
+
+          probe.style.border = "var(--stroke) solid var(--ink)";
+          probe.style.backgroundColor = "var(--well)";
+          probe.style.color = "var(--error-ink)";
+          document.body.append(probe);
+
+          const want = getComputedStyle(probe);
+          const stroke = want.borderTopWidth;
+          const ink = want.borderTopColor;
+          const well = want.backgroundColor;
+          const error = want.color;
+
+          const out = els.map((el) => {
+            const cs = getComputedStyle(el);
+            const file = getComputedStyle(el, "::file-selector-button");
+            const field = el.closest(".field");
+            const invalid = el.getAttribute("aria-invalid") === "true";
+
+            const cls =
+              [...el.classList].find((c) => c.startsWith("field-")) ?? "";
+
+            return {
+              cls,
+              tag: el.tagName.toLowerCase(),
+              type: el.getAttribute("type") ?? "",
+              stroke: cs.borderTopWidth === stroke,
+              ring: cs.borderTopColor === (invalid ? error : ink),
+              well: cls === "field-color" || cs.backgroundColor === well,
+              radius: cs.borderTopLeftRadius,
+              fills:
+                cls === "field-color" ||
+                (field !== null &&
+                  Math.abs(
+                    el.getBoundingClientRect().width - field.clientWidth,
+                  ) < 1),
+              opacity: cs.opacity,
+              appearance: cs.appearance,
+              chevron: cs.backgroundImage !== "none",
+              fileRing: cls !== "field-file" || file.borderTopColor === ink,
+              fileRadius:
+                cls === "field-file" ? file.borderTopLeftRadius : "0px",
+            };
+          });
+
+          probe.remove();
+
+          return out;
+        },
+      );
+    }
+
+    async function fieldTexts(
+      p: Page,
+      root: string,
+    ): Promise<{ label: boolean; hint: boolean; error: boolean }> {
+      return p.$eval(root, (r) => {
+        const probe = document.createElement("span");
+
+        probe.style.color = "var(--ink-muted)";
+        probe.style.borderColor = "var(--error-ink)";
+        document.body.append(probe);
+
+        const want = getComputedStyle(probe);
+        const label = r.querySelector(".field-label");
+        const hint = r.querySelector(".field-hint");
+        const error = r.querySelector(".field-error");
+
+        const out = {
+          label:
+            label !== null && Number(getComputedStyle(label).fontWeight) >= 700,
+          hint: hint !== null && getComputedStyle(hint).color === want.color,
+          error:
+            error !== null &&
+            getComputedStyle(error).color === want.borderTopColor,
+        };
+
+        probe.remove();
+
+        return out;
+      });
+    }
+
+    function expectHouseFields(all: FieldLook[], label: string): void {
+      const classes = new Set(all.map((f) => f.cls));
+
+      expect(classes, label).toEqual(
+        new Set([
+          "field-input",
+          "field-select",
+          "field-textarea",
+          "field-file",
+          "field-color",
+        ]),
+      );
+
+      for (const f of all) {
+        const what = `${label} ${f.cls} ${f.type}`;
+
+        expect(
+          {
+            stroke: f.stroke,
+            ring: f.ring,
+            well: f.well,
+            radius: f.radius,
+            fills: f.fills,
+            fileRing: f.fileRing,
+            fileRadius: f.fileRadius,
+          },
+          what,
+        ).toEqual({
+          stroke: true,
+          ring: true,
+          well: true,
+          radius: "0px",
+          fills: true,
+          fileRing: true,
+          fileRadius: "0px",
+        });
+
+        if (f.cls === "field-select") {
+          expect(f.appearance, what).toBe("none");
+          expect(f.chevron, what).toBe(true);
+        }
+      }
+    }
+
+    it("the fields wear the house box, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const all = await fieldLooks(p, ".demo-fields");
+
+        expectHouseFields(all, theme);
+
+        expect(await fieldTexts(p, ".demo-fields"), theme).toEqual({
+          label: true,
+          hint: true,
+          error: true,
+        });
+      }
+    });
+
+    it("Field wires labels, hints, errors and required", async () => {
+      const p = await open();
+
+      const facts = await p.$eval(".demo-fields", (root) => {
+        const controls = [
+          ...root.querySelectorAll(".field :is(input, select, textarea)"),
+        ];
+
+        const errored = root.querySelector('[aria-invalid="true"]');
+        const id = errored?.id ?? "";
+        const plain = root.querySelector('.field input[type="number"]');
+        const required = root.querySelector(".field [required]");
+
+        return {
+          count: controls.length,
+          labelled: controls.every(
+            (c) =>
+              c.id !== "" &&
+              document.querySelectorAll(`label[for="${c.id}"]`).length === 1,
+          ),
+          kinds: controls.map(
+            (c) =>
+              `${c.tagName.toLowerCase()}:${c.getAttribute("type") ?? ""}:${c.className}`,
+          ),
+          describedBy: errored?.getAttribute("aria-describedby") ?? null,
+          id,
+          hint:
+            root.querySelector(`[id="${id}-hint"].field-hint`)?.textContent ??
+            "",
+          error:
+            root.querySelector(`[id="${id}-error"].field-error`)?.textContent ??
+            "",
+          plainDescribed: plain?.hasAttribute("aria-describedby") ?? true,
+          plainInvalid: plain?.hasAttribute("aria-invalid") ?? true,
+          plainMax: plain?.getAttribute("max") ?? null,
+          requiredLabel:
+            document
+              .querySelector(`label[for="${required?.id ?? ""}"]`)
+              ?.textContent.replace(/\s+/g, " ")
+              .trim() ?? "",
+          options: root.querySelectorAll(".field select option").length,
+          textarea: {
+            text: root.querySelector(".field textarea")?.textContent ?? "",
+            attr: root.querySelector(".field textarea")?.hasAttribute("value"),
+          },
+        };
+      });
+
+      expect(facts.count).toBeGreaterThanOrEqual(7);
+      expect(facts.labelled).toBe(true);
+
+      expect(facts.kinds).toEqual(
+        expect.arrayContaining([
+          "input:text:field-input",
+          "input:email:field-input",
+          "input:number:field-input",
+          "select::field-select",
+          "textarea::field-textarea",
+          "input:file:field-file",
+          "input:color:field-color",
+        ]),
+      );
+
+      expect(facts.describedBy).toBe(`${facts.id}-hint ${facts.id}-error`);
+      expect(facts.hint.trim()).not.toBe("");
+      expect(facts.error.trim()).not.toBe("");
+      expect(facts.plainDescribed).toBe(false);
+      expect(facts.plainInvalid).toBe(false);
+      expect(facts.plainMax).not.toBeNull();
+      expect(facts.requiredLabel).toMatch(/\(required\)$/);
+      expect(facts.options).toBeGreaterThanOrEqual(2);
+
+      /* A textarea's value prop is its starting text, not an attribute. */
+      expect(facts.textarea.text).not.toBe("");
+      expect(facts.textarea.attr).toBe(false);
+    });
+
+    it("the palette editor's pickers are flat house swatches, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const looks = await p.$$eval(
+          "#palette-base-1, #palette-base-2",
+          (els) => {
+            const probe = document.createElement("span");
+
+            probe.style.border = "var(--stroke) solid var(--ink)";
+            document.body.append(probe);
+
+            const want = getComputedStyle(probe);
+
+            const out = els.map((el) => {
+              const cs = getComputedStyle(el);
+
+              return {
+                radius: cs.borderTopLeftRadius,
+                stroke: cs.borderTopWidth === want.borderTopWidth,
+                ring: cs.borderTopColor === want.borderTopColor,
+              };
+            });
+
+            probe.remove();
+
+            return out;
+          },
+        );
+
+        expect(looks, theme).toEqual([
+          { radius: "0px", stroke: true, ring: true },
+          { radius: "0px", stroke: true, ring: true },
+        ]);
+      }
+    });
+
+    /* The slider wears Meter's bar: the band ground, an ink rule at the
+       stroke width, square ends, and the first accent's ink filled to
+       the value; the knob is a square press box. */
+    async function sliderLook(p: Page, sel: string) {
+      return p.$eval(sel, (el) => {
+        const probe = document.createElement("span");
+
+        probe.style.border = "var(--stroke) solid var(--ink)";
+        probe.style.backgroundColor = "var(--band)";
+        probe.style.color = "var(--accent-1-ink)";
+        document.body.append(probe);
+
+        const want = getComputedStyle(probe);
+        const cs = getComputedStyle(el);
+        const knob = getComputedStyle(el, "::-webkit-slider-thumb");
+        const input = el as HTMLInputElement;
+
+        const share =
+          ((Number(input.value) - Number(input.min || "0")) /
+            (Number(input.max || "100") - Number(input.min || "0"))) *
+          100;
+
+        const out = {
+          appearance: cs.appearance,
+          stroke: cs.borderTopWidth === want.borderTopWidth,
+          ring: cs.borderTopColor === want.borderTopColor,
+          band: cs.backgroundColor === want.backgroundColor,
+          radius: cs.borderTopLeftRadius,
+          fillInk: cs.backgroundImage.includes(want.color),
+          fill: input.style.getPropertyValue("--range-fill"),
+          share: `${String(Math.round(share * 100) / 100)}%`,
+          layers: cs.backgroundImage.split("gradient(").length - 1,
+          knobRadius: knob.borderTopLeftRadius,
+          knobRing: knob.borderTopColor === want.borderTopColor,
+        };
+
+        probe.remove();
+
+        return out;
+      });
+    }
+
+    it("the slider wears Meter's bar with a square knob, filled to its value, light and dark", async () => {
+      const p = await open();
+
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(p, theme);
+
+        const look = await sliderLook(p, ".demo-fields .field-range");
+
+        expect(look, theme).toMatchObject({
+          appearance: "none",
+          stroke: true,
+          ring: true,
+          band: true,
+          radius: "0px",
+          fillInk: true,
+          knobRadius: "0px",
+          knobRing: true,
+        });
+
+        expect(look.fill, theme).toBe(look.share);
+      }
+    });
+
+    it("the slider's fill follows the keyboard", async () => {
+      const p = await open();
+      const sel = ".demo-fields .field-range";
+      const before = await sliderLook(p, sel);
+
+      await p.focus(sel);
+      await p.keyboard.press("ArrowRight");
+
+      const after = await sliderLook(p, sel);
+
+      expect(after.fill).not.toBe(before.fill);
+      expect(after.fill).toBe(after.share);
+    });
+
+    it("a segmented slider adds Meter's ticks over the fill", async () => {
+      const p = await open();
+
+      const plain = await sliderLook(
+        p,
+        ".demo-fields .field-range:not(.field-range-segmented)",
+      );
+
+      const ticked = await sliderLook(p, ".demo-fields .field-range-segmented");
+
+      expect(ticked.layers).toBe(plain.layers + 1);
+    });
+
+    it("forced colors get the system slider back", async () => {
+      const p = await open();
+      const cdp = await p.createCDPSession();
+
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+
+      expect(
+        await p.$eval(
+          ".demo-fields .field-range",
+          (el) => getComputedStyle(el).appearance,
+        ),
+      ).toBe("auto");
+    });
+
+    it("a disabled field drops to half opacity", async () => {
+      const p = await open();
+
+      const opacities = await p.$$eval(
+        ".demo-fields :is(.field-input, .field-select, .field-textarea, .field-file):disabled",
+        (els) => els.map((el) => getComputedStyle(el).opacity),
+      );
+
+      expect(opacities.length).toBeGreaterThan(0);
+      expect(new Set(opacities)).toEqual(new Set(["0.5"]));
+    });
+
+    it("forced colors get the system dropdown back", async () => {
+      const p = await open();
+      const cdp = await p.createCDPSession();
+
+      await cdp.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "forced-colors", value: "active" }],
+      });
+
+      const look = await p.$eval(".demo-fields .field-select", (el) => {
+        const cs = getComputedStyle(el);
+
+        return { appearance: cs.appearance, border: cs.borderTopStyle };
+      });
+
+      expect(look).toEqual({ appearance: "auto", border: "solid" });
+    });
+  });
+
+  describe("consent banner", () => {
+    interface ConsentOpen {
+      width?: number;
+      height?: number;
+      path?: string;
+      stored?: string;
+      gpc?: boolean;
+      /* A phone-class page (touch, mobile viewport) at 390px. */
+      phone?: boolean;
+      blockScripts?: boolean;
+      /* Counts the module scripts blockScripts aborted, so a head-stamp
+         test can prove the bundle was really requested and refused. */
+      blocked?: { n: number };
+      animate?: boolean;
+      /* Collects every request to a Google host; each one is answered
+         with a stub so the suite never reaches Google. */
+      google?: string[];
+    }
+
+    async function openConsent(o: ConsentOpen = {}): Promise<Page> {
+      if (!browser) throw new Error("no browser (beforeAll failed)");
+
+      const p = o.phone
+        ? await phonePage(browser)
+        : await desktopPage(browser, o.width, o.height);
+
+      page = p;
+
+      await p.evaluateOnNewDocument(
+        (key: string, stored: string | null, gpc: boolean) => {
+          try {
+            localStorage.clear();
+            if (stored !== null) localStorage.setItem(key, stored);
+          } catch {
+            /* storage unavailable */
+          }
+
+          if (gpc) {
+            Object.defineProperty(navigator, "globalPrivacyControl", {
+              value: true,
+              configurable: true,
+            });
+          }
+        },
+        CONSENT_KEY,
+        o.stored ?? null,
+        o.gpc === true,
+      );
+
+      await routeEcosystem(
+        p,
+        "fixture",
+        (req) => {
+          const url = req.url();
+
+          if (o.blockScripts && /\/_astro\/.*\.js/.test(url)) {
+            if (o.blocked) o.blocked.n += 1;
+            void req.abort();
+            return true;
+          }
+
+          if (GOOGLE_HOST.test(new URL(url).hostname)) {
+            o.google?.push(url);
+
+            void req.respond(
+              url.includes("ytimg.com")
+                ? { status: 200, contentType: "image/png", body: PIXEL_PNG }
+                : {
+                    status: 200,
+                    contentType: "text/html",
+                    body: "<!doctype html><title>stub</title>",
+                  },
+            );
+
+            return true;
+          }
+
+          return false;
+        },
+        "unanswered",
+      );
+
+      await p.goto(`${ORIGIN}${o.path ?? "/"}`, { waitUntil: "networkidle0" });
+
+      if (!o.animate) {
+        await p.addStyleTag({
+          content:
+            "*, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto !important; }",
+        });
+      }
+
+      return p;
+    }
+
+    /* The banner slides out for 220ms before it hides, whatever the
+       page's CSS transitions are doing. */
+    async function waitHidden(p: Page): Promise<void> {
+      await p.waitForFunction(
+        () =>
+          document.querySelector<HTMLElement>("[data-consent-banner]")
+            ?.hidden === true,
+        { timeout: 3000 },
+      );
+    }
+
+    const bannerHidden = (p: Page): Promise<boolean> =>
+      p.$eval("[data-consent-banner]", (b) => (b as HTMLElement).hidden);
+
+    const consentState = (p: Page): Promise<string | undefined> =>
+      p.evaluate(() => document.documentElement.dataset.consentState);
+
+    async function choose(p: Page, choice: "essential" | "all"): Promise<void> {
+      await p.click(`button[data-consent="${choice}"]`);
+    }
+
+    it("the head stamp sets data-consent-state from storage with the bundle blocked", async () => {
+      const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
+      const blocked1 = { n: 0 };
+
+      const p1 = await openConsent({
+        stored: all,
+        blockScripts: true,
+        blocked: blocked1,
+      });
+
+      expect(blocked1.n, "no module script was blocked").toBeGreaterThan(0);
+      expect(await consentState(p1)).toBe("all");
+      await p1.close();
+
+      const blocked2 = { n: 0 };
+
+      const p2 = await openConsent({
+        stored: "{nope",
+        blockScripts: true,
+        blocked: blocked2,
+      });
+
+      expect(blocked2.n, "no module script was blocked").toBeGreaterThan(0);
+      expect(await consentState(p2)).toBe("essential");
+    });
+
+    it("GPC keeps the banner away and the state essential", async () => {
+      const p = await openConsent({ gpc: true });
+
+      await waitHidden(p);
+      expect(await consentState(p)).toBe("essential");
+    });
+
+    it("the banner is a region named Half-Built Cookies", async () => {
+      const p = await openConsent();
+      const el = await p.$("[data-consent-banner]");
+
+      if (!el) throw new Error("no banner");
+
+      const snap = await p.accessibility.snapshot({
+        root: el,
+        interestingOnly: false,
+      });
+
+      expect(snap?.role).toBe("region");
+      expect(snap?.name).toBe("Half-Built Cookies");
+    });
+
+    it("first Tab focuses Skip to cookie choices, Enter focuses the banner, next Tab reaches Essential only; the skip link is gone after answering", async () => {
+      const p = await openConsent();
+
+      await p.keyboard.press("Tab");
+
+      expect(
+        await p.evaluate(() => document.activeElement?.textContent.trim()),
+      ).toBe("Skip to cookie choices");
+
+      await p.keyboard.press("Enter");
+      expect(await activeId(p)).toBe("consent-banner");
+
+      /* "View cookies" ends the body text, so it comes first. */
+      await p.keyboard.press("Tab");
+
+      expect(
+        await p.evaluate(() => document.activeElement?.textContent.trim()),
+      ).toBe("View cookies");
+
+      await p.keyboard.press("Tab");
+
+      expect(
+        await p.evaluate(
+          () => (document.activeElement as HTMLElement | null)?.dataset.consent,
+        ),
+      ).toBe("essential");
+
+      await p.keyboard.press("Enter");
+      expect(await p.$('a[href="#consent-banner"]')).toBeNull();
+    });
+
+    it("focus is never hidden behind the banner (WCAG 2.4.11)", async () => {
+      const p = await openConsent({ width: 1280, height: 800 });
+      const hidden: string[] = [];
+      let checked = 0;
+
+      for (let i = 0; i < 3000; i++) {
+        await p.keyboard.press("Tab");
+
+        const r = await p.evaluate(() => {
+          const a = document.activeElement as HTMLElement | null;
+
+          const banner = document.querySelector<HTMLElement>(
+            "[data-consent-banner]",
+          );
+
+          if (!a || !banner || a === document.body || banner.contains(a)) {
+            return {
+              done: true,
+              visible: false,
+              boxTop: 0,
+              bottom: 0,
+              top: 0,
+              label: "",
+            };
+          }
+
+          const box = a.getBoundingClientRect();
+
+          return {
+            done: false,
+            visible: box.width > 0 && box.height > 0,
+            boxTop: box.top,
+            bottom: box.bottom,
+            top: banner.getBoundingClientRect().top,
+            label: `${a.tagName.toLowerCase()}${a.id ? `#${a.id}` : ""} ${a.textContent.trim().slice(0, 30)}`,
+          };
+        });
+
+        if (r.done) break;
+
+        /* An element that fits above the banner must clear it entirely.
+           One taller than the room above it (a long code block) can only
+           show part of itself, which is what 2.4.11 asks: never
+           entirely hidden. */
+        const fits = r.bottom - r.boxTop <= r.top;
+        const obscured = fits ? r.bottom > r.top + 1 : r.boxTop >= r.top;
+
+        if (r.visible && obscured) hidden.push(r.label);
+        if (r.visible) checked++;
+      }
+
+      /* The walk really crossed the page before reaching the banner. */
+      expect(checked).toBeGreaterThan(100);
+      expect(hidden).toEqual([]);
+    }, 300_000);
+
+    it("the confirmation takes focus with role=status and survives a wait", async () => {
+      const p = await openConsent();
+
+      await choose(p, "all");
+
+      const active = await p.evaluate(() => ({
+        status: document.activeElement?.getAttribute("role"),
+        done: document.activeElement?.hasAttribute("data-consent-done"),
+      }));
+
+      expect(active).toEqual({ status: "status", done: true });
+
+      /* For five seconds the banner must never hide: the wait watches
+         every frame and fails the moment it does, rather than sleeping
+         and looking once at the end. */
+      const hid = await p
+        .waitForFunction(
+          () =>
+            document.querySelector<HTMLElement>("[data-consent-banner]")
+              ?.hidden !== false,
+          { timeout: 5000, polling: "raf" },
+        )
+        .then(
+          () => true,
+          () => false,
+        );
+
+      expect(hid, "the confirmation hid on its own").toBe(false);
+      expect(await bannerHidden(p)).toBe(false);
+    }, 30_000);
+
+    it("the confirmation closes on an outside pointer down", async () => {
+      const p = await openConsent();
+
+      await choose(p, "essential");
+      await p.mouse.click(400, 200);
+      await waitHidden(p);
+    });
+
+    it("the confirmation closes on Escape and hands focus to the main content", async () => {
+      const p = await openConsent();
+
+      await choose(p, "essential");
+      await p.keyboard.press("Escape");
+      await waitHidden(p);
+      expect(await activeId(p)).toBe("primary-content");
+    });
+
+    it("the confirmation closes on Hide", async () => {
+      const p = await openConsent();
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+      await waitHidden(p);
+    });
+
+    it("return-to-top sits above the banner while it shows and back at 53px after a choice", async () => {
+      const p = await openConsent({ width: 1280, height: 800 });
+
+      await p.evaluate(() => {
+        window.scrollTo(0, 2000);
+      });
+
+      await p.waitForSelector("#scroll-to-top.show");
+
+      const shown = await p.evaluate(() => ({
+        btn:
+          document.getElementById("scroll-to-top")?.getBoundingClientRect()
+            .bottom ?? 0,
+        banner:
+          document
+            .querySelector("[data-consent-banner]")
+            ?.getBoundingClientRect().top ?? 0,
+      }));
+
+      expect(shown.btn).toBeLessThanOrEqual(shown.banner - 8);
+
+      await choose(p, "essential");
+      await p.click("[data-consent-hide]");
+
+      const gap = await p.evaluate(
+        () =>
+          window.innerHeight -
+          (document.getElementById("scroll-to-top")?.getBoundingClientRect()
+            .bottom ?? 0),
+      );
+
+      expect(Math.round(gap)).toBe(53);
+    });
+
+    it("at tablet width the knob and its open panel sit above the banner, and drop back after a choice", async () => {
+      const p = await openConsent({ width: 900, height: 800 });
+
+      await p.click(".site-knob > summary");
+
+      const shown = await p.evaluate(() => {
+        const rect = (sel: string): DOMRect | undefined =>
+          document.querySelector(sel)?.getBoundingClientRect();
+
+        return {
+          knob: rect(".site-knob > summary")?.bottom ?? 0,
+          panel: rect(".site-toolbar-body")?.bottom ?? 0,
+          panelTop: rect(".site-toolbar-body")?.top ?? 0,
+          top: rect("[data-consent-banner]")?.top ?? 0,
+        };
+      });
+
+      expect(shown.knob).toBeLessThanOrEqual(shown.top);
+      expect(shown.panel).toBeLessThanOrEqual(shown.top);
+      expect(shown.panelTop).toBeGreaterThanOrEqual(0);
+
+      await choose(p, "essential");
+      await p.click("[data-consent-hide]");
+
+      const after = await p.evaluate(() => ({
+        gap:
+          window.innerHeight -
+          (document
+            .querySelector(".site-knob > summary")
+            ?.getBoundingClientRect().bottom ?? 0),
+        inset: parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            "--floater-bottom",
+          ),
+        ),
+      }));
+
+      /* Back at the floater inset (the package's --floater-bottom). */
+      expect(Math.round(after.gap)).toBe(Math.round(after.inset));
+    });
+
+    it("at the end of the page the banner sits below the footer and the footer's last link is uncovered", async () => {
+      const p = await openConsent({ width: 1280, height: 800 });
+
+      await p.evaluate(() => {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "instant",
+        });
+      });
+
+      const geo = await p.evaluate(() => {
+        const footer = document.querySelector("footer");
+        const links = footer ? [...footer.querySelectorAll("a")] : [];
+
+        return {
+          footerBottom: footer?.getBoundingClientRect().bottom ?? 0,
+          lastBottom: links.at(-1)?.getBoundingClientRect().bottom ?? 0,
+          bannerTop:
+            document
+              .querySelector("[data-consent-banner]")
+              ?.getBoundingClientRect().top ?? 0,
+        };
+      });
+
+      expect(geo.bannerTop).toBeGreaterThanOrEqual(geo.footerBottom - 1);
+      expect(geo.lastBottom).toBeLessThanOrEqual(geo.bannerTop);
+    });
+
+    it("under reduced motion the banner has no transition", async () => {
+      const p = await openConsent({ animate: true });
+
+      await p.emulateMediaFeatures([
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ]);
+
+      expect(
+        await p.$eval(
+          "[data-consent-banner]",
+          (b) => getComputedStyle(b).transitionDuration,
+        ),
+      ).toBe("0s");
+    });
+
+    /* The YouTube embed demo: five spots (a 16:9, a 9:16 and a Gallery
+       of three), all the same video. */
+    const SPOTS = 5;
+
+    /* A rickroll whose thumbnail is a puppy, so the poster doesn't give
+       it away: YouTube's own music credit on the watch page names
+       "Never Gonna Give You Up". */
+    const DEMO_VIDEO = "j5a0jTc9S10";
+
+    async function toDemo(p: Page): Promise<void> {
+      await p.$eval("#youtube-embed-demo", (el) => {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+      });
+
+      await p.waitForNetworkIdle({ idleTime: 300 });
+    }
+
+    it("no Google request while unanswered or after Essential only", async () => {
+      const google: string[] = [];
+      const p = await openConsent({ google });
+
+      expect(await p.$$eval("[data-yt-spot]", (s) => s.length)).toBe(SPOTS);
+
+      await toDemo(p);
+      expect(google).toEqual([]);
+
+      await choose(p, "essential");
+      await toDemo(p);
+      expect(google).toEqual([]);
+    });
+
+    it("after All cookies the thumbnails load and no player loads until play", async () => {
+      const google: string[] = [];
+      const p = await openConsent({ google });
+
+      await choose(p, "all");
+      await toDemo(p);
+
+      await p.evaluate(() => {
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "instant",
+        });
+      });
+
+      await toDemo(p);
+
+      /* The demo's spots share one video, so the browser fetches the
+         one thumbnail URL once and every poster shows it. */
+      expect(
+        google.filter((u) => u.includes("/hqdefault.jpg")).length,
+      ).toBeGreaterThan(0);
+
+      expect(
+        await p.$$eval(
+          ".yt-poster img",
+          (imgs, thumb) =>
+            imgs.filter((img) => img.getAttribute("src") === thumb).length,
+          `https://i.ytimg.com/vi/${DEMO_VIDEO}/hqdefault.jpg`,
+        ),
+      ).toBe(SPOTS);
+
+      expect(google.filter((u) => u.includes("youtube-nocookie"))).toEqual([]);
+    });
+
+    it("pressing play loads one nocookie iframe with autoplay=1 for that spot only", async () => {
+      const google: string[] = [];
+      const p = await openConsent({ google });
+
+      await choose(p, "all");
+      await toDemo(p);
+      await p.click("[data-yt-spot] [data-yt-play]");
+      await p.waitForSelector("iframe.yt-player");
+
+      expect(await p.$$eval("iframe.yt-player", (f) => f.length)).toBe(1);
+
+      expect(google.filter((u) => u.includes("youtube-nocookie"))).toEqual([
+        `https://www.youtube-nocookie.com/embed/${DEMO_VIDEO}?autoplay=1`,
+      ]);
+    });
+
+    it("the corner box hides while a spot plays inline, and the plate modal plays a popped poster", async () => {
+      const p = await openConsent({ google: [] });
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+      await toDemo(p);
+
+      const cornerShown = (i: number): Promise<boolean> =>
+        p.$$eval(
+          "[data-yt-spot] .yt-corner",
+          (els, n) => getComputedStyle(els[n]).display !== "none",
+          i,
+        );
+
+      expect(await cornerShown(0)).toBe(true);
+      await p.click("[data-yt-spot] [data-yt-play]");
+      expect(await cornerShown(0)).toBe(false);
+
+      const corners = await p.$$("[data-yt-spot] .yt-corner");
+
+      /* Two frames after the jump scroll before the pointer goes down:
+         clicked at once, the click intermittently missed the box under
+         full-suite load and the modal never opened. */
+      await corners[1]?.evaluate(async (c) => {
+        c.scrollIntoView({ block: "center", behavior: "instant" });
+
+        await new Promise((done) => {
+          requestAnimationFrame(() => requestAnimationFrame(done));
+        });
+      });
+
+      await corners[1]?.click();
+      await p.waitForSelector("dialog[open] [data-yt-play]");
+
+      /* The popped box keeps its shape at a real size: its contents are
+         absolutely positioned, so nothing else gives the plate a width. */
+      const popped = await p.$eval("dialog[open] .yt-frame", (f) => {
+        const r = f.getBoundingClientRect();
+
+        return { w: r.width, h: r.height, vh: window.innerHeight };
+      });
+
+      expect(popped.w).toBeGreaterThan(200);
+      expect(popped.h).toBeLessThanOrEqual(popped.vh);
+      expect(Math.abs(popped.h / popped.w - 16 / 9)).toBeLessThan(0.02);
+
+      await p.click("dialog[open] [data-yt-play]");
+      expect(await p.$("dialog[open] iframe.yt-player")).not.toBeNull();
+    });
+
+    it("going back to essential through the spot's settings link removes thumbnails and players", async () => {
+      const p = await openConsent({ google: [] });
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+      await toDemo(p);
+      await p.click("[data-yt-spot] [data-yt-play]");
+
+      /* The house link is hidden in the all state, so reopen the
+         question the way a footer or demo link would. */
+      await p.evaluate(() => {
+        document
+          .querySelector<HTMLElement>("[data-yt-spot] [data-consent-open]")
+          ?.click();
+      });
+
+      await choose(p, "essential");
+
+      expect(await p.$("iframe.yt-player")).toBeNull();
+      expect(await p.$(".yt-poster")).toBeNull();
+
+      expect(
+        await p.$eval(
+          "[data-yt-spot] .yt-house",
+          (h) => getComputedStyle(h).display,
+        ),
+      ).not.toBe("none");
+    });
+
+    it("without its script the settings form stays hidden, and with it the form shows", async () => {
+      const blocked = await openConsent({
+        path: "/cookies/",
+        blockScripts: true,
+      });
+
+      expect(
+        await blocked.$eval("form[data-consent-settings]", (f) => f.hidden),
+      ).toBe(true);
+
+      await blocked.close();
+
+      const p = await openConsent({ path: "/cookies/" });
+
+      expect(
+        await p.$eval("form[data-consent-settings]", (f) => f.hidden),
+      ).toBe(false);
+    });
+
+    it("a stored all paints the poster frame, not the house text, before any script runs", async () => {
+      const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
+      const blocked = { n: 0 };
+
+      const p = await openConsent({
+        stored: all,
+        blockScripts: true,
+        blocked,
+      });
+
+      expect(blocked.n, "no module script was blocked").toBeGreaterThan(0);
+
+      expect(
+        await p.$eval(
+          "[data-yt-spot] .yt-house",
+          (h) => getComputedStyle(h).display,
+        ),
+      ).toBe("none");
+    });
+
+    it("has no WCAG 2.2 AA violations in the YouTube demo, house and poster states, both themes", async () => {
+      const p = await openConsent({ google: [] });
+
+      for (const theme of ["light", "dark"] as const) {
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        await settleFrames(p);
+
+        const house = await runAxe(p);
+
+        expect(house, report(`${theme} house`, house)).toEqual([]);
+      }
+
+      await choose(p, "all");
+      await p.click("[data-consent-hide]");
+
+      for (const theme of ["light", "dark"] as const) {
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        await settleFrames(p);
+
+        const poster = await runAxe(p);
+
+        expect(poster, report(`${theme} poster`, poster)).toEqual([]);
+      }
+    }, 120_000);
+
+    describe("cookies page", () => {
+      /* Every name the site keeps in the browser: Cloudflare's cookie
+         plus the local storage keys, each from the module that owns it. */
+      const KEYS = [
+        "cf_clearance",
+        CONSENT_STORAGE_KEY,
+        THEME_STORAGE_KEY,
+        PALETTE_STORAGE_KEY,
+        ECOSYSTEM_CACHE_KEY,
+      ];
+
+      const listed = (p: Page): Promise<string[]> =>
+        p.$$eval("main code", (els) => els.map((c) => c.textContent.trim()));
+
+      async function settingsSave(
+        p: Page,
+        choice: "essential" | "all",
+      ): Promise<void> {
+        /* Centered first: with the banner up, the bottom of the window
+           sits under it, the way a reader would scroll it into view. */
+        await p.$eval("form[data-consent-settings]", (f) => {
+          f.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.click(`form[data-consent-settings] input[value="${choice}"]`);
+        await p.click("form[data-consent-settings] button[type=submit]");
+      }
+
+      const checked = (p: Page): Promise<string | undefined> =>
+        p.$eval(
+          "form[data-consent-settings]",
+          (f) =>
+            f.querySelector<HTMLInputElement>("input:checked")?.value ??
+            undefined,
+        );
+
+      const storedRecord = (p: Page): Promise<unknown> =>
+        p.evaluate(
+          (k: string): unknown => JSON.parse(localStorage.getItem(k) ?? "null"),
+          CONSENT_STORAGE_KEY,
+        );
+
+      it("lists every storage key the site writes", async () => {
+        const p = await openConsent({ path: "/cookies/" });
+
+        expect(await listed(p)).toEqual(expect.arrayContaining(KEYS));
+
+        /* And nothing the site actually wrote is missing from the list:
+           answer the banner, flip the theme and let the footer island
+           cache, then compare. */
+        await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+        await choose(p, "essential");
+
+        const clicked = await p.evaluate(() => {
+          const toggle = [
+            ...document.querySelectorAll<HTMLElement>(".theme-toggle"),
+          ].find((t) => t.offsetParent !== null);
+
+          toggle?.click();
+          return toggle !== undefined;
+        });
+
+        expect(clicked, "no visible theme toggle to click").toBe(true);
+
+        const written = await p.evaluate(() => Object.keys(localStorage));
+
+        /* The flip really wrote, so the subset check below has the
+           theme key in it to answer for. */
+        expect(written).toContain(THEME_STORAGE_KEY);
+        expect(written).toContain(CONSENT_STORAGE_KEY);
+        expect(KEYS).toEqual(expect.arrayContaining(written));
+      });
+
+      it("the settings radios are drawn in the house style, ink ring and accent dot, and fall back to the system control in forced colors", async () => {
+        const p = await openConsent({ path: "/cookies/" });
+
+        for (const theme of ["light", "dark"] as const) {
+          await p.evaluate((t: string) => {
+            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            else delete document.documentElement.dataset.theme;
+          }, theme);
+
+          const look = await p.$$eval(
+            "form[data-consent-settings] input[type=radio]",
+            (radios) => {
+              const probe = document.createElement("span");
+
+              probe.style.color = "var(--accent-1-ink)";
+              probe.style.borderColor = "var(--ink)";
+              document.body.append(probe);
+
+              const want = getComputedStyle(probe);
+
+              const out = radios.map((r) => {
+                const cs = getComputedStyle(r);
+                const dot = getComputedStyle(r, "::before");
+
+                return {
+                  value: r.value,
+                  checked: r.checked,
+                  appearance: cs.appearance,
+                  ring: cs.borderTopColor === want.borderTopColor,
+                  round: cs.borderTopLeftRadius,
+                  dot: dot.backgroundColor === want.color,
+                  drawn:
+                    dot.content === '""' &&
+                    parseFloat(dot.width) > 0 &&
+                    parseFloat(dot.height) > 0,
+                  shown:
+                    dot.transform === "none" ||
+                    dot.transform === "matrix(1, 0, 0, 1, 0, 0)",
+                };
+              });
+
+              probe.remove();
+
+              return out;
+            },
+          );
+
+          /* The checked radio shows its dot and the unchecked one hides
+             it, so the dot really follows the choice. */
+          expect(look, theme).toEqual([
+            {
+              value: "all",
+              checked: false,
+              appearance: "none",
+              ring: true,
+              round: "50%",
+              dot: true,
+              drawn: true,
+              shown: false,
+            },
+            {
+              value: "essential",
+              checked: true,
+              appearance: "none",
+              ring: true,
+              round: "50%",
+              dot: true,
+              drawn: true,
+              shown: true,
+            },
+          ]);
+        }
+
+        /* Puppeteer's emulateMediaFeatures refuses forced-colors; the
+           protocol call underneath takes it. */
+        const cdp = await p.createCDPSession();
+
+        await cdp.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "forced-colors", value: "active" }],
+        });
+
+        expect(
+          await p.$eval(
+            'form[data-consent-settings] input[value="essential"]',
+            (r) => getComputedStyle(r).appearance,
+          ),
+        ).toBe("auto");
+      });
+
+      it("the privacy page links to the cookies page", async () => {
+        const p = await openConsent({ path: "/privacy/" });
+
+        expect(await p.$('main a[href="/cookies/"]')).not.toBeNull();
+      });
+
+      it("the settings save all and essential and fire consentchange", async () => {
+        const p = await openConsent({ path: "/cookies/" });
+
+        await p.evaluate(() => {
+          const w = window as unknown as { seen: unknown[] };
+
+          w.seen = [];
+
+          document.addEventListener("consentchange", (e) => {
+            w.seen.push((e as CustomEvent<unknown>).detail);
+          });
+        });
+
+        expect(await checked(p)).toBe("essential");
+
+        await settingsSave(p, "all");
+        expect(await consentState(p)).toBe("all");
+        await waitHidden(p);
+
+        expect(
+          await p.$eval("[data-consent-saved]", (s) => s.textContent.trim()),
+        ).toBe("Your cookie settings were saved.");
+
+        await settingsSave(p, "essential");
+        expect(await consentState(p)).toBe("essential");
+        expect(await storedRecord(p)).toMatchObject({ choice: "essential" });
+
+        expect(
+          await p.evaluate(
+            () => (window as unknown as { seen: unknown[] }).seen,
+          ),
+        ).toEqual(["all", "essential"]);
+      });
+
+      it("a stored all shows checked and is withdrawn by saving Essential only", async () => {
+        const all = JSON.stringify({ choice: "all", version: 1, date: "x" });
+        const p = await openConsent({ path: "/cookies/", stored: all });
+
+        expect(await checked(p)).toBe("all");
+
+        await settingsSave(p, "essential");
+        expect(await consentState(p)).toBe("essential");
+        expect(await storedRecord(p)).toMatchObject({ choice: "essential" });
+      });
+
+      it("under GPC the page says so, starts at Essential only and can still save all", async () => {
+        const p = await openConsent({ path: "/cookies/", gpc: true });
+
+        expect(
+          await p.$eval("[data-consent-gpc]", (g) => (g as HTMLElement).hidden),
+        ).toBe(false);
+
+        expect(await checked(p)).toBe("essential");
+
+        await settingsSave(p, "all");
+        expect(await consentState(p)).toBe("all");
+
+        expect(await storedRecord(p)).toMatchObject({
+          choice: "all",
+          gpc: true,
+        });
+      });
+    });
+
+    for (const path of ["/", "/privacy/", "/cookies/"]) {
+      for (const theme of ["light", "dark"] as const) {
+        it(`has no WCAG 2.2 AA violations on ${path} in ${theme} with the banner open, then the confirmation`, async () => {
+          const p = await openConsent({ path });
+
+          await p.evaluate((t: string) => {
+            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            else delete document.documentElement.dataset.theme;
+          }, theme);
+
+          await settleFrames(p);
+
+          const shown = await runAxe(p);
+
+          expect(shown, report(`${theme} banner open`, shown)).toEqual([]);
+
+          await choose(p, "all");
+
+          const confirmed = await runAxe(p);
+
+          expect(confirmed, report(`${theme} confirmation`, confirmed)).toEqual(
+            [],
+          );
+        }, 120_000);
+      }
+    }
+
+    it("has no WCAG 2.2 AA violations at phone width with the banner open, then the confirmation, both themes", async () => {
+      for (const theme of ["light", "dark"] as const) {
+        const p = await openConsent({ phone: true });
+
+        await p.evaluate((t: string) => {
+          if (t === "dark") document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        }, theme);
+
+        await settleFrames(p);
+
+        const shown = await runAxe(p);
+
+        expect(shown, report(`phone ${theme} banner open`, shown)).toEqual([]);
+
+        await choose(p, "all");
+
+        const confirmed = await runAxe(p);
+
+        expect(
+          confirmed,
+          report(`phone ${theme} confirmation`, confirmed),
+        ).toEqual([]);
+
+        await p.close();
+        page = undefined;
+      }
+    }, 120_000);
+
+    it("under reduced motion Hide takes the banner away at once, without the exit slide", async () => {
+      const p = await openConsent({ animate: true });
+
+      await p.emulateMediaFeatures([
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ]);
+
+      await choose(p, "essential");
+
+      /* Hidden within the same task as the click: no is-leaving class
+         was ever put on and no 220ms timer stands between. */
+      const after = await p.evaluate(() => {
+        const banner = document.querySelector<HTMLElement>(
+          "[data-consent-banner]",
+        );
+
+        const hide = document.querySelector<HTMLElement>("[data-consent-hide]");
+        let leaving = false;
+
+        if (banner) {
+          new MutationObserver(() => {
+            if (banner.classList.contains("is-leaving")) leaving = true;
+          }).observe(banner, { attributes: true });
+        }
+
+        hide?.click();
+
+        return new Promise<{ hidden: boolean; leaving: boolean }>((resolve) => {
+          queueMicrotask(() => {
+            resolve({ hidden: banner?.hidden ?? false, leaving });
+          });
+        });
+      });
+
+      expect(after).toEqual({ hidden: true, leaving: false });
+    });
+  });
+
+  /* What a reader does that the tests above never did: the theme
+     toggle in a real click, every overlay by keyboard and under axe,
+     the reduced-motion and forced-colors paths, and the components
+     nothing opened in a browser yet. */
+  describe("reader paths", () => {
+    async function paint(p: Page, theme: "light" | "dark"): Promise<void> {
+      await p.evaluate(async (t: string) => {
+        if (t === "dark") document.documentElement.dataset.theme = "dark";
+        else delete document.documentElement.dataset.theme;
+
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+      }, theme);
+    }
+
+    const focusIn = (p: Page, sel: string): Promise<boolean> =>
+      p.evaluate(
+        (s: string) =>
+          document.querySelector(s)?.contains(document.activeElement) ?? false,
+        sel,
+      );
+
+    const focused = (p: Page, sel: string): Promise<boolean> =>
+      p.evaluate(
+        (s: string) => document.activeElement === document.querySelector(s),
+        sel,
+      );
+
+    /* The theme toggle lives in the Palette panel, so the knob opens
+       first; the click is a real pointer click on the button. */
+    it("clicking the theme toggle flips the theme, its label, and the stored choice", async () => {
+      const p = await open();
+
+      await p.click(".site-knob > summary");
+
+      await p.waitForSelector(".site-knob[open] .theme-toggle", {
+        visible: true,
+      });
+
+      const read = (): Promise<{
+        theme: string;
+        stored: string | null;
+        label: string | null;
+      }> =>
+        p.evaluate(
+          (k: string) => ({
+            theme:
+              document.documentElement.dataset.theme === "dark"
+                ? "dark"
+                : "light",
+            stored: localStorage.getItem(k),
+            label:
+              document
+                .querySelector(".site-knob .theme-toggle")
+                ?.getAttribute("aria-label") ?? null,
+          }),
+          THEME_STORAGE_KEY,
+        );
+
+      const start = await read();
+      const startSurface = await surfaceColor(p);
+      const other = start.theme === "light" ? "dark" : "light";
+
+      const labelFor = (t: string): string =>
+        t === "dark" ? "Switch to light mode" : "Switch to dark mode";
+
+      expect(start.label).toBe(labelFor(start.theme));
+
+      await p.click(".site-knob .theme-toggle");
+
+      expect(await read()).toEqual({
+        theme: other,
+        stored: other,
+        label: labelFor(other),
+      });
+
+      expect(await surfaceColor(p), "the page never repainted").not.toBe(
+        startSurface,
+      );
+
+      await p.click(".site-knob .theme-toggle");
+
+      expect(await read()).toEqual({
+        theme: start.theme,
+        stored: start.theme,
+        label: labelFor(start.theme),
+      });
+    }, 30_000);
+
+    it("a stored dark theme paints from the head stamp, before any module script runs", async () => {
+      if (!browser) throw new Error("no browser (beforeAll failed)");
+      const p = await desktopPage(browser);
+      page = p;
+
+      /* A light system preference, so only the stored choice can make
+         the page dark. */
+      await p.emulateMediaFeatures([
+        { name: "prefers-color-scheme", value: "light" },
+      ]);
+
+      let blocked = 0;
+
+      await isolate(p, "fixture", (req) => {
+        if (
+          req.resourceType() !== "script" ||
+          !req.url().includes("/_astro/")
+        ) {
+          return false;
+        }
+
+        blocked += 1;
+        void req.abort();
+        return true;
+      });
+
+      /* Registered after isolate's clear, so it runs after it. */
+      await p.evaluateOnNewDocument((k: string) => {
+        localStorage.setItem(k, "dark");
+      }, THEME_STORAGE_KEY);
+
+      await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+      expect(blocked, "no module script was blocked").toBeGreaterThan(0);
+
+      expect(
+        await p.evaluate(() => document.documentElement.dataset.theme),
+      ).toBe("dark");
+    }, 30_000);
+
+    describe("keyboard", () => {
+      it("the lightbox opens on Enter, keeps focus inside, and Escape hands it back", async () => {
+        const p = await open();
+        const LINK = "a.lightbox-link[data-lb-original]";
+
+        await p.$eval(LINK, (a) => {
+          a.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.focus(LINK);
+        await p.keyboard.press("Enter");
+        await p.waitForSelector("dialog.lb-dialog[open]");
+
+        expect(await focusIn(p, "dialog.lb-dialog")).toBe(true);
+
+        /* Past every control in the dialog and around again: focus
+           never lands on the page behind it. */
+        const strays: string[] = [];
+
+        for (let i = 0; i < 12; i++) {
+          await p.keyboard.press("Tab");
+
+          const where = await p.evaluate(() => {
+            const a = document.activeElement;
+            const d = document.querySelector("dialog.lb-dialog");
+            if (!a || a === document.body || d?.contains(a)) return "";
+            return `${a.tagName.toLowerCase()}.${a.getAttribute("class") ?? ""}`;
+          });
+
+          if (where) strays.push(where);
+        }
+
+        expect(strays).toEqual([]);
+
+        await p.keyboard.press("Escape");
+
+        await p.waitForFunction(
+          () => !document.querySelector("dialog.lb-dialog[open]"),
+        );
+
+        expect(await focused(p, LINK)).toBe(true);
+      }, 30_000);
+
+      it("the mobile menu opens from the keyboard, Escape closes it, and focus returns to its button", async () => {
+        const p = await openAt(390, 844);
+
+        await p.focus(".menu-toggle");
+        await p.keyboard.press("Enter");
+
+        expect(
+          await p.evaluate(() => ({
+            open:
+              document
+                .getElementById("primary-menu")
+                ?.classList.contains("open") ?? false,
+            expanded: document
+              .querySelector(".menu-toggle")
+              ?.getAttribute("aria-expanded"),
+          })),
+        ).toEqual({ open: true, expanded: "true" });
+
+        /* The first menu link is next in the tab order. */
+        await p.keyboard.press("Tab");
+        expect(await focusIn(p, "#primary-menu")).toBe(true);
+
+        await p.keyboard.press("Escape");
+
+        expect(
+          await p.evaluate(
+            () =>
+              document
+                .getElementById("primary-menu")
+                ?.classList.contains("open") ?? true,
+          ),
+        ).toBe(false);
+
+        expect(await focused(p, ".menu-toggle")).toBe(true);
+        await closePage(p);
+      }, 30_000);
+
+      it("the search flyout opens from the keyboard into its field, submits on Enter, and Escape closes it", async () => {
+        const p = await openAt(1440, 900);
+
+        await p.focus(".navigation-search-icon");
+        await p.keyboard.press("Enter");
+
+        await p.waitForFunction(() =>
+          document
+            .querySelector(".navigation-search-wrap")
+            ?.classList.contains("search-open"),
+        );
+
+        expect(await focused(p, ".site-header .search-field")).toBe(true);
+
+        await p.keyboard.press("Escape");
+
+        expect(
+          await p.$eval(".navigation-search-wrap", (w) =>
+            w.classList.contains("search-open"),
+          ),
+        ).toBe(false);
+
+        expect(await focused(p, ".navigation-search-icon")).toBe(true);
+
+        /* Reopened, typed into and sent, all from the keyboard. */
+        await p.keyboard.press("Enter");
+        await p.keyboard.type("keys");
+
+        await Promise.all([
+          p.waitForNavigation({ waitUntil: "networkidle0" }),
+          p.keyboard.press("Enter"),
+        ]);
+
+        const landed = new URL(p.url());
+        expect(`${landed.pathname}${landed.search}`).toBe("/search/?s=keys");
+        await closePage(p);
+      }, 30_000);
+
+      it("the palette knob opens from the keyboard, its controls take focus, and Escape closes it back onto the knob", async () => {
+        const p = await open();
+
+        await p.focus(".site-knob > summary");
+        await p.keyboard.press("Enter");
+
+        expect(await p.$(".site-knob[open]")).not.toBeNull();
+
+        await p.keyboard.press("Tab");
+        expect(await focusIn(p, ".site-toolbar-body")).toBe(true);
+
+        await p.keyboard.press("Escape");
+
+        expect(await p.$(".site-knob[open]")).toBeNull();
+        expect(await focused(p, ".site-knob > summary")).toBe(true);
+      }, 30_000);
+
+      it("the plate frame's corner box opens the plate modal from the keyboard, focus stays inside, and Escape returns it", async () => {
+        const p = await open();
+        const CORNER = "#components .plate-frame-corner";
+
+        await p.$eval(CORNER, (c) => {
+          c.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.focus(CORNER);
+        await p.keyboard.press("Enter");
+        await p.waitForSelector("dialog[open]");
+
+        expect(
+          await p.$eval("dialog[open]", (d) => d.getAttribute("aria-label")),
+        ).toBe("Plate frame sample");
+
+        expect(await focusIn(p, "dialog[open]")).toBe(true);
+
+        for (let i = 0; i < 6; i++) {
+          await p.keyboard.press("Tab");
+
+          expect(
+            await p.evaluate(() => {
+              const a = document.activeElement;
+              return (
+                !a ||
+                a === document.body ||
+                (document.querySelector("dialog[open]")?.contains(a) ?? false)
+              );
+            }),
+            `Tab ${String(i + 1)} left the modal`,
+          ).toBe(true);
+        }
+
+        await p.keyboard.press("Escape");
+        await p.waitForFunction(() => !document.querySelector("dialog[open]"));
+        expect(await focused(p, CORNER)).toBe(true);
+      }, 30_000);
+    });
+
+    describe("axe in open states", () => {
+      const both = ["light", "dark"] as const;
+
+      async function audit(p: Page, label: string): Promise<void> {
+        for (const theme of both) {
+          await paint(p, theme);
+          const violations = await runAxe(p);
+
+          expect(violations, report(`${theme}, ${label}`, violations)).toEqual(
+            [],
+          );
+        }
+      }
+
+      it("has no WCAG 2.2 AA violations with the mobile menu open", async () => {
+        const p = await openAt(390, 844);
+
+        await p.click(".menu-toggle");
+        await p.waitForSelector("#primary-menu.open");
+        await audit(p, "mobile menu open");
+        await closePage(p);
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the search flyout open", async () => {
+        const p = await openAt(1440, 900);
+
+        await openSearch(p);
+        await audit(p, "search flyout open");
+        await closePage(p);
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the palette panel open", async () => {
+        const p = await open();
+
+        await p.click(".site-knob > summary");
+        await p.waitForSelector(".site-knob[open] .site-toolbar-body");
+        await audit(p, "palette panel open");
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the lightbox open", async () => {
+        const p = await open();
+
+        await p.click("a.lightbox-link[data-lb-original]");
+        await p.waitForSelector("dialog.lb-dialog[open]");
+        await audit(p, "lightbox open");
+      }, 120_000);
+
+      it("has no WCAG 2.2 AA violations with the plate frame's modal open", async () => {
+        const p = await open();
+
+        await p.click("#components .plate-frame-corner");
+        await p.waitForSelector("dialog[open]");
+        await audit(p, "plate modal open");
+      }, 120_000);
+
+      for (const path of [
+        "/",
+        "/privacy/",
+        "/cookies/",
+        "/terms/",
+        "/accessibility/",
+        "/search/?s=sample",
+        "/2026/09/01/sample-published/",
+        "/not-a-real-page/",
+      ]) {
+        it(`has no WCAG 2.2 AA violations at phone width on ${path}, both themes`, async () => {
+          if (!browser) throw new Error("no browser (beforeAll failed)");
+          const p = await phonePage(browser);
+          page = p;
+
+          await isolate(p);
+          await stillGoto(p, path);
+          await audit(p, `phone ${path}`);
+        }, 120_000);
+      }
+    });
+
+    describe("reduced motion", () => {
+      it("the page scrolls instantly under reduced motion and smoothly otherwise", async () => {
+        const p = await open({ animate: true });
+
+        const behavior = (): Promise<string> =>
+          p.evaluate(
+            () => getComputedStyle(document.documentElement).scrollBehavior,
+          );
+
+        expect(await behavior()).toBe("smooth");
+
+        await p.emulateMediaFeatures([
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+
+        expect(await behavior()).toBe("auto");
+      });
+
+      it("the scroll-to-top button has no transition under reduced motion", async () => {
+        const p = await open({ animate: true });
+
+        const durations = (): Promise<string[]> =>
+          p.$eval("#scroll-to-top", (b) =>
+            getComputedStyle(b)
+              .transitionDuration.split(",")
+              .map((d) => d.trim()),
+          );
+
+        /* It moves when motion is allowed, so the reduced read below is
+           a real change, not a button that never animates. */
+        expect((await durations()).some((d) => d !== "0s")).toBe(true);
+
+        await p.emulateMediaFeatures([
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+
+        expect(new Set(await durations())).toEqual(new Set(["0s"]));
+      });
+
+      it("the popout's phone sheet has no entrance animation under reduced motion", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+        const p = await phonePage(browser);
+        page = p;
+
+        await isolate(p);
+
+        await p.emulateMediaFeatures([
+          { name: "prefers-reduced-motion", value: "reduce" },
+        ]);
+
+        await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+        await p.$eval("#demo-popout-1", (t) => {
+          t.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.click("#demo-popout-1");
+        await p.waitForSelector("dialog.popout[open]");
+
+        expect(
+          await p.$eval("dialog.popout", (d) => ({
+            modal: d.matches(":modal"),
+            animation: getComputedStyle(d).animationName,
+          })),
+        ).toEqual({ modal: true, animation: "none" });
+      }, 30_000);
+    });
+
+    describe("forced colors", () => {
+      async function forced(p: Page): Promise<void> {
+        const cdp = await p.createCDPSession();
+
+        await cdp.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "forced-colors", value: "active" }],
+        });
+      }
+
+      /* The ticks are a gradient over the bar, which forced colors may
+         flatten. The documented fallback is the value itself: the fill
+         stays a system Highlight bar sized to the share, with the bar's
+         own border around it, so the amount reads without the ticks.
+         Written against the Meter as it stands. */
+      it("a segmented Meter still reads its amount in forced colors", async () => {
+        const p = await open();
+
+        await forced(p);
+
+        const m = await p.$eval(
+          "#components [role='meter'][aria-label='Sample progress']",
+          (el) => {
+            const fill = el.querySelector(".meter-fill");
+            const cs = getComputedStyle(el);
+
+            return {
+              border: cs.borderTopStyle,
+              borderWidth: parseFloat(cs.borderTopWidth),
+              share: fill
+                ? fill.getBoundingClientRect().width / el.clientWidth
+                : -1,
+              fillColor: fill ? getComputedStyle(fill).backgroundColor : "",
+              barColor: cs.backgroundColor,
+            };
+          },
+        );
+
+        expect(m.border).toBe("solid");
+        expect(m.borderWidth).toBeGreaterThan(0);
+        expect(m.share).toBeGreaterThan(0.29);
+        expect(m.share).toBeLessThan(0.31);
+        expect(m.fillColor).not.toBe(m.barColor);
+      });
+
+      /* Forced colors may drop the corner strokes (patterns.css says
+         so); what must survive is the plate and its corner box, a
+         bordered control a reader can still find and press. */
+      it("the plate frame keeps its plate and a bordered corner box in forced colors", async () => {
+        const p = await open();
+
+        await forced(p);
+
+        const f = await p.$eval("#components .plate-frame", (frame) => {
+          const corner = frame.querySelector(".plate-frame-corner");
+          const plate = frame.querySelector(".plate-frame-plate");
+          const c = corner ? getComputedStyle(corner) : null;
+          const r = corner?.getBoundingClientRect();
+
+          return {
+            plate: (plate?.getBoundingClientRect().width ?? 0) > 0,
+            corner: (r?.width ?? 0) >= 24 && (r?.height ?? 0) >= 24,
+            border: c?.borderTopStyle ?? "",
+            borderWidth: parseFloat(c?.borderTopWidth ?? "0"),
+          };
+        });
+
+        expect(f.plate).toBe(true);
+        expect(f.corner).toBe(true);
+        expect(f.border).toBe("solid");
+        expect(f.borderWidth).toBeGreaterThan(0);
+      });
+
+      it("the keyboard focus ring still draws in forced colors", async () => {
+        const p = await open();
+
+        await forced(p);
+        await p.keyboard.press("Tab");
+
+        const ring = await p.evaluate(() => {
+          const a = document.activeElement;
+          if (!a || a === document.body) return null;
+          const cs = getComputedStyle(a);
+
+          return {
+            visible: a.matches(":focus-visible"),
+            style: cs.outlineStyle,
+            width: parseFloat(cs.outlineWidth),
+          };
+        });
+
+        expect(ring).not.toBeNull();
+        expect(ring?.visible).toBe(true);
+        expect(ring?.style).not.toBe("none");
+        expect(ring?.width).toBeGreaterThan(0);
+      });
+
+      it("the toc's current link stays distinguishable in forced colors", async () => {
+        const p = await openAt(1440, 900);
+
+        await forced(p);
+
+        await p.evaluate(() => {
+          location.hash = "#components";
+        });
+
+        await p.waitForSelector('[data-toc] a[aria-current="true"]');
+
+        const looks = await p.$$eval("[data-toc] .toc-links a", (links) =>
+          links.map((a) => {
+            const cs = getComputedStyle(a);
+
+            return {
+              current: a.getAttribute("aria-current") === "true",
+              mark: `${cs.fontWeight}|${cs.borderLeftColor}|${cs.borderLeftWidth}|${cs.textDecorationLine}`,
+            };
+          }),
+        );
+
+        const current = looks.filter((l) => l.current);
+        const others = looks.filter((l) => !l.current);
+
+        expect(current).toHaveLength(1);
+        expect(others.length).toBeGreaterThan(0);
+
+        for (const o of others) {
+          expect(o.mark).not.toBe(current[0].mark);
+        }
+
+        await closePage(p);
+      });
+    });
+
+    describe("components", () => {
+      it("Pagination is a named nav with the current page marked and prev and next linked", async () => {
+        const p = await open();
+
+        const nav = await p.$eval("#components nav.pagination", (n) => ({
+          label: n.getAttribute("aria-label"),
+          numbers: [...n.querySelectorAll(".page-numbers")]
+            .filter((e) => !e.matches(".prev, .next"))
+            .map((e) => ({
+              text: e.textContent.trim(),
+              link: e.tagName === "A",
+              current: e.getAttribute("aria-current"),
+            })),
+          prev: n.querySelector("a.prev")?.textContent.trim(),
+          next: n.querySelector("a.next")?.textContent.trim(),
+          small: [...n.querySelectorAll("a, span.page-numbers")].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width < 24 || r.height < 24;
+          }).length,
+        }));
+
+        expect(nav).toEqual({
+          label: "Posts pagination",
+          numbers: [
+            { text: "1", link: true, current: null },
+            { text: "2", link: false, current: "page" },
+            { text: "3", link: true, current: null },
+            { text: "4", link: true, current: null },
+          ],
+          prev: "Previous",
+          next: "Next",
+          small: 0,
+        });
+      });
+
+      it("a CategoryCard is one link with its image and its name on a chip", async () => {
+        const p = await open();
+
+        const cards = await p.$$eval("#cards .category-single", (els) =>
+          els.map((a) => {
+            const img = a.querySelector(".category-img");
+            const r = img?.getBoundingClientRect();
+
+            return {
+              tag: a.tagName,
+              href: a.getAttribute("href"),
+              name: a.querySelector(".category-label")?.textContent.trim(),
+              image: img ? getComputedStyle(img).backgroundImage : "none",
+              sized: (r?.width ?? 0) > 0 && (r?.height ?? 0) > 0,
+            };
+          }),
+        );
+
+        expect(cards.map((c) => c.name)).toEqual(["Sample", "Demo"]);
+
+        for (const c of cards) {
+          expect(c.tag).toBe("A");
+          expect(c.href).toBe("#");
+          expect(c.image).toMatch(/^url\(/);
+          expect(c.sized).toBe(true);
+        }
+      });
+
+      it("a Quote is a blockquote with its attribution right-aligned under it", async () => {
+        const p = await open();
+
+        const q = await p.$eval("#components blockquote", (b) => {
+          const foot = b.querySelector("footer.quote-attribution");
+
+          return {
+            text: b.firstChild?.textContent?.trim() ?? "",
+            by: foot?.textContent.trim().replace(/\s+/g, " "),
+            align: foot ? getComputedStyle(foot).textAlign : "",
+          };
+        });
+
+        expect(q).toEqual({
+          text: "A quoted line, with an attribution footer.",
+          by: "~ Demo Author, 2026",
+          align: "right",
+        });
+      });
+
+      it("a numbered Walkthrough is a list of steps, each chip showing its number", async () => {
+        const p = await open();
+
+        const w = await p.$eval("#components ol.walkthrough", (ol) => ({
+          role: ol.getAttribute("role"),
+          marker: getComputedStyle(ol).listStyleType,
+          chips: [...ol.querySelectorAll(":scope > li .step-media")].map(
+            (m) => {
+              const cs = getComputedStyle(m, "::before");
+              return { display: cs.display, width: parseFloat(cs.width) };
+            },
+          ),
+          numbers: [...ol.querySelectorAll(":scope > li")].map((li) =>
+            getComputedStyle(li).counterIncrement.trim(),
+          ),
+        }));
+
+        expect(w.role).toBe("list");
+        expect(w.marker).toBe("none");
+        expect(w.chips).toHaveLength(2);
+
+        for (const c of w.chips) {
+          expect(c.display).not.toBe("none");
+          expect(c.width).toBe(28);
+        }
+
+        expect(w.numbers).toEqual(["walkthrough-step 1", "walkthrough-step 1"]);
+      });
+
+      it("a LinkListWidget heads a list of links with their counts", async () => {
+        const p = await open();
+
+        const widget = await p.$$eval("#components .widget", (els) => {
+          const w = els.find(
+            (e) =>
+              e.querySelector(".widget-title")?.textContent.trim() ===
+              "Sample links",
+          );
+
+          return w
+            ? {
+                heading: w.querySelector(".widget-title")?.tagName,
+                items: [...w.querySelectorAll("li")].map((li) => ({
+                  text: li.textContent.trim().replace(/\s+/g, " "),
+                  link: li.querySelector("a")?.getAttribute("href") ?? null,
+                })),
+              }
+            : null;
+        });
+
+        expect(widget).toEqual({
+          heading: "H2",
+          items: [
+            { text: "Item one (3)", link: "#" },
+            { text: "Item two (1)", link: "#" },
+            { text: "Item three", link: "#" },
+          ],
+        });
+      });
+
+      it("a code block's copy button copies the code and says so", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+
+        await browser.defaultBrowserContext().setPermission(
+          ORIGIN,
+          { permission: { name: "clipboard-read" }, state: "granted" },
+          {
+            permission: { name: "clipboard-write" },
+            state: "granted",
+          },
+        );
+
+        const p = await open();
+        const BTN = ".code-island-bar .code-copy";
+
+        await p.$eval(BTN, (b) => {
+          b.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        const before = await p.$eval(BTN, (b) => b.textContent);
+        await p.click(BTN);
+
+        await p.waitForFunction(
+          (sel: string, was: string) =>
+            document.querySelector(sel)?.textContent !== was,
+          { timeout: 5000 },
+          BTN,
+          before,
+        );
+
+        const got = await p.evaluate(async (sel: string) => {
+          const btn = document.querySelector(sel);
+          const pre = btn?.closest(".code-island-bar")?.nextElementSibling;
+
+          return {
+            label: btn?.textContent,
+            code: pre?.textContent ?? "",
+            clipboard: await navigator.clipboard.readText(),
+          };
+        }, BTN);
+
+        expect(got.label).toBe("COPIED");
+        expect(got.code.length).toBeGreaterThan(0);
+        expect(got.clipboard).toBe(got.code);
+      }, 30_000);
+
+      it("clicking scroll-to-top brings the page back to the top", async () => {
+        const p = await open();
+
+        await p.evaluate(() => {
+          window.scrollTo({ top: 3000, behavior: "instant" });
+        });
+
+        await p.waitForSelector("#scroll-to-top.show");
+        await p.click("#scroll-to-top");
+
+        await p.waitForFunction(() => window.scrollY === 0, {
+          timeout: 5000,
+        });
+
+        expect(await p.evaluate(() => window.scrollY)).toBe(0);
+      }, 30_000);
+    });
   });
 });

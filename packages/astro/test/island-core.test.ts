@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
 import { claim, release } from "../src/scripts/core/island";
-import { el, iconButton } from "../src/scripts/core/dom";
+import { docOf, el, iconButton } from "../src/scripts/core/dom";
 
 describe("island claim", () => {
   it("first claim wins, second is a no-op", () => {
@@ -51,5 +51,15 @@ describe("core dom builders", () => {
     expect(b.className).toBe("lb-arrow icon-box");
     expect(b.getAttribute("aria-label")).toBe("Previous image");
     expect(b.innerHTML).toBe("<svg></svg>");
+  });
+
+  it("docOf resolves a Document to itself and an element to its own document", () => {
+    const other = document.implementation.createHTMLDocument("other");
+    const node = other.createElement("div");
+
+    expect(docOf(document)).toBe(document);
+    expect(docOf(other)).toBe(other);
+    expect(docOf(node)).toBe(other);
+    expect(docOf(document.body)).toBe(document);
   });
 });

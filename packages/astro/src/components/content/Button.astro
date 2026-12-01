@@ -1,11 +1,17 @@
 ---
-interface Props {
+import type { HTMLAttributes } from "astro/types";
+
+/* Any other attribute (data-*, aria-*, id, disabled) passes through to
+   the rendered button or link. */
+type Props = {
   variant?: "plain" | "shaded" | "accent-1" | "accent-2";
   size?: "md" | "lg";
   href?: string;
   type?: "button" | "submit";
   class?: string;
-}
+} & Omit<HTMLAttributes<"button">, "type" | "class">;
+
+const props: Props = Astro.props;
 
 const {
   variant = "plain",
@@ -13,7 +19,8 @@ const {
   href,
   type = "button",
   class: className,
-} = Astro.props;
+  ...rest
+} = props;
 
 const classes = [
   "button",
@@ -22,14 +29,18 @@ const classes = [
   (variant === "accent-1" || variant === "accent-2") && "press-box-accent",
   variant === "accent-1" && "press-box-accent-1",
   variant === "accent-2" && "press-box-accent-2",
-  `button-${size}`,
+  `press-box-${size}`,
 ];
 ---
 
 {href ? (
-  <a class:list={[...classes, className]} href={href}><slot /></a>
+  <a class:list={[...classes, className]} href={href} {...rest}><slot /></a>
 ) : (
-  <button class:list={[...classes, className]} type={type}><slot /></button>
+  <button
+    class:list={[...classes, className]}
+    type={type}
+    {...rest}
+  ><slot /></button>
 )}
 
 <style>
@@ -37,18 +48,6 @@ const classes = [
     display: inline-block;
     font-weight: 700;
     text-align: center;
-  }
-
-  .button-md {
-    padding: 7px 15px;
-    font-size: var(--font-size-sm);
-    text-transform: uppercase;
-  }
-
-  .button-lg {
-    padding: 10px 24px;
-    font-size: var(--font-size-md);
-    letter-spacing: 0.08em;
   }
 
   /* A leading icon sits on the text's baseline with a gap; the svg comes
