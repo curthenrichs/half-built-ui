@@ -10,6 +10,8 @@
     "preview": "astro preview",
     "test:browser": "vitest run --config vitest.browser.config.ts test/browser.test.ts test/html.test.ts test/engines.test.ts test/demo-coverage.test.ts test/a11y-tree.test.ts",
     "test:sr": "playwright test --config sr/playwright.config.ts",
+    "test:sr:diag": "playwright test --config sr/diag.config.ts",
+    "sr:fixtures": "node sr/fixtures/server.ts",
     "check": "astro check"
   },
   "dependencies": {
