@@ -117,7 +117,11 @@ the height, max 740px, from the mockup session), the player, the video,
 and plate frame content each carried their own guess of the window,
 which capped the view on large screens and, at phone width, could open
 content smaller than it was in the page. `buildPlateModal` now measures
-the space at open and on resize and sets it on the dialog; the lightbox
+the space at open and whenever the dialog's size changes (its own
+scrollbar included, which narrows it with no window resize on a
+classic-scrollbar desktop) and sets it on the dialog. Consumers that
+size content in script follow it through one subscription, `onStage`,
+rather than listening to the window themselves. The lightbox
 fills it less its own controls, plate frame content (the video
 included) fills it at its inline shape (shrinking only content larger
 than the window allows, rather than scrolling), and the player keeps its square

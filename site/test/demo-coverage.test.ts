@@ -715,7 +715,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
   /* Owner, 2026-11-29: the enlarged view was capped on large screens,
      and on small ones opening it could shrink the thing. Every plate
      modal sizes against one available space, which plate-modal.ts
-     measures at open: plate frame content (the video included) fills it
+     measures at open and whenever the dialog's size changes: plate frame content (the video included) fills it
      at its own shape, the lightbox fills it less its own controls, and
      the player stays square inside it. Nothing scrolls. Content only
      comes out smaller than it was inline when it was larger than the
@@ -736,14 +736,25 @@ describe.skipIf(!enabled)("demo coverage", () => {
     scrolls: boolean;
   }
 
-  async function windowPage(w: number, h: number, phone: boolean) {
-    if (!browser) throw new Error("no browser (beforeAll failed)");
-
-    const p = phone
-      ? await phonePage(browser, w, h)
-      : await desktopPage(browser, w, h);
+  async function windowPage(
+    w: number,
+    h: number,
+    phone: boolean,
+    on: Browser | undefined = browser,
+  ) {
+    if (!on) throw new Error("no browser (beforeAll failed)");
+    const p = phone ? await phonePage(on, w, h) : await desktopPage(on, w, h);
 
     await p.evaluateOnNewDocument(() => {
+      /* Page errors, ResizeObserver's loop error among them, for any
+         test that asserts there were none. */
+      const w = window as unknown as { pageErrors: string[] };
+      w.pageErrors = [];
+
+      window.addEventListener("error", (e) => {
+        w.pageErrors.push(e.message);
+      });
+
       try {
         localStorage.clear();
 
@@ -760,11 +771,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
     return p;
   }
 
-  async function enlarge(
-    p: Page,
-    opener: string,
-    content: string,
-  ): Promise<Opened> {
+  async function openPlate(p: Page, opener: string): Promise<void> {
     await p.$eval(opener, (el) => {
       el.scrollIntoView({ behavior: "instant", block: "center" });
       (el as HTMLElement).click();
@@ -772,6 +779,14 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
     await p.waitForSelector(".pm-dialog[open]");
     await new Promise((r) => setTimeout(r, 300));
+  }
+
+  async function enlarge(
+    p: Page,
+    opener: string,
+    content: string,
+  ): Promise<Opened> {
+    await openPlate(p, opener);
 
     const opened = await p.evaluate((sel) => {
       const d = document.querySelector(".pm-dialog[open]");
@@ -903,6 +918,129 @@ describe.skipIf(!enabled)("demo coverage", () => {
       expect(Math.abs(player.content.w - player.content.h)).toBeLessThan(1);
     });
   }
+
+  /* A caption longer than one line makes the lightbox dialog scroll a
+     little. On a classic-scrollbar desktop that scrollbar narrows the
+     dialog with no window resize; the space was once measured only at
+     open and on resize, so the viewbox kept the wider width and sat off
+     center in its plate (25px from the left rule, 10px from the right,
+     at 1440x900). Headless Chrome hides scrollbars by default, so these
+     run in a browser that keeps them. */
+  describe("with real scrollbars", () => {
+    let withBars: Browser | undefined;
+
+    beforeAll(async () => {
+      withBars = await launchChrome({ scrollbars: true });
+    }, 90_000);
+
+    afterAll(async () => {
+      await withBars?.close();
+    });
+
+    const LONG =
+      'a.lightbox-link[aria-label^="View full-size image: A caption longer"]';
+
+    /* The open lightbox, read in the page. */
+    const lightbox = (p: Page) =>
+      p.evaluate(() => {
+        const d = document.querySelector(".pm-dialog[open]");
+        const plate = d?.querySelector(".pm-plate");
+        const zone = d?.querySelector(".pm-zone");
+        const vb = d?.querySelector(".lb-viewbox");
+        const img = d?.querySelector<HTMLElement>(".lb-img");
+
+        if (!(d instanceof HTMLElement) || !plate || !zone || !vb || !img) {
+          return null;
+        }
+
+        const px = (v: string) => Number.parseFloat(v) || 0;
+        const ds = getComputedStyle(d);
+        const zs = getComputedStyle(zone);
+        const pr = plate.getBoundingClientRect();
+        const vr = vb.getBoundingClientRect();
+
+        return {
+          scrollbar: d.offsetWidth - d.clientWidth,
+          insetLeft: vr.left - pr.left,
+          insetRight: pr.right - vr.right,
+          sideScroll: d.scrollWidth > d.clientWidth + 1,
+          plateW: px(d.style.getPropertyValue("--pm-plate-w")),
+          room:
+            d.clientWidth -
+            px(ds.paddingLeft) -
+            px(ds.paddingRight) -
+            px(zs.paddingLeft) -
+            px(zs.paddingRight),
+          boxH: vb.getBoundingClientRect().height,
+          imgW: px(img.style.width),
+          errors: (window as unknown as { pageErrors: string[] }).pageErrors,
+        };
+      });
+
+    for (const [w, h] of [
+      [1440, 900],
+      [1024, 768],
+    ] as const) {
+      it(`at ${String(w)}x${String(h)} a long caption's scrollbar keeps the viewbox centered in its plate`, async () => {
+        const p = await windowPage(w, h, false, withBars);
+        await openPlate(p, LONG);
+        const lb = await lightbox(p);
+        await p.close();
+        if (!lb) throw new Error("the lightbox did not open");
+
+        // Real scrollbars, or this proves nothing: fail loudly.
+        expect(lb.scrollbar).toBeGreaterThan(0);
+        expect(Math.abs(lb.insetLeft - lb.insetRight)).toBeLessThanOrEqual(1);
+        expect(lb.sideScroll).toBe(false);
+
+        expect(lb.errors.filter((m) => m.includes("ResizeObserver"))).toEqual(
+          [],
+        );
+      });
+    }
+
+    it("stepping between long and short captions keeps the space true to the dialog", async () => {
+      const p = await windowPage(1440, 900, false, withBars);
+      const first = ".gallery-plates a.lightbox-link";
+
+      /* A gallery plate wraps its content, so its insets cannot show a
+         stale width; the measured plate width against the dialog's live
+         room can. */
+      await p.$eval(
+        first,
+        (a, long) => {
+          (a as HTMLElement).dataset.lbCaption =
+            document.querySelector<HTMLElement>(long)?.dataset.lbCaption ?? "";
+        },
+        LONG,
+      );
+
+      await openPlate(p, first);
+      const long = await lightbox(p);
+      await p.keyboard.press("ArrowRight");
+      await new Promise((r) => setTimeout(r, 300));
+      const short = await lightbox(p);
+      await p.close();
+      if (!long || !short) throw new Error("the lightbox did not open");
+
+      expect(long.scrollbar).toBeGreaterThan(0);
+      expect(Math.abs(long.plateW - long.room)).toBeLessThanOrEqual(1);
+      expect(short.scrollbar).toBe(0);
+      expect(Math.abs(short.plateW - short.room)).toBeLessThanOrEqual(1);
+    });
+
+    it("in a 1440x200 window the gallery viewbox keeps a usable box", async () => {
+      const p = await windowPage(1440, 200, false, withBars);
+      await openPlate(p, ".gallery-plates a.lightbox-link");
+      const lb = await lightbox(p);
+      await p.close();
+      if (!lb) throw new Error("the lightbox did not open");
+
+      // The floor (--lb-min-box), on the viewbox's border box as its other sizes are.
+      expect(lb.boxH).toBeGreaterThanOrEqual(120);
+      expect(lb.imgW).toBeGreaterThan(4);
+    });
+  });
 
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
