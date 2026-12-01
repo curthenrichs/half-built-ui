@@ -23,17 +23,17 @@ function files(dir: string): string[] {
 /* Each open CodeBlock, named by the filename it carries or else the
    lang of its Code. */
 function openBlocks(source: string): string[] {
-  return [...source.matchAll(/<CodeBlock\b([^>]*)>([\s\S]*?)<\/CodeBlock>/g)].map(
-    (m) => {
-      const filename = /filename="([^"]+)"/.exec(m[1]);
+  return [
+    ...source.matchAll(/<CodeBlock\b([^>]*)>([\s\S]*?)<\/CodeBlock>/g),
+  ].map((m) => {
+    const filename = /filename="([^"]+)"/.exec(m[1]);
 
-      if (filename) return filename[1];
+    if (filename) return filename[1];
 
-      const lang = /lang="([^"]+)"/.exec(m[2]);
+    const lang = /lang="([^"]+)"/.exec(m[2]);
 
-      return lang ? lang[1] : "unknown";
-    },
-  );
+    return lang ? lang[1] : "unknown";
+  });
 }
 
 describe("show code", () => {

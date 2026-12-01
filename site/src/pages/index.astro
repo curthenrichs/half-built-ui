@@ -571,14 +571,7 @@ const npmPackages = [
               page, since this site has no search index.
             </p>
             <div class="demo-title-slot-sample">
-              <CodeBlock>
-                <Code
-                  code={titleSlotSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
+              <ShowCode code={titleSlotSample} lang="astro" />
             </div>
           </div>
 
@@ -863,14 +856,7 @@ const npmPackages = [
                 >Open the path player</Button
               >
             </p>
-            <CodeBlock>
-              <Code
-                code={pathPlayerSample}
-                lang="astro"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
+            <ShowCode code={pathPlayerSample} lang="astro" />
           </div>
 
           <div class="prose">
@@ -900,14 +886,7 @@ const npmPackages = [
             />
           </PlateFrame>
           <div class="prose">
-            <CodeBlock>
-              <Code
-                code={plateFrameSample}
-                lang="astro"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
+            <ShowCode code={plateFrameSample} lang="astro" />
           </div>
 
           <div class="prose">
@@ -953,14 +932,7 @@ const npmPackages = [
                 cookiesHref="/cookies/"
               />
             </Gallery>
-            <CodeBlock>
-              <Code
-                code={youTubeSample}
-                lang="astro"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
+            <ShowCode code={youTubeSample} lang="astro" />
           </div>
 
           <div class="prose">
@@ -1206,15 +1178,8 @@ const npmPackages = [
                 disabled
               />
             </div>
-            <p>Without the component, the same classes go on plain markup:</p>
-            <CodeBlock>
-              <Code
-                code={fieldMarkupSample}
-                lang="html"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
+            <p>Without the component, the same classes go on plain markup.</p>
+            <ShowCode code={fieldMarkupSample} lang="html" />
           </div>
 
           <div class="prose">
@@ -1342,22 +1307,16 @@ const npmPackages = [
               </table>
             </section>
             <div class="demo-popout-sample">
-              <CodeBlock>
-                <Code
-                  code={popoutLayoutSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-              <CodeBlock>
-                <Code
-                  code={popoutMarkupSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
+              <ShowCode
+                code={popoutLayoutSample}
+                lang="astro"
+                label="Show layout code"
+              />
+              <ShowCode
+                code={popoutMarkupSample}
+                lang="astro"
+                label="Show component code"
+              />
             </div>
           </div>
 
