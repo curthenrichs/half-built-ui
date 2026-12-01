@@ -954,7 +954,7 @@ license; see `ICONS-LICENSE`. Templates render one through
 
 | Prop | Type | Default | What it does |
 |---|---|---|---|
-| `name` | `IconName` | required | A registry key: `x`, `play`, `sparkles`, `pause`, `rotate-ccw`, `chevron-left`, `chevron-right`, `chevron-up`, `arrow-left`, `arrow-right`, `sun`, `moon`, `search`, `clock`, `user`, `calendar`, `circle`, `maximize-2`. |
+| `name` | `IconName` | required | A registry key: `x`, `play`, `sparkles`, `pause`, `rotate-ccw`, `chevron-left`, `arrow-left`, `arrow-right`, `chevron-right`, `chevron-up`, `sun`, `moon`, `search`, `clock`, `user`, `calendar`, `circle`, `maximize-2`. |
 | `size` | `number \| string` | `"1em"` | A CSS length or pixel count. `1em` tracks the parent's font size. |
 | `strokeWidth` | `number` | `2.5` | The stroke width. |
 | `class` | `string` | none | Lands on the svg. |
@@ -1769,8 +1769,9 @@ included, and are not covered by semver. They are
 (`buildPlateModal`, `PlateModalRefs`, `measureStage`, and `Stage`). Two parts of `scripts/core/`
 are public because the components' props need them:
 `scripts/core/badges.ts` (`Badge`, `GENAI_BADGE`, `DEMO_BADGE`,
-`GUEST_BADGE`) and, from `scripts/core/icons.ts`, the `IconName` type
-and the `ICON_*` strings.
+`GUEST_BADGE`) and, from `scripts/core/icons.ts`, the `IconName` type,
+the `ICON_*` strings, and `ICON_NAMES`, every registry key in order for
+a site that shows the whole set.
 
 ### Inline styles and html-validate
 

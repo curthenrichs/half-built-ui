@@ -77,6 +77,10 @@ const GLYPHS = {
 
 export type IconName = keyof typeof GLYPHS;
 
+/* Every registry key, in registry order: for a site that shows the
+   whole set, like the reference site's Icons grid. */
+export const ICON_NAMES = Object.keys(GLYPHS) as readonly IconName[];
+
 export interface IconOptions {
   /* A CSS length, or a pixel count. The default tracks the parent's
      font size. */
