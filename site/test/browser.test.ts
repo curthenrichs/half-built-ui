@@ -35,6 +35,7 @@ import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
 import { PALETTE_STORAGE_KEY } from "../src/lib/palette-key";
 import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
 import { ECOSYSTEM_CACHE_KEY } from "@half-built/astro/scripts/ecosystem.ts";
+import { ICON_NAMES } from "@half-built/astro/scripts/core/icons.ts";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
@@ -6725,6 +6726,36 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(got.code.length).toBeGreaterThan(0);
         expect(copied).toBe(got.code);
         expect(copied).not.toBe(got.install);
+      }, 30_000);
+
+      it("the Icons grid draws every registry glyph and follows the theme", async () => {
+        const p = await open();
+
+        const drawn = await p.$$eval(
+          "ul.demo-card-grid-icons > li[data-icon]",
+          (items) =>
+            items
+              .filter((li) => li.querySelector("svg"))
+              .map((li) => li.getAttribute("data-icon")),
+        );
+
+        expect(drawn).toEqual([...ICON_NAMES]);
+
+        const ink = (): Promise<string> =>
+          p.$eval(
+            "ul.demo-card-grid-icons svg",
+            (svg) => getComputedStyle(svg).color,
+          );
+
+        const before = await ink();
+
+        await p.evaluate(() => {
+          [...document.querySelectorAll<HTMLElement>(".theme-toggle")]
+            .find((t) => t.offsetParent !== null)
+            ?.click();
+        });
+
+        expect(await ink()).not.toBe(before);
       }, 30_000);
 
       it("clicking scroll-to-top brings the page back to the top", async () => {

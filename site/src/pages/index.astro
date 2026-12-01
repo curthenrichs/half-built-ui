@@ -14,6 +14,7 @@ import PostCard from "@half-built/astro/components/PostCard.astro";
 import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
 import Pagination from "@half-built/astro/components/Pagination.astro";
 import Icon from "@half-built/astro/components/Icon.astro";
+import { ICON_NAMES } from "@half-built/astro/scripts/core/icons.ts";
 import YouTubeEmbed from "@half-built/astro/content/YouTubeEmbed.astro";
 import {
   GENAI_BADGE,
@@ -408,6 +409,8 @@ import Popout from "@half-built/astro/components/Popout.astro";
   A note can contain a <a href="https://www.npmjs.com/package/@half-built/astro">link</a> and
   <code>inline code</code>.
 </Popout>`;
+
+const iconSample = `<Icon name="search" size={14} />`;
 
 const titleSlotSample = `---
 import Masthead from "@half-built/astro/components/Masthead.astro";
@@ -1579,6 +1582,35 @@ const npmPackages = [
             </ul>
           </div>
 
+          <h3 id="icons">Icons</h3>
+          <div class="prose">
+            <p>
+              Every icon in the package is a Lucide glyph
+              (<a href="https://lucide.dev">lucide.dev</a>), used under the ISC
+              license. The attribution ships in <code>ICONS-LICENSE</code>. Icon
+              draws a glyph by its Lucide name. Each glyph is sized in em and
+              takes the color of the text around it, so it follows the theme and
+              the palette.
+            </p>
+            <p>
+              Play is the one filled glyph. A stroke-only triangle reads as a
+              hollow arrow, not a play control.
+            </p>
+            <p>
+              A new glyph goes into <code>scripts/core/icons.ts</code> under its
+              Lucide name. Components never inline their own SVG.
+            </p>
+          </div>
+          <ul class="demo-card-grid demo-card-grid-icons" aria-label="Icons">
+            {ICON_NAMES.map((name) => <li class="rule-box" data-icon={name}>
+              <Icon name={name} size={24} />
+              <code class="micro-label">{name}</code>
+            </li>)}
+          </ul>
+          <div class="prose">
+            <ShowCode code={iconSample} lang="astro" />
+          </div>
+
           <h3>Prose specimen</h3>
           <div class="prose">
             <p>
@@ -2013,6 +2045,21 @@ const npmPackages = [
   .demo-img-loading-figure figcaption {
     margin-top: 5px;
     text-align: center;
+  }
+
+  /* The Icons grid: the card grid at tile size, one glyph and its name
+     per ruled box. */
+  .demo-card-grid-icons {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    padding: 0;
+    list-style: none;
+  }
+
+  .demo-card-grid-icons > li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
   }
 
   .demo-card-grid-narrow {
