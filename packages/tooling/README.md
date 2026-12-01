@@ -266,9 +266,14 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
   so a failed run never leaks a process holding the port.
 - `stopPreview(server)`: kills the server and, on POSIX, its whole
   detached process group; safe to call on a server that never started.
-- `launchChrome()`: launches headless Chrome with a stated desktop
+- `launchChrome(opts?)`: launches headless Chrome with a stated desktop
   pointer (`hover`, fine `pointer`) so hover-gated code does not
   silently decline to mount on a CI runner with no input devices.
+  `{ scrollbars: true }` keeps the real scrollbars headless Chrome
+  hides by default, for a test of a layout that breaks only when a
+  scrollbar takes width. Assert the scrollbar's width is above 0 in
+  such a test, so a runner with overlay scrollbars fails it loudly
+  instead of passing it.
 - `desktopPage(browser, width?, height?)`: opens a desktop-viewport
   page.
 - `phonePage(browser, width?, height?)`: opens a touch, phone-viewport

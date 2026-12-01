@@ -169,8 +169,14 @@ export function stopPreview(server: ChildProcess | undefined): void {
    is SwiftShader on a couple of vCPUs; a canvas- or WebGL-driven
    consumer should account for that fallback path the way a canvas- or
    WebGL-heavy feature must, or a timeout there usually means the
-   lighter path stopped engaging, not that the assertion is slow. */
-export async function launchChrome(): Promise<Browser> {
+   lighter path stopped engaging, not that the assertion is slow.
+   scrollbars: true keeps real scrollbars. Puppeteer's headless defaults
+   hide them, so a layout that only breaks when a scrollbar takes width
+   (a modal's own scrollbar on a classic-scrollbar desktop) cannot fail
+   without it. Off by default, so every other suite measures as before. */
+export async function launchChrome(
+  opts: { scrollbars?: boolean } = {},
+): Promise<Browser> {
   /* puppeteer-core is neither a dependency nor a declared peer of this
      package (a declared peer made clean installs fail to resolve): a
      consumer who runs the browser suites without installing it hits a
@@ -205,6 +211,7 @@ export async function launchChrome(): Promise<Browser> {
   return puppeteer.launch({
     executablePath: findChrome(),
     headless: true,
+    ...(opts.scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}),
     args: [
       /* A desktop pointer, stated at launch. Headless Chrome on a CI
          runner with no input devices reports (hover: none) and
