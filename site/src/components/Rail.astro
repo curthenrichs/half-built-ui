@@ -57,14 +57,19 @@ import { SECTION_TOC } from "../data/sections";
         </div>
         <ul
           data-palette-readouts
-          class="site-toolbar-readouts"
+          class="site-toolbar-readouts list-plain"
+          role="list"
           aria-live="polite"
         ></ul>
         <details class="site-toolbar-more">
           <summary class="summary-plain demo-quiet-summary">
             Show details
           </summary>
-          <ul data-palette-detail class="site-toolbar-readouts"></ul>
+          <ul
+            data-palette-detail
+            class="site-toolbar-readouts list-plain"
+            role="list"
+          ></ul>
         </details>
         <p class="site-toolbar-caption" id="palette-presets-label">Presets</p>
         <div

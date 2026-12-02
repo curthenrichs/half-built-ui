@@ -13,7 +13,7 @@ const { title, items, headingLevel = 2, class: className } = Astro.props;
 ---
 
 <Widget title={title} headingLevel={headingLevel} class={className}>
-  <ul>
+  <ul class="list-plain" role="list">
     {items.map((i) => <li>
       <a href={i.href}>{i.label}</a>{i.count !== undefined && ` (${i.count})`}
     </li>)}

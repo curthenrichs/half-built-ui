@@ -89,8 +89,7 @@
      own token. The token name inside keeps the code pattern's relative
      size, so it scales with its line. */
   .type-scale {
-    list-style: none;
-    padding: 0;
+    margin: 0 0 15px 15px;
   }
 
   .type-scale li {
@@ -337,9 +336,6 @@
   }
 
   .site-toolbar-readouts {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;

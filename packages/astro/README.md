@@ -420,7 +420,8 @@ block that pins the cluster.
 | `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | The heading's level. |
 | `class` | `string` | none | Extra class. |
 
-The default slot is the body.
+The default slot is the body. A list in it keeps its markers unless it
+wears `.list-plain` (with `role="list"`).
 
 `components/LinkListWidget.astro` is a `Widget` holding a list of
 links, each with an optional count after it ("Robots (12)"). It takes

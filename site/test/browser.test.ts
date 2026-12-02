@@ -6605,6 +6605,37 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(w.numbers).toEqual(["walkthrough-step 1", "walkthrough-step 1"]);
       });
 
+      /* Safari with VoiceOver stops announcing a list as one once its
+         markers are gone, unless it sits in a nav; role="list" restores
+         it. The Patterns specimen sits in .prose, whose own list rules
+         must leave it alone. */
+      it("every list without markers is a .list-plain, with role list outside a nav", async () => {
+        const p = await open();
+
+        const bare = await p.$$eval("ul, ol", (lists) =>
+          lists
+            .filter((l) => getComputedStyle(l).listStyleType === "none")
+            .filter(
+              (l) =>
+                !l.classList.contains("list-plain") ||
+                (!l.closest("nav") && l.getAttribute("role") !== "list"),
+            )
+            .map((l) => l.outerHTML.slice(0, 80)),
+        );
+
+        expect(bare).toEqual([]);
+
+        const specimen = await p.$eval(
+          'section[aria-label="Patterns"] .list-plain',
+          (l) => {
+            const cs = getComputedStyle(l);
+            return [cs.listStyleType, cs.margin, cs.padding];
+          },
+        );
+
+        expect(specimen).toEqual(["none", "0px", "0px"]);
+      });
+
       it("a LinkListWidget heads a list of links with their counts", async () => {
         const p = await open();
 

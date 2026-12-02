@@ -319,6 +319,17 @@
     display: none;
   }
 
+  /* List plain: a <ul> or <ol> without markers, indent or margin, for a
+     list that lays out its own items (header links, card meta, a grid of
+     tiles). Safari with VoiceOver stops announcing a list that has lost
+     its markers, so the element also carries role="list"; inside a nav
+     Safari keeps it. prose.css leaves these lists alone. */
+  .list-plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
   /* Wrap anywhere: a long unbroken word (an author handle, a URL, a
      big number) breaks at the box's edge instead of widening it, and
      can shrink a flex item below its length. word-break: break-word is

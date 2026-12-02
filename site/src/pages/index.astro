@@ -569,7 +569,7 @@ const npmPackages = [
                 transformers={[codeVars]}
               />
             </CodeBlock>
-            <ul class="demo-npm-links">
+            <ul class="demo-npm-links list-plain" role="list">
               {npmPackages.map((pkg) => <li>
                 <a href={pkg.href}><code>{pkg.name}</code></a>
               </li>)}
@@ -607,7 +607,7 @@ const npmPackages = [
               The fluid type sizes. Each line is set at its own size and shows
               the token name.
             </p>
-            <ul class="type-scale">
+            <ul class="type-scale list-plain" role="list">
               {typeScale.map((s) => <li data-size={s} class={`type-scale-${s}`}>
                 <code>--font-size-{s}</code> Sample text
               </li>)}
@@ -633,7 +633,10 @@ const npmPackages = [
               Lucide name. Components never inline their own SVG.
             </p>
           </div>
-          <ul class="demo-card-grid demo-card-grid-icons">
+          <ul
+            class="demo-card-grid demo-card-grid-icons list-plain"
+            role="list"
+          >
             {ICON_NAMES.map((name) => <li class="rule-box" data-icon={name}>
               <Icon name={name} size={24} />
               <code class="micro-label">{name}</code>
@@ -945,6 +948,22 @@ const npmPackages = [
                       A disclosure summary without the browser's marker, for one
                       that draws its own. Used for the inline Toc, the footer's
                       collapsible groups, and the palette knob.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <ul class="list-plain" role="list">
+                        <li>One</li>
+                        <li>Two</li>
+                      </ul>
+                    </td>
+                    <td><code>.list-plain</code></td>
+                    <td>
+                      A list without markers, indent, or margin, for one that
+                      lays out its own items. It also takes
+                      <code>role="list"</code>, so VoiceOver in Safari still
+                      announces it as a list. Used for the header and footer
+                      links, the Toc, card details, and Walkthrough.
                     </td>
                   </tr>
                   <tr>
@@ -2090,9 +2109,7 @@ const npmPackages = [
   }
 
   .demo-npm-links {
-    list-style: none;
     margin: 0 0 1.5em;
-    padding: 0;
     display: flex;
     flex-wrap: wrap;
     gap: 15px;
@@ -2131,8 +2148,6 @@ const npmPackages = [
       auto-fill,
       minmax(min(160px, calc(50% - var(--demo-card-gap) / 2)), 1fr)
     );
-    padding: 0;
-    list-style: none;
   }
 
   .demo-card-grid-icons > li {

@@ -215,6 +215,12 @@ in scoped styles.
 - `.summary-plain`: a `<summary>` without the browser's disclosure
   marker, for one that draws its own (the inline `Toc`, `Footer`'s
   collapsible groups).
+- `.list-plain`: a `<ul>` or `<ol>` without markers, indent, or margin,
+  for a list that lays out its own items (`SiteHeader`, `Footer`, `Toc`,
+  `PostCard`, `LinkListWidget`, `Walkthrough`). Add `role="list"` too:
+  Safari with VoiceOver stops announcing a list that has no markers,
+  except inside a `<nav>`. Inside `.prose` the prose list rules leave it
+  alone.
 - `.wrap-anywhere`: a long unbroken word (a handle, a URL, a big
   number) breaks at the box's edge instead of widening it, with the
   fallback the oldest supported WebKit needs (`AuthorBox`, `PostCard`'s

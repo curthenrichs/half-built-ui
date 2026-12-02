@@ -39,10 +39,10 @@ const {
       >
         {label}
       </p>
-      <ul class="toc-links">
+      <ul class="toc-links list-plain">
         {items.map((item) => <li>
           <a href={`#${item.id}`}>{item.text}</a>
-          {item.children.length > 0 && <ul>
+          {item.children.length > 0 && <ul class="list-plain">
             {item.children.map((child) => <li>
               <a href={`#${child.id}`}>{child.text}</a>
             </li>)}
@@ -57,10 +57,10 @@ const {
           {label} ({items.length})
         </summary>
         <div class="toc-inline-body">
-          <ul class="toc-links">
+          <ul class="toc-links list-plain">
             {items.map((item) => <li>
               <a href={`#${item.id}`}>{item.text}</a>
-              {item.children.length > 0 && <ul>
+              {item.children.length > 0 && <ul class="list-plain">
                 {item.children.map((child) => <li>
                   <a href={`#${child.id}`}>{child.text}</a>
                 </li>)}

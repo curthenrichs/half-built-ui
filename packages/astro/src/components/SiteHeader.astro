@@ -53,7 +53,8 @@ const isCurrent = (href: string) =>
           <div class="social-icons">
             {/* Tips drop below and pin to the icon's right edge (scripts/link-tip.ts). */}
             <ul
-              class="social-links"
+              class="social-links list-plain"
+              role="list"
               data-tip-place="below"
               data-tip-align="end"
             >
@@ -108,7 +109,7 @@ const isCurrent = (href: string) =>
                     <span class="screen-reader-text">Menu</span>
                   </button>
                   <div class="menu-container">
-                    <ul id="primary-menu" class="menu">
+                    <ul id="primary-menu" class="menu list-plain">
                       {nav.map((item) => <li
                         class={`menu-item${isCurrent(item.href) ? " current-menu-item" : ""}`}
                       >
@@ -234,9 +235,6 @@ const isCurrent = (href: string) =>
   /* No background on the list itself: the header's top rule must stay
      visible in the gaps between the boxed icons. */
   ul.social-links {
-    margin: 0;
-    padding: 0;
-    list-style: none;
     display: flex;
     gap: 10px;
   }
@@ -308,9 +306,6 @@ const isCurrent = (href: string) =>
   }
 
   .main-navigation .menu {
-    list-style: none;
-    padding: 0;
-    margin: 0;
     display: flex;
     gap: 10px;
     flex-wrap: wrap;

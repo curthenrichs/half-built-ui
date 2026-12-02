@@ -43,9 +43,10 @@
    were retired): outside-positioned markers with wrapped lines aligned
    under the text. Disc (not square) at the top level, 15px
    rhythm. Nested alpha/roman numbering is a kept editorial enhancement
-   (live has no nested-list override at all). */
-  .prose ul,
-  .prose ol {
+   (live has no nested-list override at all). A .list-plain list keeps
+   the pattern's reset; :where() adds no specificity. */
+  .prose ul:where(:not(.list-plain)),
+  .prose ol:where(:not(.list-plain)) {
     margin: 0 0 15px 15px;
     padding-left: 1.2em;
     list-style-position: outside;
@@ -54,27 +55,27 @@
   /* Longhand on purpose: the list-style shorthand would also reset
    list-style-position (owner bug report 2026-07-28; carryovers test pins
    this). */
-  .prose ul {
+  .prose ul:where(:not(.list-plain)) {
     list-style-type: disc;
   }
 
-  .prose ul ul {
+  .prose ul ul:where(:not(.list-plain)) {
     list-style-type: circle;
   }
 
-  .prose ul ul ul {
+  .prose ul ul ul:where(:not(.list-plain)) {
     list-style-type: square;
   }
 
-  .prose ol {
+  .prose ol:where(:not(.list-plain)) {
     list-style-type: decimal;
   }
 
-  .prose ol ol {
+  .prose ol ol:where(:not(.list-plain)) {
     list-style-type: lower-alpha;
   }
 
-  .prose ol ol ol {
+  .prose ol ol ol:where(:not(.list-plain)) {
     list-style-type: lower-roman;
   }
 
@@ -82,8 +83,8 @@
     padding: 5px 0;
   }
 
-  .prose li > ul,
-  .prose li > ol {
+  .prose li > ul:where(:not(.list-plain)),
+  .prose li > ol:where(:not(.list-plain)) {
     margin: 4px 0 0 15px;
   }
 

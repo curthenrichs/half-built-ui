@@ -185,8 +185,10 @@ npx prettier --write . && npx eslint --fix . && npx stylelint --fix "src/**/*.{c
 `@half-built/tooling/htmlvalidate` is the house html-validate config:
 `html-validate:recommended`, a `no-inline-style` allowlist, relaxed
 `valid-id`, and `void-style`, `no-trailing-whitespace`,
-`prefer-button`, and `long-title` off. It needs the optional
-`html-validate` peer.
+`prefer-button`, and `long-title` off. Its `elements` entry lets a
+`<ul>` or `<ol>` carry `role="list"`, which `.list-plain` in
+`@half-built/css` needs; every other redundant role still fails. It
+needs the optional `html-validate` peer.
 
 ### Keep a local copy
 
@@ -207,7 +209,7 @@ Re-sync the copy at every pin bump of `@half-built/tooling` or
 `@half-built/astro`: copy it again, then re-apply any local changes.
 A release that adds a component writing a new inline property adds the
 property here, and a stale copy fails validation on the package's own
-markup. Your own additions go in your copy only; keep them in a short
+markup; so does a copy without the `elements` entry. Your own additions go in your copy only; keep them in a short
 list so the re-sync is easy.
 
 ### The inline-style allowlist
