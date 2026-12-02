@@ -28,7 +28,13 @@ import {
   SAVED_LINE,
   VARIANTS,
 } from "./fixtures/variants.ts";
-import { nextUntil, saveSpokenLog, waitHeard } from "./phrases";
+import {
+  frontmostApp,
+  nextUntil,
+  pressAndHear,
+  saveSpokenLog,
+  type PressHeard,
+} from "./phrases";
 
 const envNumber = (name: string, fallback: number): number => {
   const n = Number(process.env[name]);
@@ -58,11 +64,9 @@ interface Row {
   probe: (page: Page) => Promise<string>;
 }
 
-interface Press {
+interface Press extends PressHeard {
   press: number;
   wrote: boolean;
-  heard: boolean;
-  ms: number | null;
 }
 
 interface Trial {
@@ -131,6 +135,26 @@ const ROWS: Row[] = [
   })),
 ];
 
+async function onePress(
+  row: Row,
+  page: Page,
+  sr: ScreenReaderPlaywright,
+  press: number,
+): Promise<Press> {
+  const before = await row.probe(page);
+  const result = await pressAndHear(sr, [row.line], HEAR_MS);
+
+  const wrote = await expect
+    .poll(() => row.probe(page), { timeout: 2000 })
+    .not.toBe(before)
+    .then(
+      () => true,
+      () => false,
+    );
+
+  return { press, wrote, ...result };
+}
+
 async function runTrial(
   row: Row,
   page: Page,
@@ -143,38 +167,17 @@ async function runTrial(
     await row.open(page, sr);
 
     for (let press = 1; press <= row.presses; press++) {
-      const before = await row.probe(page);
-      const since = (await sr.spokenPhraseLog()).length;
-      const start = Date.now();
-
-      await sr.act();
-
-      const wrote = await expect
-        .poll(() => row.probe(page), { timeout: 2000 })
-        .not.toBe(before)
-        .then(
-          () => true,
-          () => false,
-        );
-
-      const heard = await waitHeard(sr, [row.line], {
-        since,
-        timeoutMs: HEAR_MS,
-      });
-
-      presses.push({
-        press,
-        wrote,
-        heard,
-        ms: heard ? Date.now() - start : null,
-      });
-
+      presses.push(await onePress(row, page, sr, press));
       await sleep(GAP_MS);
     }
 
     return { trial, presses };
   } catch (err) {
-    return { trial, presses, error: String(err) };
+    return {
+      trial,
+      presses,
+      error: `${String(err)} [front: ${await frontmostApp()}]`,
+    };
   }
 }
 
@@ -186,7 +189,7 @@ function summarize(row: Row, trials: Trial[]): string {
       t.presses.filter((p) => p.press === press),
     );
 
-    const wrote = ps.filter((p) => p.wrote);
+    const wrote = ps.filter((p) => p.wrote && p.armed);
     const heard = wrote.filter((p) => p.heard);
 
     const ms = heard.map((p) => p.ms ?? 0).sort((a, b) => a - b);

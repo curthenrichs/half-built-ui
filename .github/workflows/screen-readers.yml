@@ -70,6 +70,17 @@ jobs:
           npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }} ||
             npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }}
       - run: npx --yes @guidepup/setup@0.29.3 install ${{ matrix.reader }}
+      # macOS opens a Quick Note from the bottom-right hot corner, and it
+      # took VoiceOver's focus in the banner flow (2026-12-02).
+      - name: Turn hot corners off
+        if: matrix.reader == 'voiceover'
+        run: |
+          for c in tl tr bl br; do
+            defaults write com.apple.dock "wvous-$c-corner" -int 1
+            defaults write com.apple.dock "wvous-$c-modifier" -int 0
+          done
+          killall Dock
+          sleep 5
       # Playwright retries a failed flow once (site/sr/playwright.config.ts).
       - run: npm run test:sr --workspace site -- --project ${{ matrix.reader }}
       - uses: actions/upload-artifact@v4

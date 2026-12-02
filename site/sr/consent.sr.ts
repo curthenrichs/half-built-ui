@@ -9,7 +9,7 @@
    empty and the banner asks. */
 import { screenReaderTest as test } from "@guidepup/playwright";
 import { expect } from "@playwright/test";
-import { heard, nextUntil, saveSpokenLog, says } from "./phrases";
+import { expectHeardOnPress, nextUntil, saveSpokenLog, says } from "./phrases";
 
 test.afterEach(async ({ screenReader }, testInfo) => {
   await saveSpokenLog(screenReader, testInfo);
@@ -38,9 +38,8 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
   await expect(page.locator("[data-consent-banner]")).toBeFocused();
 
   await nextUntil(screenReader, ["all cookies", "button"]);
-  await screenReader.act();
+  await expectHeardOnPress(screenReader, ["youve allowed all cookies"]);
   await expect(page.locator("[data-consent-done]")).toBeVisible();
-  await heard(screenReader, ["youve allowed all cookies"]);
 
   await nextUntil(screenReader, ["hide cookie message"]);
   await screenReader.act();
@@ -60,10 +59,8 @@ test("cookies page: the saved line is spoken on every save", async ({
   await expect(page.locator('input[value="all"]')).toBeChecked();
 
   await nextUntil(screenReader, ["save cookie settings"]);
-  await screenReader.act();
-  await heard(screenReader, ["your cookie settings were saved"], 1);
+  await expectHeardOnPress(screenReader, ["your cookie settings were saved"]);
 
   /* The cursor is still on Save: a second save must speak again. */
-  await screenReader.act();
-  await heard(screenReader, ["your cookie settings were saved"], 2);
+  await expectHeardOnPress(screenReader, ["your cookie settings were saved"]);
 });
