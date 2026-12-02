@@ -739,8 +739,8 @@ const npmPackages = [
           <div class="prose">
             <h3 id="prose-specimen">Prose specimen</h3>
             <p>
-              Text, quotes, lists and footnotes inside prose take their spacing
-              from the prose sheet.
+              The prose sheet sets the spacing of text, quotes, lists and
+              footnotes.
             </p>
             <p>
               Placeholder body copy with inline <code>code</code> and a
@@ -769,8 +769,8 @@ const npmPackages = [
           <div class="prose">
             <h3 id="patterns">Patterns</h3>
             <p>
-              The shared styles that components reuse. Each row shows a style,
-              its class and where it is used.
+              Patterns are the styles that components and prose share. The table
+              lists each one with its class and its uses.
             </p>
             <section class="table-scroll" tabindex="0" aria-label="Patterns">
               <table class="demo-pattern-table">
@@ -836,8 +836,8 @@ const npmPackages = [
                     <td><code>inline code</code></td>
                     <td><code>.prose code</code></td>
                     <td>
-                      Code in running text, in a thin-bordered box on a muted
-                      ground.
+                      Thin-bordered box on a muted ground. Used for code in
+                      running text.
                     </td>
                   </tr>
                   <tr>
@@ -1627,8 +1627,8 @@ const npmPackages = [
           <div class="prose">
             <h4 id="code-block">Code block</h4>
             <p>
-              A code block has a header bar with the file name, the language and
-              a button that copies the code.
+              The bar above a code block names the file and the language. Its
+              button copies the code.
             </p>
             <CodeBlock filename="example.py">
               <Code
@@ -1659,8 +1659,8 @@ const npmPackages = [
             <h4 id="walkthrough-and-step">Walkthrough and Step</h4>
             <p>
               Walkthrough is an ordered list of steps. A Step puts a photo or a
-              row of photos beside its text. The photos in a Walkthrough form
-              one lightbox set.
+              row of photos beside its text. The lightbox steps through all of a
+              Walkthrough's photos.
             </p>
             <Walkthrough numbered>
               <Step src={placeholderSquare} alt="Placeholder step photo, one"
@@ -1704,10 +1704,9 @@ const npmPackages = [
           <div class="prose">
             <h4 id="derived-excerpt">Derived excerpt</h4>
             <p>
-              A card's text is taken from the post body by
-              <code>deriveExcerpt</code>. In this example the text starts after
-              an <code>ExcerptStart</code> marker. The aside above the marker is
-              left out.
+              <code>deriveExcerpt</code> takes a card's text from the post body.
+              In this example the text starts after an <code>ExcerptStart</code>
+              marker and leaves out the aside above it.
             </p>
           </div>
           <div class="demo-excerpt">
@@ -1869,8 +1868,8 @@ const npmPackages = [
           <div class="prose">
             <h4 id="blog-image">Blog image</h4>
             <p>
-              BlogImage is one image in the column with an optional caption. It
-              opens in the lightbox.
+              BlogImage is one image in the column with an optional caption.
+              Clicking the image opens it in the lightbox.
             </p>
             <BlogImage
               src={placeholderWideRaster}
@@ -1980,7 +1979,7 @@ const npmPackages = [
             <h4 id="gallery">Gallery</h4>
             <p>
               Gallery is a bracket-framed grid of images or YouTube embeds. The
-              images in a Gallery form one lightbox set.
+              lightbox steps through all of a Gallery's images.
             </p>
             <Gallery
               columns={3}
@@ -2026,7 +2025,10 @@ const npmPackages = [
 
           <div class="prose">
             <h4 id="media-text">Media text</h4>
-            <p>MediaText puts an image beside text, on either side.</p>
+            <p>
+              MediaText puts an image beside text. The image goes on the left or
+              the right.
+            </p>
             <MediaText src={placeholderWide} alt="Wide placeholder image">
               <p>
                 This is the caption slot. It holds a short paragraph rather than
