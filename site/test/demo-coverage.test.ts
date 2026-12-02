@@ -18,7 +18,7 @@ import {
   stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import sharp from "sharp";
-import { SECTIONS, SECTION_TOC } from "../src/data/sections";
+import { COMPONENT_GROUPS, SECTIONS, SECTION_TOC } from "../src/data/sections";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 /* HB_PORT_OFFSET shifts every suite's fixed port so a second run
@@ -136,6 +136,75 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(headings[0]?.tag).toBe("h3");
 
     for (const h of headings) expect(h.id, JSON.stringify(h)).not.toBe("");
+  });
+
+  it("each Components group shows its parts in the order COMPONENT_GROUPS gives", async () => {
+    const p = await open();
+
+    const headings = await p.$$eval("#components :is(h3, h4)", (els) =>
+      els.map((e) => e.textContent.trim().replace(/\s+/g, " ")),
+    );
+
+    await p.close();
+
+    expect(headings).toEqual(
+      COMPONENT_GROUPS.flatMap((g) => [g.title, ...g.parts]),
+    );
+  });
+
+  it("the Gallery part shows the image gallery, then the video one", async () => {
+    const p = await open();
+
+    const tiles = await p.evaluate(() =>
+      [...document.querySelectorAll(".gallery-plates")].map((g) => {
+        /* The part a gallery belongs to is the last h4 before it. */
+        const part = [...document.querySelectorAll("#components h4")].findLast(
+          (h) =>
+            h.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+
+        return {
+          part: part?.id,
+          video: g.querySelector("[data-yt-spot]") !== null,
+        };
+      }),
+    );
+
+    await p.close();
+
+    expect(tiles).toEqual([
+      { part: "gallery", video: false },
+      { part: "gallery", video: true },
+    ]);
+  });
+
+  it("the Footnotes heading is one level below the specimen it sits in", async () => {
+    const p = await open();
+
+    const tag = await p.$eval("#footnote-label", (e) =>
+      e.tagName.toLowerCase(),
+    );
+
+    await p.close();
+
+    expect(tag).toBe("h4");
+  });
+
+  it("the Patterns table shows inline code", async () => {
+    const p = await open();
+
+    const rows = await p.$$eval(
+      'section[aria-label="Patterns"] tbody tr',
+      (trs) =>
+        trs.map((tr) => ({
+          code: tr.cells[0].querySelector("code") !== null,
+          name: tr.cells[1].textContent.trim(),
+        })),
+    );
+
+    await p.close();
+
+    expect(rows).toContainEqual({ code: true, name: ".prose code" });
   });
 
   it("the Patterns table names every class patterns.css defines", async () => {

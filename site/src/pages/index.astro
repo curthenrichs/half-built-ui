@@ -571,15 +571,6 @@ const npmPackages = [
                 <a href={pkg.href}><code>{pkg.name}</code></a>
               </li>)}
             </ul>
-            <h3 id="code-block">Code block</h3>
-            <CodeBlock filename="example.py">
-              <Code
-                code={codeSample}
-                lang="python"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
           </div>
         </section>
 
@@ -828,6 +819,14 @@ const npmPackages = [
                     <td>
                       Bordered square button. Used for social icons, the search
                       button and the palette panel's close button.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>inline code</code></td>
+                    <td><code>.prose code</code></td>
+                    <td>
+                      Code in running text, in a thin-bordered box on a muted
+                      ground.
                     </td>
                   </tr>
                   <tr>
@@ -1616,6 +1615,22 @@ const npmPackages = [
           </div>
 
           <div class="prose">
+            <h4 id="code-block">Code block</h4>
+            <p>
+              A code block has a header bar with the file name, the language and
+              a button that copies the code.
+            </p>
+            <CodeBlock filename="example.py">
+              <Code
+                code={codeSample}
+                lang="python"
+                theme={codeTheme}
+                transformers={[codeVars]}
+              />
+            </CodeBlock>
+          </div>
+
+          <div class="prose">
             <h4 id="spacer">Spacer</h4>
             <p>A fixed-height spacer sits below this paragraph.</p>
             <Spacer size={60} />
@@ -1842,22 +1857,31 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h4 id="path-player">Path player</h4>
-            <p>
-              The path player opens in the plate modal and adds playback
-              controls and a timeline. The caller supplies the samples, the
-              tracks under the stage, and the stage itself. The stage in this
-              demo is a point moving on a closed curve. When reduced motion is
-              set, the player opens paused. This demo turns on scrubbing, so
-              dragging along the timeline or pressing the arrow keys moves
-              playback to that point.
-            </p>
-            <p class="button-row">
-              <Button variant="accent-1" class="demo-path-player"
-                >Open the path player</Button
-              >
-            </p>
-            <ShowCode code={pathPlayerSample} lang="astro" />
+            <h4 id="blog-image">Blog image</h4>
+            <BlogImage
+              src={placeholderWideRaster}
+              alt="Wide placeholder image"
+              caption="A full-width figure with a caption and the AI Art badge."
+              badges={[GENAI_BADGE]}
+            />
+            <BlogImage
+              src={placeholderSquare}
+              alt="Square placeholder image"
+              caption="A narrow figure, capped at 495px wide."
+              narrow
+            />
+            <BlogImage
+              src={placeholderWide}
+              alt="Wide placeholder image"
+              caption="A caption longer than one line. In the lightbox it makes the dialog scroll a little, and the image stays centered in its plate whether or not a scrollbar takes up width."
+            />
+            <figure class="demo-img-loading-figure">
+              <span class="img-frame demo-img-loading"></span>
+              <figcaption class="caption">
+                SmartImage shows this frame while its image downloads. Here it
+                is held on for the demo.
+              </figcaption>
+            </figure>
           </div>
 
           <div class="prose">
@@ -1891,6 +1915,25 @@ const npmPackages = [
           </div>
 
           <div class="prose">
+            <h4 id="path-player">Path player</h4>
+            <p>
+              The path player opens in the plate modal and adds playback
+              controls and a timeline. The caller supplies the samples, the
+              tracks under the stage, and the stage itself. The stage in this
+              demo is a point moving on a closed curve. When reduced motion is
+              set, the player opens paused. This demo turns on scrubbing, so
+              dragging along the timeline or pressing the arrow keys moves
+              playback to that point.
+            </p>
+            <p class="button-row">
+              <Button variant="accent-1" class="demo-path-player"
+                >Open the path player</Button
+              >
+            </p>
+            <ShowCode code={pathPlayerSample} lang="astro" />
+          </div>
+
+          <div class="prose">
             <h4 id="youtube-embed">YouTube embed</h4>
             <p>
               The YouTube embed shows one YouTube video. Nothing loads from
@@ -1916,23 +1959,6 @@ const npmPackages = [
               aspect="9:16"
               cookiesHref="/cookies/"
             />
-            <Gallery columns={3} caption="Three spots in a Gallery.">
-              <YouTubeEmbed
-                id="j5a0jTc9S10"
-                title="Sample video, one"
-                cookiesHref="/cookies/"
-              />
-              <YouTubeEmbed
-                id="j5a0jTc9S10"
-                title="Sample video, two"
-                cookiesHref="/cookies/"
-              />
-              <YouTubeEmbed
-                id="j5a0jTc9S10"
-                title="Sample video, three"
-                cookiesHref="/cookies/"
-              />
-            </Gallery>
             <ShowCode code={youTubeSample} lang="astro" />
           </div>
 
@@ -1958,34 +1984,26 @@ const npmPackages = [
                 caption="Image three"
               />
             </Gallery>
-          </div>
-
-          <div class="prose">
-            <h4 id="blog-image">Blog image</h4>
-            <BlogImage
-              src={placeholderWideRaster}
-              alt="Wide placeholder image"
-              caption="A full-width figure with a caption and the AI Art badge."
-              badges={[GENAI_BADGE]}
-            />
-            <BlogImage
-              src={placeholderSquare}
-              alt="Square placeholder image"
-              caption="A narrow figure, capped at 495px wide."
-              narrow
-            />
-            <BlogImage
-              src={placeholderWide}
-              alt="Wide placeholder image"
-              caption="A caption longer than one line. In the lightbox it makes the dialog scroll a little, and the image stays centered in its plate whether or not a scrollbar takes up width."
-            />
-            <figure class="demo-img-loading-figure">
-              <span class="img-frame demo-img-loading"></span>
-              <figcaption class="caption">
-                SmartImage shows this frame while its image downloads. Here it
-                is held on for the demo.
-              </figcaption>
-            </figure>
+            <Gallery
+              columns={3}
+              caption="Three YouTube embeds in a bracket frame."
+            >
+              <YouTubeEmbed
+                id="j5a0jTc9S10"
+                title="Sample video, one"
+                cookiesHref="/cookies/"
+              />
+              <YouTubeEmbed
+                id="j5a0jTc9S10"
+                title="Sample video, two"
+                cookiesHref="/cookies/"
+              />
+              <YouTubeEmbed
+                id="j5a0jTc9S10"
+                title="Sample video, three"
+                cookiesHref="/cookies/"
+              />
+            </Gallery>
           </div>
 
           <div class="prose">

@@ -21,6 +21,9 @@ export default defineConfig({
   markdown: {
     shikiConfig: { theme: codeTheme },
     rehypePlugins: [footnoteSeparators],
+    // The footnote specimen sits under an h3, and its notes get a heading
+    // one level below that.
+    remarkRehype: { footnoteLabelTagName: "h4" },
   },
   // The sample post and the search results page are stand-ins the demo
   // links to, not content; they carry noindex and stay out of the

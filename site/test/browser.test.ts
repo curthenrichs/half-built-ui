@@ -5351,8 +5351,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       ).toBe("0s");
     });
 
-    /* The YouTube embed demo: five spots (a 16:9, a 9:16 and a Gallery
-       of three), all the same video. */
+    /* Five spots, all the same video: a 16:9 and a 9:16 in the YouTube
+       embed demo, and three in the Gallery demo. */
     const SPOTS = 5;
 
     /* A rickroll whose thumbnail is a puppy, so the poster doesn't give
