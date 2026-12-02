@@ -6627,7 +6627,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         });
 
         expect(widget).toEqual({
-          heading: "H2",
+          heading: "H5",
           items: [
             { text: "Item one (3)", link: "#" },
             { text: "Item two (1)", link: "#" },

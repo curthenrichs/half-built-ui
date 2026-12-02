@@ -265,6 +265,43 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  /* Screen readers navigate by headings, so the outline has to nest: a
+     title a component draws sits below the part that shows it, and no
+     heading skips a level. */
+  it("the heading outline nests, component titles under their part", async () => {
+    const p = await open();
+
+    const outline = await p.$$eval("main :is(h1, h2, h3, h4, h5, h6)", (els) =>
+      els.map((h) => ({
+        text: h.textContent.trim(),
+        level: Number(h.tagName.slice(1)),
+        own: h.matches(
+          "main article > h1, main article > section > .prose > *, #footnote-label",
+        ),
+      })),
+    );
+
+    await p.close();
+
+    expect(outline.filter((h) => !h.own).length).toBeGreaterThan(10);
+
+    const wrong: string[] = [];
+    let previous = 0;
+    let part = 0;
+
+    for (const h of outline) {
+      const label = `h${String(h.level)} ${h.text}`;
+
+      if (h.level > previous + 1) wrong.push(`${label} skips a level`);
+      if (h.own) part = h.level;
+      else if (h.level <= part) wrong.push(`${label} is not below its part`);
+
+      previous = h.level;
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
   it("the Patterns table names every class patterns.css defines", async () => {
     const classes = patternClasses();
     const p = await open();

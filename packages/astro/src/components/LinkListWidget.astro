@@ -1,11 +1,11 @@
 ---
 import Widget from "./Widget.astro";
-import type { LinkListItem } from "./models";
+import type { HeadingLevel, LinkListItem } from "./models";
 
 interface Props {
   title: string;
   items: LinkListItem[];
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: HeadingLevel;
   class?: string;
 }
 

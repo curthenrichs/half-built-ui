@@ -1,11 +1,13 @@
 ---
 import { archivePagePath } from "../lib/paginate";
 import Icon from "./Icon.astro";
+import type { HeadingLevel } from "./models";
 
 interface Props {
   current: number;
   total: number;
   base?: string;
+  headingLevel?: HeadingLevel;
   class?: string;
   labels?: { heading?: string; prev?: string; next?: string };
 }
@@ -14,9 +16,12 @@ const {
   current,
   total,
   base = "",
+  headingLevel = 2,
   class: className,
   labels: labelsOverride = {},
 } = Astro.props;
+
+const Heading: `h${HeadingLevel}` = `h${headingLevel}`;
 
 const labels = {
   heading: "Posts pagination",
@@ -32,7 +37,7 @@ const pageHref = (n: number) => archivePagePath(n, base);
   class:list={["navigation", "pagination", className]}
   aria-label={labels.heading}
 >
-  <h2 class="screen-reader-text">{labels.heading}</h2>
+  <Heading class="screen-reader-text">{labels.heading}</Heading>
   <div class="nav-links">
     {current > 1 && <a
       class="prev page-numbers press-box"

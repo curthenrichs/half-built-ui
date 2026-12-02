@@ -1,7 +1,9 @@
 ---
+import type { HeadingLevel } from "./models";
+
 interface Props {
   variant?: "sidebar" | "post" | "page";
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: HeadingLevel;
   class?: string;
   action: string;
   publicUrl?: string;
@@ -21,7 +23,7 @@ const {
   messages,
 } = Astro.props;
 
-const Heading: "h2" | "h3" | "h4" = `h${headingLevel}`;
+const Heading: `h${HeadingLevel}` = `h${headingLevel}`;
 ---
 
 {/* The messages prop holds status lines that replace the defaults in

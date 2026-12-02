@@ -2,10 +2,10 @@
 import SmartImage from "./SmartImage.astro";
 import CornerBadges from "./CornerBadges.astro";
 import Icon from "./Icon.astro";
-import type { PostCardModel } from "./models";
+import type { HeadingLevel, PostCardModel } from "./models";
 
 interface Props extends PostCardModel {
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: HeadingLevel;
   class?: string;
   minReadLabel?: string;
 }
@@ -27,7 +27,7 @@ const {
   minReadLabel = "min read",
 } = Astro.props;
 
-const Heading: "h2" | "h3" | "h4" = `h${headingLevel}`;
+const Heading: `h${HeadingLevel}` = `h${headingLevel}`;
 const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
 ---
 

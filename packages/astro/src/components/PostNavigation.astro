@@ -9,21 +9,25 @@
    The {" "} after each subtitle is load-bearing: Astro's HTML
    compression drops a newline between two tags, so without it the link
    reads "Previous:Title" (it did, 2026-09-10 to 2026-11-24). */
-import type { PostRef } from "./models";
+import type { HeadingLevel, PostRef } from "./models";
 
 interface Props {
   class?: string;
   prev?: PostRef;
   next?: PostRef;
+  headingLevel?: HeadingLevel;
   labels?: { heading?: string; next?: string; prev?: string; nav?: string };
 }
 
 const {
   prev,
   next,
+  headingLevel = 2,
   class: className,
   labels: labelsOverride = {},
 } = Astro.props;
+
+const Heading: `h${HeadingLevel}` = `h${headingLevel}`;
 
 const labels = {
   heading: "Post navigation",
@@ -38,7 +42,7 @@ const labels = {
   class:list={["navigation", "post-navigation", className]}
   aria-label={labels.nav}
 >
-  <h2 class="screen-reader-text">{labels.heading}</h2>
+  <Heading class="screen-reader-text">{labels.heading}</Heading>
   <div class="nav-links">
     {next && <div class="nav-next">
       <a href={next.href} rel="next">

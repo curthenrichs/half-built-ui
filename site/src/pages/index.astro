@@ -1245,6 +1245,7 @@ const npmPackages = [
           </div>
           <Subscribe
             variant="page"
+            headingLevel={5}
             action="https://example.com/subscribe"
             publicUrl="example.com/subscribe"
             messages={{ invalid: "Sample override. That address will not do." }}
@@ -1697,7 +1698,7 @@ const npmPackages = [
           </div>
           <div class="demo-card-grid">
             {posts.map((post) => (
-              <PostCard {...post} />
+              <PostCard {...post} headingLevel={5} />
             ))}
           </div>
 
@@ -1721,7 +1722,7 @@ const npmPackages = [
               </CodeBlock>
             </div>
             <div class="demo-card-grid">
-              <PostCard {...excerptCard} />
+              <PostCard {...excerptCard} headingLevel={5} />
             </div>
           </div>
 
@@ -1754,8 +1755,12 @@ const npmPackages = [
             </p>
           </div>
           <div class="demo-widget-row">
-            <LinkListWidget title="Sample links" items={linkListItems} />
-            <Widget title="Plain widget">
+            <LinkListWidget
+              title="Sample links"
+              items={linkListItems}
+              headingLevel={5}
+            />
+            <Widget title="Plain widget" headingLevel={5}>
               <p>
                 A Widget with arbitrary content in its body instead of a link
                 list.
@@ -2062,7 +2067,7 @@ const npmPackages = [
               It renders nothing when there is only one page.
             </p>
           </div>
-          <Pagination current={2} total={4} base="#" />
+          <Pagination current={2} total={4} base="#" headingLevel={5} />
 
           <div class="prose">
             <h4 id="post-navigation">Post navigation</h4>
@@ -2072,7 +2077,7 @@ const npmPackages = [
               matches the newest-first order of the archives.
             </p>
           </div>
-          <PostNavigation prev={prevPost} next={nextPost} />
+          <PostNavigation prev={prevPost} next={nextPost} headingLevel={5} />
         </section>
       </article>
     </main>
