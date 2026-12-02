@@ -207,6 +207,64 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(rows).toContainEqual({ code: true, name: ".prose code" });
   });
 
+  /* One page, one set of headings (owner, 2026-12-01: "make sure the
+     site is fully interally consistent"): a heading of the page's own
+     sits in prose, has an id to link to and is followed by a sentence,
+     or by its group's first part. A heading a component draws is the
+     component's. */
+  it("the page's own headings share one shape per level", async () => {
+    const p = await open();
+
+    const headings = await p.$$eval(
+      "main article > section > :is(h3, h4), main article > section > .prose > :is(h2, h3, h4)",
+      (els) =>
+        els.map((h) => {
+          const cs = getComputedStyle(h);
+          const next = h.nextElementSibling;
+
+          return {
+            text: h.textContent.trim(),
+            level: h.tagName,
+            prose: h.closest(".prose") !== null,
+            id: h.id || (h.closest("section[id]")?.id ?? ""),
+            linkable: h.tagName === "H2" || h.id !== "",
+            next: next?.matches(".section-intro")
+              ? (next.firstElementChild?.tagName ?? "")
+              : (next?.tagName ?? ""),
+            look: `${cs.fontSize} ${cs.marginTop} ${cs.marginBottom} ${cs.textTransform}`,
+          };
+        }),
+    );
+
+    await p.close();
+
+    expect(headings.length).toBeGreaterThan(40);
+
+    for (const h of headings) {
+      const opens = COMPONENT_GROUPS.some((g) => g.id === h.id) ? "" : "P";
+
+      expect([h.prose, h.linkable, h.next], `${h.level} ${h.text}`).toEqual([
+        true,
+        true,
+        opens,
+      ]);
+    }
+
+    const looks = new Map<string, Set<string>>();
+
+    for (const h of headings) {
+      looks.set(h.level, (looks.get(h.level) ?? new Set()).add(h.look));
+    }
+
+    for (const [level, set] of looks) {
+      expect([level, set.size]).toEqual([level, 1]);
+    }
+
+    const ids = headings.map((h) => h.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it("the Patterns table names every class patterns.css defines", async () => {
     const classes = patternClasses();
     const p = await open();
