@@ -202,9 +202,18 @@ export function buildPlateModal(
       }) ?? 0;
   };
 
+  /* The content is still sized for the old window, so after a larger
+     one it overflows, and measured then, the space would lose a
+     scrollbar the new size does not need. So measure with no
+     scrollbars; one the content needs at its new size is measured
+     after, once any content sized in script has followed. */
   const onWindowResize = (): void => {
+    dialog.style.overflow = "hidden";
+    setStage();
+    dialog.style.removeProperty("overflow");
+    for (const cb of subscribers) cb();
+    if (scrollbarW() > 0) restage();
     barW = scrollbarW();
-    restage();
   };
 
   closeBtn.addEventListener("click", () => {

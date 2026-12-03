@@ -1289,6 +1289,81 @@ describe.skipIf(!enabled)("demo coverage", () => {
       );
     });
 
+    /* Bug report (owner, 2026-11-30): a modal kept a wrong size after
+       the browser moved to another monitor. The old, larger content
+       still overflowed while a smaller window was measured, so the
+       space lost a scrollbar that the new size no longer needed. A
+       modal the window resizes ends at the size a fresh page opens it
+       at, and so does one reopened after the window changed. */
+    const MODALS = {
+      "a lightbox with a long caption": LONG,
+      "a gallery plate": ".gallery-plates a.lightbox-link",
+      "a plate frame": ".plate-frame-corner",
+      "the path player": ".demo-path-player",
+    };
+
+    const sizes = (p: Page) =>
+      p.$eval(".pm-dialog[open]", (d) =>
+        [".pm-plate", ".lb-viewbox", "[data-plate-frame-content]"].map(
+          (sel) => {
+            const r = d.querySelector(sel)?.getBoundingClientRect();
+            return r ? [Math.round(r.width), Math.round(r.height)] : null;
+          },
+        ),
+      );
+
+    const settled = () => new Promise((r) => setTimeout(r, 400));
+
+    for (const [name, sel] of Object.entries(MODALS)) {
+      for (const [from, to] of [
+        [
+          [2384, 1649],
+          [1784, 849],
+        ],
+        [
+          [1484, 749],
+          [2384, 1649],
+        ],
+        [
+          [1440, 900],
+          [1024, 768],
+        ],
+      ] as const) {
+        it(`${name} fits a window resized from ${from.join("x")} to ${to.join("x")}`, async () => {
+          const fresh = await windowPage(to[0], to[1], false, withBars);
+          await openPlate(fresh, sel);
+          await settled();
+          const want = await sizes(fresh);
+          await fresh.close();
+
+          const p = await windowPage(from[0], from[1], false, withBars);
+          await openPlate(p, sel);
+          await settled();
+          const before = await sizes(p);
+          await p.setViewport({ width: to[0], height: to[1] });
+          await settled();
+          const resized = await sizes(p);
+
+          await p.setViewport({ width: from[0], height: from[1] });
+          await settled();
+
+          await p.$eval(".pm-dialog[open]", (d) => {
+            (d as HTMLDialogElement).close();
+          });
+
+          await p.setViewport({ width: to[0], height: to[1] });
+          await openPlate(p, sel);
+          await settled();
+          const reopened = await sizes(p);
+          await p.close();
+
+          expect(before).not.toEqual(want);
+          expect(resized).toEqual(want);
+          expect(reopened).toEqual(want);
+        }, 30_000);
+      }
+    }
+
     it("in a 1440x200 window the gallery viewbox keeps a usable box", async () => {
       const p = await windowPage(1440, 200, false, withBars);
       await openPlate(p, ".gallery-plates a.lightbox-link");
