@@ -209,9 +209,8 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
   /* One page, one set of headings (owner, 2026-12-01: "make sure the
      site is fully interally consistent"): a heading of the page's own
-     sits in prose, has an id to link to and is followed by a sentence,
-     or by its group's first part. A heading a component draws is the
-     component's. */
+     sits in prose, has an id to link to and is followed by a sentence.
+     A heading a component draws is the component's. */
   it("the page's own headings share one shape per level", async () => {
     const p = await open();
 
@@ -241,12 +240,10 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(headings.length).toBeGreaterThan(40);
 
     for (const h of headings) {
-      const opens = COMPONENT_GROUPS.some((g) => g.id === h.id) ? "" : "P";
-
       expect([h.prose, h.linkable, h.next], `${h.level} ${h.text}`).toEqual([
         true,
         true,
-        opens,
+        "P",
       ]);
     }
 
