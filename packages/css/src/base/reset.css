@@ -48,6 +48,11 @@
     line-height: 1.5;
     font-family: var(--font-body);
 
+    /* A word longer than its line (an address, a title at 200% text)
+       breaks instead of scrolling the page. break-word, not
+       .wrap-anywhere: that one also lets a box shrink to a letter. */
+    overflow-wrap: break-word;
+
     /* The layout stops trying to shrink below 320px, the width WCAG
        1.4.10 asks a page to reflow to (owner, 2026-12-03; 360px before);
        under it the viewport scrolls horizontally as one intact unit

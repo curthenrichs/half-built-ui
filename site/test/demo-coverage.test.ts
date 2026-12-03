@@ -1547,19 +1547,37 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
   /* WCAG 1.4.10 reflow: a 320px window (a 1280px one at 400% zoom) loses
      nothing sideways, with each overlay open too. */
-  describe("in a 320px window", () => {
+  describe.each([
+    ["a 320px window", 320, 640, ""],
+    [
+      "text spacing (WCAG 1.4.12)",
+      390,
+      844,
+      "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
+    ],
+    [
+      "200% text (WCAG 1.4.4)",
+      390,
+      844,
+      "html { font-size: 200% !important; }",
+    ],
+  ])("with %s", (_label, width, height, css) => {
     const narrow = async (path: string): Promise<Page> => {
       const p = await open(true);
 
-      await p.setViewport({ width: 320, height: 640, hasTouch: true });
+      await p.setViewport({ width, height, hasTouch: true });
       await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
       await stopMotion(p);
+      if (css) await p.addStyleTag({ content: css });
 
       return p;
     };
 
-    /* Whatever crosses the window's sides outside a scrolling box. */
-    const sideways = (p: Page): Promise<{ page: number; out: string[] }> =>
+    /* Whatever crosses the window's sides outside a scrolling box, and
+       text cut off inside its own. */
+    const sideways = (
+      p: Page,
+    ): Promise<{ page: number; out: string[]; cut: string[] }> =>
       p.evaluate(() => {
         const width = document.documentElement.clientWidth;
         const modal = document.querySelector("dialog:modal");
@@ -1586,7 +1604,28 @@ describe.skipIf(!enabled)("demo coverage", () => {
           })
           .map((el) => `${el.tagName.toLowerCase()}.${el.className}`);
 
-        return { page: document.documentElement.scrollWidth - width, out };
+        const cut = [...(modal ?? document.body).querySelectorAll("*")]
+          .filter((el) => {
+            const s = getComputedStyle(el);
+
+            return (
+              el.clientWidth > 0 &&
+              s.overflowX === "hidden" &&
+              s.visibility !== "hidden" &&
+              el.scrollWidth > el.clientWidth + 1 &&
+              [...el.childNodes].some(
+                (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+              ) &&
+              !el.closest(".screen-reader-text, .skip-link")
+            );
+          })
+          .map((el) => `${el.className}: ${el.textContent.trim()}`);
+
+        return {
+          page: document.documentElement.scrollWidth - width,
+          out,
+          cut,
+        };
       });
 
     it.each([
@@ -1606,10 +1645,12 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
       expect(got.page).toBeLessThanOrEqual(0);
       expect(got.out).toEqual([]);
+      expect(got.cut).toEqual([]);
     });
 
     it.each([
       ["mobile menu", ".menu-toggle", "#primary-menu"],
+      ["search flyout", ".navigation-search-icon", ".navigation-search-form"],
       ["palette", ".site-knob > summary", ".site-toolbar-body"],
       ["toc", ".toc-inline > summary", ".toc-inline-body"],
       ["popout", "[data-popout-label]", "dialog.popout[open]"],
@@ -1633,6 +1674,26 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
       expect(got.page).toBeLessThanOrEqual(0);
       expect(got.out).toEqual([]);
+      expect(got.cut).toEqual([]);
+    });
+
+    it("the consent banner fits", async () => {
+      const p = await narrow("/");
+
+      await p.evaluate(() => {
+        localStorage.clear();
+        document.querySelector<HTMLElement>("[data-consent-open]")?.click();
+      });
+
+      await p.waitForSelector("[data-consent-banner]", { visible: true });
+
+      const got = await sideways(p);
+
+      await p.close();
+
+      expect(got.page).toBeLessThanOrEqual(0);
+      expect(got.out).toEqual([]);
+      expect(got.cut).toEqual([]);
     });
   });
 

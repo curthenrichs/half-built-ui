@@ -428,7 +428,10 @@ const isCurrent = (href: string) =>
     opacity: 0;
     visibility: hidden;
     top: 100%;
-    width: 325px;
+
+    /* Right-aligned to the icon, which sits inside the header's gutter
+       and frame padding; a narrow window leaves it the rest. */
+    width: min(325px, calc(100vw - 2 * var(--shell-pad) - var(--frame-pad)));
     padding: 14px;
     z-index: var(--z-search-flyout);
     background-color: var(--surface);
