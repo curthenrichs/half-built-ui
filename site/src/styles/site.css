@@ -546,6 +546,9 @@
     }
 
     .site-toolbar-body {
+      /* The panel starts at the knob's inset, so it leaves the same on
+         the far side, where the corner X straddles its edge. */
+      max-width: calc(100vw - 2 * var(--floater-side));
       top: auto;
       bottom: calc(100% + 8px);
     }

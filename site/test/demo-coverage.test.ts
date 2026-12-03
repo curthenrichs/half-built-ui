@@ -1506,6 +1506,97 @@ describe.skipIf(!enabled)("demo coverage", () => {
     });
   });
 
+  /* WCAG 1.4.10 reflow: a 320px window (a 1280px one at 400% zoom) loses
+     nothing sideways, with each overlay open too. */
+  describe("in a 320px window", () => {
+    const narrow = async (path: string): Promise<Page> => {
+      const p = await open(true);
+
+      await p.setViewport({ width: 320, height: 640, hasTouch: true });
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+      await stopMotion(p);
+
+      return p;
+    };
+
+    /* Whatever crosses the window's sides outside a scrolling box. */
+    const sideways = (p: Page): Promise<{ page: number; out: string[] }> =>
+      p.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const modal = document.querySelector("dialog:modal");
+
+        const boxed = (el: Element): boolean => {
+          for (let a = el.parentElement; a; a = a.parentElement) {
+            if (getComputedStyle(a).overflowX !== "visible") return true;
+          }
+
+          return false;
+        };
+
+        const out = [...(modal ?? document.body).querySelectorAll("*")]
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+
+            return (
+              r.width > 0 &&
+              (r.right > width + 1 || r.left < -1) &&
+              getComputedStyle(el).visibility !== "hidden" &&
+              !el.closest(".screen-reader-text, .skip-link") &&
+              !boxed(el)
+            );
+          })
+          .map((el) => `${el.tagName.toLowerCase()}.${el.className}`);
+
+        return { page: document.documentElement.scrollWidth - width, out };
+      });
+
+    it.each([
+      "/",
+      "/privacy/",
+      "/cookies/",
+      "/accessibility/",
+      "/terms/",
+      "/search/",
+      "/2026/09/01/sample-published/",
+      "/no-such-page/",
+    ])("%s reflows", async (path) => {
+      const p = await narrow(path);
+      const got = await sideways(p);
+
+      await p.close();
+
+      expect(got.page).toBeLessThanOrEqual(0);
+      expect(got.out).toEqual([]);
+    });
+
+    it.each([
+      ["mobile menu", ".menu-toggle", "#primary-menu"],
+      ["palette", ".site-knob > summary", ".site-toolbar-body"],
+      ["toc", ".toc-inline > summary", ".toc-inline-body"],
+      ["popout", "[data-popout-label]", "dialog.popout[open]"],
+      ["plate modal", ".plate-frame-corner", "dialog[open] .pm-plate"],
+      ["path player", ".demo-path-player", "dialog[open] .pp-viewbox"],
+      ["lightbox", "a.lightbox-link", "dialog[open] .lb-viewbox"],
+    ])("the open %s fits", async (_, trigger, opened) => {
+      const p = await narrow("/");
+
+      await p.$eval(trigger, (el) => {
+        el.scrollIntoView({ block: "center" });
+        (el as HTMLElement).click();
+      });
+
+      await p.waitForSelector(opened, { visible: true, timeout: 5000 });
+      await new Promise((done) => setTimeout(done, 300));
+
+      const got = await sideways(p);
+
+      await p.close();
+
+      expect(got.page).toBeLessThanOrEqual(0);
+      expect(got.out).toEqual([]);
+    });
+  });
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 

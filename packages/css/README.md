@@ -422,7 +422,7 @@ Do not add one or alias it to `.screen-reader-text`; use
 
 `base/reset.css` also sets the element defaults: `box-sizing:
 border-box` everywhere, smooth scrolling, the body in `--font-body` at
-1rem on `--surface`, a 360px minimum page width (below it the page
+1rem on `--surface`, a 320px minimum page width (below it the page
 scrolls sideways as one piece rather than clipping), links in `--ink`,
 thin scrollbars on boxes that scroll inside the page (`--ink-muted` on
 `--band`, code blocks in their own colors; the page's scrollbar and a
