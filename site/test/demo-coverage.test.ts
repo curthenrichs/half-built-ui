@@ -1636,6 +1636,68 @@ describe.skipIf(!enabled)("demo coverage", () => {
     });
   });
 
+  /* The square takes the height everything under it leaves, however
+     long the caption is, and the modal does not scroll for it. */
+  it.each([
+    [1440, 900],
+    [1024, 700],
+    [390, 844],
+    [320, 640],
+  ])(
+    "a long player caption fits the modal at %ix%i, and after a resize",
+    async (width, height) => {
+      const p = await open();
+
+      await p.setViewport({ width, height });
+      await p.click(".demo-path-player");
+      await p.waitForSelector("dialog[open] .pp-viewbox");
+
+      await p.evaluate(() => {
+        const caption = document.querySelector(".pp-caption");
+
+        if (!caption) throw new Error("no caption");
+
+        caption.textContent = "A sample caption that runs long. ".repeat(14);
+        document.querySelector<HTMLElement>("dialog[open] .pm-close")?.click();
+      });
+
+      await p.click(".demo-path-player");
+
+      const read = async () => {
+        await new Promise((done) => setTimeout(done, 400));
+
+        return p.evaluate(() => {
+          const dialog = document.querySelector("dialog[open]");
+          const box = dialog?.querySelector(".pp-viewbox");
+
+          if (!dialog || !box) throw new Error("not open");
+
+          const r = box.getBoundingClientRect();
+
+          return {
+            over: dialog.scrollHeight - dialog.clientHeight,
+            square: Math.abs(r.width - r.height) < 1.5,
+            width: r.width,
+          };
+        });
+      };
+
+      const opened = await read();
+
+      await p.setViewport({ width, height: height - 60 });
+
+      const resized = await read();
+
+      await p.close();
+
+      for (const got of [opened, resized]) {
+        expect(got.over).toBeLessThanOrEqual(0);
+        expect(got.square).toBe(true);
+        expect(got.width).toBeGreaterThan(100);
+      }
+    },
+  );
+
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);
 
