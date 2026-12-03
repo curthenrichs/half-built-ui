@@ -8,5 +8,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     env: { BROWSER_TESTS: "1" },
+    globalSetup: ["./test/fresh-dist.setup.ts"],
   },
 });

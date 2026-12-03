@@ -5393,12 +5393,6 @@ describe.skipIf(!enabled)("browser suite", () => {
     it("focus is never hidden behind the banner (WCAG 2.4.11)", async () => {
       const p = await openConsent({ width: 1280, height: 800 });
 
-      /* A focused element scrolls into view smoothly, and a read before
-         the scroll ends sees it where it was. */
-      await p.addStyleTag({
-        content: "html { scroll-behavior: auto !important; }",
-      });
-
       const hidden: string[] = [];
       let checked = 0;
 

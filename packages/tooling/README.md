@@ -53,6 +53,7 @@ load anywhere.
 | `@half-built/tooling/prettier` | Prettier config object |
 | `@half-built/tooling/htmlvalidate` | html-validate config (JSON); copy it, see html-validate |
 | `@half-built/tooling/test-kit/browser-server.ts` | Preview server and headless Chrome helpers |
+| `@half-built/tooling/test-kit/fresh-dist.ts` | Fails a suite that would read an old build |
 | `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
 | `@half-built/tooling/palette` | The palette derivation and contrast math |
 | `@half-built/tooling/browser-floor` | The browser support floor (JSON) |
@@ -265,9 +266,10 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
   its own Docker image, which has no Chrome) passes
   `requireChrome: false`. If the wait fails (a 404, a crashed server,
   or a timeout) it stops the server it just spawned before rethrowing,
-  so a failed run never leaks a process holding the port.
-- `stopPreview(server)`: kills the server and, on POSIX, its whole
-  detached process group; safe to call on a server that never started.
+  so a failed run never leaks a process holding the port. The server
+  also stops when the process that started it is killed
+  (`preview-guard.mjs`).
+- `stopPreview(server)`: kills the server's whole process tree; safe to call on a server that never started.
 - `launchChrome(opts?)`: launches headless Chrome with a stated desktop
   pointer (`hover`, fine `pointer`) so hover-gated code does not
   silently decline to mount on a CI runner with no input devices.
@@ -296,6 +298,13 @@ import {
   desktopPage,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 ```
+
+From `@half-built/tooling/test-kit/fresh-dist.ts`:
+
+- `assertFreshDist(dist, sources)`: throws, naming the file, when
+  anything in `sources` (files or directories, `node_modules` and
+  `.astro` skipped) changed after the newest file in `dist`, or when
+  there is no `dist`. Call it from a Vitest `globalSetup`.
 
 From `@half-built/tooling/test-kit/helpers.ts`:
 
