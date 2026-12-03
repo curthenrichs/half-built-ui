@@ -6,10 +6,10 @@ name: Screen readers
 # release.yml, and nothing depends on it: screen-reader runs on shared
 # runners flake, so a failure is a signal to read the spoken log, never
 # a gate on a push or a release. NVDA is supported: its failure turns
-# the run red. VoiceOver is experimental: hosted macOS runners speak
-# live regions unreliably (the saved line was heard on one save in one
-# run and on none in the next, with the page right both times), so its
-# failure marks only its own job. site/test/screen-readers.test.ts
+# the run red. VoiceOver is experimental while its nightly record is
+# short: its early misses were traced to the tests and the runner (see
+# docs/design-record.md), not the site, and setup can still fail, so
+# its failure marks only its own job. site/test/screen-readers.test.ts
 # holds that ruling. GitHub runs schedule and workflow_dispatch from the
 # default branch's copy of this file.
 on:

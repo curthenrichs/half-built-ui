@@ -253,9 +253,14 @@ click-to-load only" rule once the demo really embedded YouTube.
 - Screen readers (owner, 2026-11-29): the nightly workflow supports
   NVDA and treats VoiceOver as experimental. Seven trial runs showed
   NVDA reliable once the flows drove the reader's own cursor, and
-  VoiceOver on hosted macOS runners speaking the cookies page's saved
-  line on one save in one run and on none in the next, with the page
-  right both times. VoiceOver failures mark only their own job; NVDA
+  VoiceOver seeming to miss the cookies page's saved line with the page
+  right. Later runs (2026-12-02) traced those misses to the test side:
+  Guidepup's VoiceOver log adds nothing between commands, so the specs
+  now read VoiceOver's last phrase live, and the Quick Note hot corner
+  very likely took focus in the banner flow, so the workflow turns hot
+  corners off. VoiceOver spoke every save after that, with the site
+  unchanged. It stays experimental until it has a longer nightly record,
+  and Guidepup's setup can still fail on a runner. VoiceOver failures mark only their own job; NVDA
   failures turn the run red. Neither gates a push or a release.
 
 ## Consumers

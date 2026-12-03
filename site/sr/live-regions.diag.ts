@@ -1,7 +1,8 @@
-/* The VoiceOver live-region diagnostic. Hosted macOS runners left the
-   cookies page's saved line unspoken (on the repeat save, and in some
-   runs on both) while NVDA spoke it every time; this measures which
-   writes VoiceOver drops, on a machine where it can be trusted. It is
+/* The VoiceOver live-region diagnostic. The nightly
+   runs once reported the cookies page's saved line unspoken (on the
+   repeat save, and in some runs on both) while NVDA spoke it every
+   time; the cause was how the specs listened (see phrases.ts). This
+   measures which writes VoiceOver speaks and which it drops. It is
    a measurement, not a gate: run it by hand with diag.config.ts, never
    from the nightly workflow.
 

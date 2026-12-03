@@ -47,8 +47,8 @@ run uploads the spoken-phrase logs. It does not gate pushes or
 releases: hosted runners make screen-reader timing flaky, so a red
 night means reading the log, not a blocked release. NVDA is the
 supported reader, and its failure turns the night red. VoiceOver is
-experimental: the hosted macOS runners speak live regions unreliably,
-so its failure marks only its own job.
+experimental until it has a longer nightly record, so its failure marks
+only its own job.
 
 `sr/live-regions.diag.ts` measures which live-region writes VoiceOver
 speaks, for a session on a real Mac. It runs the real cookies page, the
