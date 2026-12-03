@@ -2893,6 +2893,43 @@ describe.skipIf(!enabled)("browser suite", () => {
     ).toEqual([]);
   }, 30_000);
 
+  it("the toc's list scrolls to keep the current link in view, and the page stays put", async () => {
+    const p = await open();
+
+    await p.setViewport({ width: 1440, height: 600 });
+
+    for (const id of ["navigation", "colors"]) {
+      await p.evaluate((target) => {
+        window.location.hash = target;
+      }, id);
+
+      await settleFrames(p);
+
+      const at = await p.evaluate((target) => {
+        const list = document.querySelector(".toc-panel .toc-links");
+        const link = list?.querySelector("[aria-current]");
+
+        if (!list || !link) throw new Error("no current link");
+
+        const l = list.getBoundingClientRect();
+        const a = link.getBoundingClientRect();
+
+        return {
+          href: link.getAttribute("href"),
+          above: l.top - a.top,
+          below: a.bottom - l.bottom,
+          heading: document.getElementById(target)?.getBoundingClientRect().top,
+        };
+      }, id);
+
+      expect(at.href).toBe(`#${id}`);
+      expect(at.above).toBeLessThanOrEqual(1);
+      expect(at.below).toBeLessThanOrEqual(1);
+      expect(at.heading).toBeLessThan(600);
+      expect(at.heading).toBeGreaterThanOrEqual(-1);
+    }
+  });
+
   /* The package Toc: the panel form in the rail under the
      Palette knob above the tablet break, the inline disclosure under
      the title at and below it (owner, 2026-11-21: the gutter strip was

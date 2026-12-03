@@ -5,6 +5,14 @@ import Rail from "../components/Rail.astro";
 import Toc from "@half-built/astro/components/Toc.astro";
 import { SECTION_TOC, componentGroup } from "../data/sections";
 import ShowCode from "../components/ShowCode.astro";
+import TokenTable from "../components/TokenTable.astro";
+import {
+  BREAKPOINTS,
+  MOTION,
+  SPACING_AND_SIZES,
+  STACKING,
+  STROKES_AND_SHADOWS,
+} from "../data/tokens";
 import EditorNote from "@half-built/astro/content/EditorNote.astro";
 import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
 import WhenPublished from "@half-built/astro/content/WhenPublished.astro";
@@ -310,7 +318,7 @@ const tokenEntries = [
   },
 ];
 
-/* Philosophy's specimen: the two accent roles from the Tokens table. */
+/* Philosophy's specimen: the two accent roles from the Colors table. */
 const accentEntries = tokenEntries.filter(
   (e) => e.role === "--accent-1" || e.role === "--accent-2",
 );
@@ -350,6 +358,9 @@ const rampRows = [...ramps.entries()].map(([family, row]) => ({
   family,
   cells: rampStops.map((stop) => row.get(stop) ?? ""),
 }));
+
+/* Enough columns to scroll sideways at every window width. */
+const wideColumns = Array.from({ length: 16 }, (_, i) => `Reading ${i + 1}`);
 
 const codeSample = `def read_ir(code):
     return "power" if code == 0x40BF else "unknown"`;
@@ -592,20 +603,58 @@ const npmPackages = [
           </div>
 
           <div class="prose">
-            <h3 id="tokens">Tokens</h3>
+            <h3 id="colors">Colors</h3>
             <p>
-              The table lists the token roles that components read, with the
-              value of each in the current theme and palette.
+              The first table lists the color roles that components read, with
+              the value of each in the current theme and palette. The second
+              lists the color primitives the roles are built from, with one row
+              per family and one column per stop. Components never read a
+              primitive directly.
             </p>
 
-            <Palette entries={tokenEntries} label="Tokens" />
+            <Palette entries={tokenEntries} label="Colors" />
+            <section
+              class="table-scroll"
+              tabindex="0"
+              aria-label="Color primitives"
+            >
+              <table class="demo-primitives">
+                <thead>
+                  <tr>
+                    <th>Family</th>
+                    {rampStops.map((stop) => <th>{stop}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rampRows.map((row) => <tr>
+                    <td>{row.family}</td>
+                    {row.cells.map((cell) => <td>
+                      {cell ? (
+                        <span class="demo-swatch-cell">
+                          <span
+                            class="demo-swatch"
+                            data-swatch
+                            aria-hidden="true"
+                            style={`background-color:${cell}`}
+                          ></span>
+                          <code>{cell}</code>
+                        </span>
+                      ) : (
+                        ""
+                      )}
+                    </td>)}
+                  </tr>)}
+                </tbody>
+              </table>
+            </section>
           </div>
 
           <div class="prose">
-            <h3 id="type-scale">Type scale</h3>
+            <h3 id="type">Type</h3>
             <p>
-              The type sizes are fluid. Each line is set at its own size and
-              shows the token name.
+              The typeface is Roboto Mono, set by <code>--font-body</code>. The
+              type sizes are fluid. Each line is set at its own size and shows
+              the token name.
             </p>
 
             <ul class="type-scale list-plain" role="list">
@@ -613,6 +662,64 @@ const npmPackages = [
                 <code>--font-size-{s}</code> Sample text
               </li>)}
             </ul>
+          </div>
+
+          <div class="prose">
+            <h3 id="strokes-and-shadows">Strokes and shadows</h3>
+            <p>
+              Most boxes are outlined with <code>--stroke</code>.
+              <code>--stroke-heavy</code> draws the post navigation box and the
+              line under a table head. <code>--hairline-width</code> draws the
+              dividers inside a box. <code>--shadow</code> sits under plates and
+              popouts, and <code>--shadow-up</code> is the same shadow cast
+              upward for the consent banner.
+            </p>
+            <TokenTable
+              label="Strokes and shadows"
+              entries={STROKES_AND_SHADOWS}
+              specimen="box"
+            />
+          </div>
+
+          <div class="prose">
+            <h3 id="spacing-and-sizes">Spacing and sizes</h3>
+            <p>
+              These tokens set the page column, the gaps around it and the
+              controls pinned to the bottom of the window. A site with a pinned
+              control sets <code>--dock-bottom</code> to the room it takes, and
+              the footer leaves that much space under its last line.
+            </p>
+            <TokenTable label="Spacing and sizes" entries={SPACING_AND_SIZES} />
+          </div>
+
+          <div class="prose">
+            <h3 id="motion">Motion</h3>
+            <p>
+              <code>--transition</code> is the hover change.
+              <code>--transition-dock</code> moves the scroll-to-top button and
+              the consent banner as the banner opens and closes.
+            </p>
+            <TokenTable label="Motion" entries={MOTION} specimen="motion" />
+          </div>
+
+          <div class="prose">
+            <h3 id="stacking">Stacking</h3>
+            <p>
+              Everything that floats over the page takes its z-index from this
+              ladder. <code>--z-raised</code> and <code>--z-raised-top</code>
+              stack parts inside one component and stay below the rest. 49 and
+              50 are left free for a site's own layers.
+            </p>
+            <TokenTable label="Stacking" entries={STACKING} />
+          </div>
+
+          <div class="prose">
+            <h3 id="breakpoints">Breakpoints</h3>
+            <p>
+              Breakpoints are custom media queries, so a site needs the PostCSS
+              setup in the css README to use them.
+            </p>
+            <TokenTable label="Breakpoints" entries={BREAKPOINTS} />
           </div>
 
           <div class="prose">
@@ -663,78 +770,56 @@ const npmPackages = [
             {/* Scroll boxes are named sections, so tab stops with a
               landmark name: a region that scrolls sideways and a
               keyboard cannot reach fails WCAG 2.1.1 (axe
-              scrollable-region-focusable), and the wide ramps table
+              scrollable-region-focusable), and the wide sample table
               below scrolls at every width. */}
-            <section class="table-scroll" tabindex="0" aria-label="Breakpoints">
+            <section
+              class="table-scroll"
+              tabindex="0"
+              aria-label="Sample table"
+            >
               <table>
                 <thead>
                   <tr>
-                    <th>Breakpoint</th>
-                    <th>Query</th>
-                    <th>What changes</th>
+                    <th>Part</th>
+                    <th>Count</th>
+                    <th>Note</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td><code>--bp-phone</code></td>
-                    <td><code>max-width: 768px</code></td>
-                    <td>
-                      The header's top band is hidden and the footer groups
-                      collapse.
-                    </td>
+                    <td>Sample part A</td>
+                    <td>2</td>
+                    <td>Placeholder note</td>
                   </tr>
                   <tr>
-                    <td><code>--bp-sidebar</code></td>
-                    <td><code>max-width: 991px</code></td>
-                    <td>The two-column row stacks.</td>
-                  </tr>
-                  <tr>
-                    <td><code>--bp-tablet</code></td>
-                    <td><code>max-width: 1024px</code></td>
-                    <td>
-                      Images load a file sized to the screen width instead of
-                      the 990px column.
-                    </td>
+                    <td>Sample part B</td>
+                    <td>4</td>
+                    <td>Placeholder note</td>
                   </tr>
                 </tbody>
               </table>
             </section>
-            <p>
-              This wider table scrolls in its own box. It lists every color
-              primitive in the sheet, with one row per family and one column per
-              stop.
-            </p>
             <section
               class="table-scroll"
               tabindex="0"
-              aria-label="Color primitives"
+              aria-label="Wide sample table"
             >
-              <table class="demo-primitives">
+              <table class="demo-wide-table">
                 <thead>
                   <tr>
-                    <th>Family</th>
-                    {rampStops.map((stop) => <th>{stop}</th>)}
+                    <th>Part</th>
+                    {wideColumns.map((column) => <th>{column}</th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {rampRows.map((row) => <tr>
-                    <td>{row.family}</td>
-                    {row.cells.map((cell) => <td>
-                      {cell ? (
-                        <span class="demo-swatch-cell">
-                          <span
-                            class="demo-swatch"
-                            data-swatch
-                            aria-hidden="true"
-                            style={`background-color:${cell}`}
-                          ></span>
-                          <code>{cell}</code>
-                        </span>
-                      ) : (
-                        ""
-                      )}
-                    </td>)}
-                  </tr>)}
+                  <tr>
+                    <td>Sample part A</td>
+                    {wideColumns.map((_, i) => <td>{i + 1}</td>)}
+                  </tr>
+                  <tr>
+                    <td>Sample part B</td>
+                    {wideColumns.map((_, i) => <td>{(i + 1) * 2}</td>)}
+                  </tr>
                 </tbody>
               </table>
             </section>

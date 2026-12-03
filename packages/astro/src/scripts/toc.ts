@@ -79,6 +79,20 @@ export const mountToc: Island<TocOptions> = (
 
   if (targets.length === 0) return handle;
 
+  /* The panel's list owns its scrolling (toc.css), so a current link
+     past its edge is brought to the middle. Set on the list itself:
+     scrollIntoView would move the page too. */
+  const list = toc.querySelector<HTMLElement>(".toc-links");
+
+  const reveal = (link: HTMLElement): void => {
+    if (!list) return;
+    const box = list.getBoundingClientRect();
+    const own = link.getBoundingClientRect();
+    if (own.top >= box.top && own.bottom <= box.bottom) return;
+
+    list.scrollTop += own.top + own.height / 2 - (box.top + box.height / 2);
+  };
+
   const setCurrent = (id: string): void => {
     const currentLink = links.get(id);
     const parentLink = currentLink ? parents.get(currentLink) : undefined;
@@ -88,6 +102,8 @@ export const mountToc: Island<TocOptions> = (
       else a.removeAttribute("aria-current");
       a.toggleAttribute("data-toc-parent-current", a === parentLink);
     });
+
+    if (currentLink) reveal(currentLink);
   };
 
   /* An anchor jump lands the target's top at the viewport top, above

@@ -87,6 +87,27 @@ export const COMPONENT_GROUPS: GroupEntry[] = [
   },
 ];
 
+/* The h3s of Foundations and Frame, in order, listed under them in the
+   TOC (owner, 2026-12-03). */
+export const FOUNDATIONS: SectionEntry[] = [
+  { id: "colors", title: "Colors" },
+  { id: "type", title: "Type" },
+  { id: "strokes-and-shadows", title: "Strokes and shadows" },
+  { id: "spacing-and-sizes", title: "Spacing and sizes" },
+  { id: "motion", title: "Motion" },
+  { id: "stacking", title: "Stacking" },
+  { id: "breakpoints", title: "Breakpoints" },
+  { id: "icons", title: "Icons" },
+  { id: "table", title: "Table" },
+  { id: "prose-specimen", title: "Prose specimen" },
+  { id: "patterns", title: "Patterns" },
+];
+
+export const FRAME_PARTS: SectionEntry[] = [
+  { id: "header-title-and-search", title: "Header title and search" },
+  { id: "two-column-layout", title: "Two-column layout" },
+];
+
 export function componentGroup(id: string): GroupEntry {
   const found = COMPONENT_GROUPS.find((g) => g.id === id);
 
@@ -95,14 +116,20 @@ export function componentGroup(id: string): GroupEntry {
   return found;
 }
 
-/* The package Toc's items: the sections, with Components' groups as its
-   children. The rail's panel and the inline disclosure under the title
-   both read it. */
+const TOC_CHILDREN: Partial<Record<string, SectionEntry[]>> = {
+  foundations: FOUNDATIONS,
+  frame: FRAME_PARTS,
+  components: COMPONENT_GROUPS,
+};
+
+/* The package Toc's items: the sections, each with its subsections. The
+   rail's panel and the inline disclosure under the title both read it. */
 export const SECTION_TOC: TocItem[] = SECTIONS.map((s) => ({
   id: s.id,
   text: s.title,
-  children:
-    s.id === "components"
-      ? COMPONENT_GROUPS.map((g) => ({ id: g.id, text: g.title, children: [] }))
-      : [],
+  children: (TOC_CHILDREN[s.id] ?? []).map((c) => ({
+    id: c.id,
+    text: c.title,
+    children: [],
+  })),
 }));

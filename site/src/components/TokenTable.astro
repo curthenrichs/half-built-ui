@@ -1,0 +1,66 @@
+---
+/* One kind of token as a boxed table: name, value, use. The value is
+   read from the package's own sheets, so the page cannot drift from
+   them. specimen names the sample drawn in the first column (the
+   demo-token-* classes in site.css). */
+import primitives from "@half-built/css/tokens/primitives.css?raw";
+import themeLight from "@half-built/css/tokens/theme-light.css?raw";
+import breakpoints from "@half-built/css/tokens/breakpoints.css?raw";
+import type { TokenEntry } from "../data/tokens";
+
+interface Props {
+  label: string;
+  entries: TokenEntry[];
+  specimen?: "box" | "motion";
+}
+
+const { label, entries, specimen }: Props = Astro.props;
+
+function valueOf(name: string): string {
+  const rule = new RegExp(`^ {4}${name}:([^;]+);`, "m");
+  const media = new RegExp(`^@custom-media ${name} \\(([^)]+)\\);`, "m");
+
+  const found =
+    rule.exec(primitives) ?? rule.exec(themeLight) ?? media.exec(breakpoints);
+
+  if (!found) throw new Error(`no token "${name}"`);
+
+  return found[1].trim().replace(/\s+/g, " ");
+}
+---
+
+<section class="table-scroll" tabindex="0" aria-label={label}>
+  <table class="demo-token-table">
+    <thead>
+      <tr>
+        {specimen && <th>Specimen</th>}
+        <th>Token</th>
+        <th>Value</th>
+        <th>Used for</th>
+      </tr>
+    </thead>
+    <tbody>
+      {entries.map((e) => <tr>
+        {specimen === "box" && <td>
+          <div class:list={["demo-token-box", `demo-token${e.name}`]} />
+        </td>}
+        {specimen === "motion" && <td>
+          <button
+            type="button"
+            class:list={[
+              "boxed-label",
+              "micro-label",
+              "demo-token-motion",
+              `demo-token${e.name}`,
+            ]}
+          >
+            Hover
+          </button>
+        </td>}
+        <td><code data-token>{e.name}</code></td>
+        <td><code data-token-value>{valueOf(e.name)}</code></td>
+        <td>{e.note}</td>
+      </tr>)}
+    </tbody>
+  </table>
+</section>

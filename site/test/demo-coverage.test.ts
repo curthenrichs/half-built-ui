@@ -1,7 +1,8 @@
 /* Demo coverage: the ui site shows everything a consumer can use. The
    Components section is grouped one level deep, the Patterns table
-   names every class patterns.css defines, the Tokens table lists every
-   role the light theme defines, the primitives table shows each color,
+   names every class patterns.css defines, the Colors table lists every
+   role the light theme defines, the other token tables list every
+   public token, the primitives table shows each color,
    and the demo's own controls look like the system's. Gated behind
    BROWSER_TESTS=1 and run through the site's test:browser script, like
    browser.test.ts. */
@@ -19,6 +20,14 @@ import {
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import sharp from "sharp";
 import { COMPONENT_GROUPS, SECTIONS, SECTION_TOC } from "../src/data/sections";
+import {
+  BREAKPOINTS,
+  INTERNAL_TOKENS,
+  MOTION,
+  SPACING_AND_SIZES,
+  STACKING,
+  STROKES_AND_SHADOWS,
+} from "../src/data/tokens";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 /* HB_PORT_OFFSET shifts every suite's fixed port so a second run
@@ -54,6 +63,33 @@ function lightRoles(): string[] {
   return [...css("tokens/theme-light.css").matchAll(/^ {4}(--[a-z0-9-]+):/gm)]
     .map((m) => m[1])
     .filter((r) => r !== "" && !r.startsWith("--stroke"));
+}
+
+/* Every token the sheets define on :root, with the value written
+   there, plus the custom-media breakpoints. */
+function tokenValues(): Map<string, string> {
+  const values = new Map<string, string>();
+
+  for (const sheet of ["tokens/primitives.css", "tokens/theme-light.css"]) {
+    for (const m of css(sheet).matchAll(/^ {4}(--[a-z0-9-]+):([^;]+);/gm)) {
+      values.set(m[1], m[2].trim().replace(/\s+/g, " "));
+    }
+  }
+
+  for (const m of css("tokens/breakpoints.css").matchAll(
+    /^@custom-media (--[a-z-]+) \(([^)]+)\);/gm,
+  )) {
+    values.set(m[1], m[2]);
+  }
+
+  return values;
+}
+
+/* The primitives whose whole value is a color. */
+function colorPrimitives(): string[] {
+  return [...tokenValues()]
+    .filter(([, v]) => /^(#[0-9a-f]+|rgba?\([^)]*\))$/i.test(v))
+    .map(([name]) => name);
 }
 
 describe.skipIf(!enabled)("demo coverage", () => {
@@ -319,12 +355,83 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(missing).toEqual([]);
   });
 
-  it("the Tokens table lists every light-theme role, colors with a swatch of their value", async () => {
+  it.each(["foundations", "frame"])(
+    "the TOC lists the headings of %s in order",
+    async (id) => {
+      const p = await open();
+
+      const headings = await p.$$eval(`#${id} h3`, (els) =>
+        els.map((e) => ({ id: e.id, text: e.textContent.trim() })),
+      );
+
+      await p.close();
+
+      const children = SECTION_TOC.find((s) => s.id === id)?.children ?? [];
+
+      expect(children.length).toBeGreaterThan(1);
+
+      expect(headings).toEqual(
+        children.map((c) => ({ id: c.id, text: c.text })),
+      );
+    },
+  );
+
+  it.each([
+    ["Strokes and shadows", STROKES_AND_SHADOWS],
+    ["Spacing and sizes", SPACING_AND_SIZES],
+    ["Motion", MOTION],
+    ["Stacking", STACKING],
+    ["Breakpoints", BREAKPOINTS],
+  ])(
+    "the %s table lists its tokens with the sheet's values",
+    async (label, entries) => {
+      const p = await open();
+
+      const rows = await p.$$eval(
+        `#foundations section[aria-label="${label}"] tbody tr`,
+        (trs) =>
+          trs.map((tr) => ({
+            name: tr.querySelector("[data-token]")?.textContent.trim(),
+            value: tr.querySelector("[data-token-value]")?.textContent.trim(),
+          })),
+      );
+
+      await p.close();
+
+      const values = tokenValues();
+
+      expect(rows).toEqual(
+        entries.map((e) => ({ name: e.name, value: values.get(e.name) })),
+      );
+    },
+  );
+
+  it("every token is shown or listed as internal, never both", () => {
+    const listed = [
+      ...STROKES_AND_SHADOWS,
+      ...SPACING_AND_SIZES,
+      ...MOTION,
+      ...STACKING,
+      ...BREAKPOINTS,
+    ].map((e) => e.name);
+
+    /* Colors and Type have their own tests. */
+    const own = [...tokenValues().keys()].filter(
+      (name) =>
+        !lightRoles().includes(name) &&
+        !colorPrimitives().includes(name) &&
+        !/^--font-(size-|body$)/.test(name),
+    );
+
+    expect([...listed, ...INTERNAL_TOKENS].sort()).toEqual(own.sort());
+  });
+
+  it("the Colors table lists every light-theme role, colors with a swatch of their value", async () => {
     const roles = lightRoles();
     const p = await open();
 
     const rows = await p.$$eval(
-      'section[aria-label="Tokens"] tbody tr',
+      'section[aria-label="Colors"] tbody tr',
       (trs) =>
         trs.map((tr) => {
           const name = tr.querySelectorAll("td")[1].textContent.trim();
