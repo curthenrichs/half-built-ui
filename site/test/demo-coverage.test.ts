@@ -1005,6 +1005,45 @@ describe.skipIf(!enabled)("demo coverage", () => {
      empty, so the live region was not in the accessibility tree when its
      text arrived. A status line stays rendered and only its margin
      collapses when empty. */
+  it.each([
+    ["/cookies/", "[data-consent-saved]"],
+    ["/", ".subscribe-status"],
+  ])(
+    "on %s the status line takes no room while empty, and only a gap above its message",
+    async (path, sel) => {
+      const p = await open();
+
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+
+      const margins = await p.$eval(sel, (el) => {
+        const read = () => {
+          const s = getComputedStyle(el);
+
+          return [s.marginTop, s.marginBottom];
+        };
+
+        /* A page may put the form in a prose column (the blog's
+           newsletter page does); the demo's sits outside one. */
+        if (!el.closest(".prose")) el.parentElement?.classList.add("prose");
+
+        const empty = read();
+        const height = el.getBoundingClientRect().height;
+
+        el.textContent = "Sample message.";
+
+        return { empty, height, message: read() };
+      });
+
+      await p.close();
+
+      expect(margins).toEqual({
+        empty: ["0px", "0px"],
+        height: 0,
+        message: ["10px", "0px"],
+      });
+    },
+  );
+
   it("status lines stay rendered while empty, so screen readers hear what arrives", async () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
 

@@ -8,8 +8,9 @@
   }
 
   /* Paragraphs take a 1.5em bottom margin; heading sizes and margins stay
-   on the fluid type scale rather than browser defaults. */
-  .prose p {
+   on the fluid type scale rather than browser defaults. A .status-line
+   keeps the pattern's own margin; :where() adds no specificity. */
+  .prose p:where(:not(.status-line)) {
     margin: 0 0 1.5em;
   }
 
