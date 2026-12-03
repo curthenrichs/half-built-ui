@@ -527,6 +527,28 @@ describe.skipIf(!enabled)("demo coverage", () => {
     for (const c of captions) expect(c).not.toBe("");
   });
 
+  it("the demo's lone trigger buttons are centered in their column", async () => {
+    const p = await open();
+
+    const offsets = await p.$$eval(
+      "#components :is(.demo-consent-open, .demo-path-player)",
+      (els) =>
+        els.map((e) => {
+          const own = e.getBoundingClientRect();
+          const column = e.closest(".prose")?.getBoundingClientRect();
+
+          if (!column) throw new Error("no column");
+
+          return own.left + own.width / 2 - (column.left + column.width / 2);
+        }),
+    );
+
+    await p.close();
+
+    expect(offsets.length).toBe(2);
+    for (const o of offsets) expect(Math.abs(o)).toBeLessThan(1);
+  });
+
   it("the demo's trigger buttons are the system's Button", async () => {
     const p = await open();
 
