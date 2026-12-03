@@ -59,6 +59,12 @@ jobs:
         env: { PUPPETEER_SKIP_DOWNLOAD: "1" }
       - run: npm run build:site
       - run: npx playwright install ${{ matrix.browser }}
+      # Guidepup's setup needs Error.isError (Node 24) to print why it
+      # failed; on 22 it crashes while printing. The flows run on 22.
+      - uses: actions/setup-node@v5
+        if: matrix.reader == 'voiceover'
+        with:
+          node-version: 24
       # The @guidepup/setup CLI is the supported route (the old
       # guidepup/setup-action is archived and points here). setup
       # readies the OS for automation (on macOS, the VoiceOver
@@ -69,6 +75,10 @@ jobs:
         run: |
           npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }} ||
             npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }}
+      - uses: actions/setup-node@v5
+        if: matrix.reader == 'voiceover'
+        with:
+          node-version: 22
       - run: npx --yes @guidepup/setup@0.29.3 install ${{ matrix.reader }}
       # macOS opens a Quick Note from the bottom-right hot corner, and it
       # took VoiceOver's focus in the banner flow (2026-12-02).

@@ -205,6 +205,33 @@ export async function frontmostApp(): Promise<string> {
   }
 }
 
+/* Fails unless the reader has spoken the phrase, or speaks it within
+   the timeout, without moving it. Guidepup reads once just after its
+   command, so a late phrase needs the wait. A failure names what was
+   heard and the app in front. */
+export async function expectStartsOn(
+  sr: ScreenReaderPlaywright,
+  parts: string[],
+  timeoutMs = 5000,
+): Promise<void> {
+  const first = await sr.lastSpokenPhrase();
+
+  if (says(first, ...parts)) return;
+
+  const read =
+    process.platform === "darwin"
+      ? voiceOverPhrase
+      : () => sr.lastSpokenPhrase();
+
+  const r = await listen(read, parts, timeoutMs);
+
+  if (!r.heard) {
+    throw new Error(
+      `the reader did not start on "${parts.join(" + ")}"; first heard: "${first}"; then: ${JSON.stringify(r)} [front: ${await frontmostApp()}]`,
+    );
+  }
+}
+
 /* Every test writes its whole spoken-phrase log to its results folder,
    pass or fail, for the workflow's artifact. Call from afterEach. */
 export async function saveSpokenLog(

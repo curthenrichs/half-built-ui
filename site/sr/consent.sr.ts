@@ -9,7 +9,12 @@
    empty and the banner asks. */
 import { screenReaderTest as test } from "@guidepup/playwright";
 import { expect } from "@playwright/test";
-import { expectHeardOnPress, nextUntil, saveSpokenLog, says } from "./phrases";
+import {
+  expectHeardOnPress,
+  expectStartsOn,
+  nextUntil,
+  saveSpokenLog,
+} from "./phrases";
 
 test.afterEach(async ({ screenReader }, testInfo) => {
   await saveSpokenLog(screenReader, testInfo);
@@ -30,9 +35,7 @@ test("consent banner: skip link, All cookies, confirmation, Hide", async ({
      point its own way. act() presses what the reader is on, so it never
      follows a link the reader did not speak. The reader starts on the
      skip link, so it is the first thing a reader user hears. */
-  expect(
-    says(await screenReader.lastSpokenPhrase(), "skip to cookie choices"),
-  ).toBe(true);
+  await expectStartsOn(screenReader, ["skip to cookie choices"]);
 
   await screenReader.act();
   await expect(page.locator("[data-consent-banner]")).toBeFocused();
