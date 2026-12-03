@@ -155,13 +155,15 @@
       order: 1;
     }
 
-    /* In flow on phones, no longer sharing the bottom rule: the label
-       cap (plate-modal.css) does not apply. */
+    /* In flow on phones, no longer sharing the bottom rule: the cap is
+       the plate's whole column, box edges included, instead of half the
+       rule (plate-modal.css). */
     .pp-plate .pp-readout {
       position: static;
       order: 2;
       margin: 8px auto 0;
-      max-width: none;
+      box-sizing: border-box;
+      max-width: 100%;
     }
 
     /* With the readout in flow, the bottom rule has one label, and it

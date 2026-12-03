@@ -4,6 +4,10 @@
 import type { ImageMetadata } from "astro";
 import type { Badge } from "../scripts/core/badges";
 
+/* The level of a heading a component draws: whatever sits below the
+   heading the component is placed under. */
+export type HeadingLevel = 2 | 3 | 4 | 5 | 6;
+
 export interface PostCardModel {
   href: string;
   title: string;

@@ -4,7 +4,15 @@ import Base from "../layouts/Base.astro";
 import Rail from "../components/Rail.astro";
 import Toc from "@half-built/astro/components/Toc.astro";
 import { SECTION_TOC, componentGroup } from "../data/sections";
-import Imports from "../components/Imports.astro";
+import ShowCode from "../components/ShowCode.astro";
+import TokenTable from "../components/TokenTable.astro";
+import {
+  BREAKPOINTS,
+  MOTION,
+  SPACING_AND_SIZES,
+  STACKING,
+  STROKES_AND_SHADOWS,
+} from "../data/tokens";
 import EditorNote from "@half-built/astro/content/EditorNote.astro";
 import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
 import WhenPublished from "@half-built/astro/content/WhenPublished.astro";
@@ -14,6 +22,7 @@ import PostCard from "@half-built/astro/components/PostCard.astro";
 import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
 import Pagination from "@half-built/astro/components/Pagination.astro";
 import Icon from "@half-built/astro/components/Icon.astro";
+import { ICON_NAMES } from "@half-built/astro/scripts/core/icons.ts";
 import YouTubeEmbed from "@half-built/astro/content/YouTubeEmbed.astro";
 import {
   GENAI_BADGE,
@@ -309,6 +318,11 @@ const tokenEntries = [
   },
 ];
 
+/* Philosophy's specimen: the two accent roles from the Colors table. */
+const accentEntries = tokenEntries.filter(
+  (e) => e.role === "--accent-1" || e.role === "--accent-2",
+);
+
 import primitivesSheet from "@half-built/css/tokens/primitives.css?raw";
 
 const STOP = /^(\d+|a\d+|vivid|dim)$/;
@@ -345,27 +359,27 @@ const rampRows = [...ramps.entries()].map(([family, row]) => ({
   cells: rampStops.map((stop) => row.get(stop) ?? ""),
 }));
 
+/* Enough columns to scroll sideways at every window width. */
+const wideColumns = Array.from({ length: 16 }, (_, i) => `Reading ${i + 1}`);
+
 const codeSample = `def read_ir(code):
     return "power" if code == 0x40BF else "unknown"`;
 
 const frameImports = `import Masthead from "@half-built/astro/components/Masthead.astro";
 import Footer from "@half-built/astro/components/Footer.astro";
 import ThemeToggle from "@half-built/astro/components/ThemeToggle.astro";
-import TwoColumn from "@half-built/astro/components/TwoColumn.astro";`;
+import TwoColumn from "@half-built/astro/components/TwoColumn.astro";
+import Toc from "@half-built/astro/components/Toc.astro";`;
 
-const cardImports = `import PostCard from "@half-built/astro/components/PostCard.astro";
-import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
-import { deriveExcerpt } from "@half-built/astro/lib/excerpt.ts";
-import ExcerptStart from "@half-built/astro/content/ExcerptStart.astro";`;
-
-const componentImports = `import Pagination from "@half-built/astro/components/Pagination.astro";
-import PostNavigation from "@half-built/astro/components/PostNavigation.astro";
-import Widget from "@half-built/astro/components/Widget.astro";
-import LinkListWidget from "@half-built/astro/components/LinkListWidget.astro";
-import Subscribe from "@half-built/astro/components/Subscribe.astro";
+const componentImports = `import Subscribe from "@half-built/astro/components/Subscribe.astro";
 import Button from "@half-built/astro/content/Button.astro";
+import Field from "@half-built/astro/components/Field.astro";
+import ConsentBanner from "@half-built/astro/components/ConsentBanner.astro";
+import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";
 import Callout from "@half-built/astro/content/Callout.astro";
 import EditorNote from "@half-built/astro/content/EditorNote.astro";
+import Popout from "@half-built/astro/components/Popout.astro";
+import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
 import WhenPublished from "@half-built/astro/content/WhenPublished.astro";
 import PostLink from "@half-built/astro/content/PostLink.astro";
 import Group from "@half-built/astro/content/Group.astro";
@@ -374,21 +388,27 @@ import Spacer from "@half-built/astro/content/Spacer.astro";
 import Quote from "@half-built/astro/content/Quote.astro";
 import Walkthrough from "@half-built/astro/content/Walkthrough.astro";
 import Step from "@half-built/astro/content/Step.astro";
-import Gallery from "@half-built/astro/content/Gallery.astro";
-import GalleryImage from "@half-built/astro/content/GalleryImage.astro";
+import PostCard from "@half-built/astro/components/PostCard.astro";
+import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
+import { deriveExcerpt } from "@half-built/astro/lib/excerpt.ts";
+import ExcerptStart from "@half-built/astro/content/ExcerptStart.astro";
+import LinkListWidget from "@half-built/astro/components/LinkListWidget.astro";
+import Widget from "@half-built/astro/components/Widget.astro";
+import StatLedger from "@half-built/astro/components/StatLedger.astro";
+import Meter from "@half-built/astro/components/Meter.astro";
 import BlogImage from "@half-built/astro/content/BlogImage.astro";
 import YouTubeEmbed from "@half-built/astro/content/YouTubeEmbed.astro";
+import Gallery from "@half-built/astro/content/Gallery.astro";
+import GalleryImage from "@half-built/astro/content/GalleryImage.astro";
 import MediaText from "@half-built/astro/content/MediaText.astro";
-import Popout from "@half-built/astro/components/Popout.astro";
-import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
-import ConsentBanner from "@half-built/astro/components/ConsentBanner.astro";
-import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";
-import Field from "@half-built/astro/components/Field.astro";`;
+import Pagination from "@half-built/astro/components/Pagination.astro";
+import PostNavigation from "@half-built/astro/components/PostNavigation.astro";`;
 
 const cssImports = `import "@half-built/css/tokens";
 import "@half-built/css/prose.css";
 import "@half-built/css/patterns.css";
-import Palette from "@half-built/astro/content/Palette.astro";`;
+import Palette from "@half-built/astro/content/Palette.astro";
+import Icon from "@half-built/astro/components/Icon.astro";`;
 
 const popoutLayoutSample = `---
 import "@half-built/css/popout.css";
@@ -408,6 +428,8 @@ import Popout from "@half-built/astro/components/Popout.astro";
   A note can contain a <a href="https://www.npmjs.com/package/@half-built/astro">link</a> and
   <code>inline code</code>.
 </Popout>`;
+
+const iconSample = `<Icon name="search" size={14} />`;
 
 const titleSlotSample = `---
 import Masthead from "@half-built/astro/components/Masthead.astro";
@@ -503,24 +525,41 @@ const npmPackages = [
             panel form. Its own landmark name, so the two navs differ. */}
         <Toc form="inline" navLabel="Sections menu" items={SECTION_TOC} />
 
-        <section id="intro">
+        <section id="philosophy">
           <div class="prose">
-            <h2>About</h2>
-            <div class="section-intro" data-section-intro="intro">
+            <h2>Philosophy</h2>
+            <p>
+              This design system is styled to evoke a living lab notebook, where
+              the interactive bits feel like someone imagined them sitting right
+              there on the page.
+            </p>
+            <p>
+              The two accent colors are orange and cyan, because orange plus
+              cyan == science! You can change both. The palette editor in the
+              corner retunes them live and prints the values to paste into your
+              stylesheet.
+            </p>
+            <p>
+              Everything gets thick, bold, black outlines and fun colors.
+              There's plenty of whimsy, without anything being too polished.
+              It's not called half-built for nothing.
+            </p>
+            <p>Below are the outlines and both accents in action.</p>
+            <Palette entries={accentEntries} label="Accents" />
+          </div>
+        </section>
+
+        <section id="getting-started">
+          <div class="prose">
+            <h2>Getting started</h2>
+            <div class="section-intro" data-section-intro="getting-started">
               <p>
-                This page shows every component in the half-built design system.
-                The system was extracted from
+                The half-built design system was extracted from
                 <a href="https://half-built-robots.com">half-built-robots.com</a
-                >. That site uses these packages. All three packages are
+                >, which runs on these packages. The css package holds the
+                styles, the astro package holds the components, and the tooling
+                package holds the lint presets and test helpers. All three are
                 published on npm under the MIT license.
-              </p>
-              <p>
-                The palette editor in the corner changes the theme variables
-                live. It also prints the current values as a block that can be
-                pasted into a stylesheet. The block holds every theme value.
-                Eight are brand colors and four are code viewer colors. Syntax
-                highlighting reads the same variables, so the code and its
-                background change with the palette.
               </p>
             </div>
             <!-- A real CodeBlock, not an inline code span, so the code
@@ -534,7 +573,7 @@ const npmPackages = [
                 transformers={[codeVars]}
               />
             </CodeBlock>
-            <ul class="demo-npm-links">
+            <ul class="demo-npm-links list-plain" role="list">
               {npmPackages.map((pkg) => <li>
                 <a href={pkg.href}><code>{pkg.name}</code></a>
               </li>)}
@@ -542,1021 +581,38 @@ const npmPackages = [
           </div>
         </section>
 
-        <section id="frame">
+        <section id="foundations">
           <div class="prose">
-            <h2>Frame</h2>
-            <div class="section-intro" data-section-intro="frame">
+            <h2>Foundations</h2>
+            <div class="section-intro" data-section-intro="foundations">
               <p>
-                The header and footer come from the package and contain no
-                site-specific values. The site name and other identity details
-                are passed in as typed props. The theme toggle is in the header,
-                and a second copy is in the palette panel next to the color
-                pickers. All toggles on a page stay in sync.
-              </p>
-            </div>
-            <Imports code={frameImports} />
-          </div>
-
-          <div class="prose">
-            <h3>Header title and search</h3>
-            <p>
-              The header's <code>title</code> slot replaces the text inside the
-              home link. The centering, the boxed tagline, and the heading level
-              stay with the package, and the slotted element's own class carries
-              any font change. With the slot empty, <code>siteName</code>{" "}
-              renders as plain text. Passing
-              <code>searchAction={"{false}"}</code>{" "} removes the search
-              button, flyout, and form from the header. The privacy page here
-              does that. Elsewhere the header's search points at a stand-in
-              page, since this site has no search index.
-            </p>
-            <div class="demo-title-slot-sample">
-              <CodeBlock>
-                <Code
-                  code={titleSlotSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-            </div>
-          </div>
-
-          <h3>Two-column layout</h3>
-          <div class="prose">
-            <p>
-              TwoColumn is the page row. It holds the main column and a sidebar.
-              The sidebar takes 30% of the row and stacks under the main column
-              at the sidebar breakpoint. The frame below stands in for the page.
-            </p>
-          </div>
-          <div class="rule-box demo-two-column">
-            <TwoColumn mainTag="div">
-              <div class="prose">
-                <p>
-                  This is the main column. It holds post bodies, archives and
-                  static pages. Its width is whatever the sidebar leaves.
-                </p>
-                <p>
-                  A second placeholder paragraph gives the column some length
-                  next to the sidebar.
-                </p>
-              </div>
-              <aside class="sidebar" slot="aside" aria-label="Sample sidebar">
-                <LinkListWidget
-                  title="Sidebar links"
-                  items={linkListItems}
-                  headingLevel={4}
-                />
-              </aside>
-            </TwoColumn>
-          </div>
-        </section>
-
-        <section id="cards">
-          <div class="prose">
-            <h2>Cards</h2>
-            <div class="section-intro" data-section-intro="cards">
-              <p>
-                PostCard is the card used on archive pages. The second card here
-                is marked as a draft. The draft badge lets an unfinished post be
-                published while still labeled as unfinished. The third card has
-                the AI Art and Demo badges. One marks an AI-generated image and
-                the other marks a post with an interactive demo. The fourth card
-                is a post by a guest author. It carries the Guest badge after
-                the other two. The fifth card is by a guest whose name is one
-                long handle in lowercase. The name wraps inside the card and
-                keeps its own capitalization. CategoryCard is a smaller tile. It
-                shows an image with the category name on a chip over its bottom
-                edge.
+                The rest of the system is built on the tokens, the prose sheet
+                and the patterns. The tokens are the CSS variables that
+                components read, and every color on this page comes from them.
+                Each value is tuned to pass WCAG AA against its background.
               </p>
               <p>
-                A card's text is taken from the post body. In the Derived
-                excerpt example below, the text starts after an
-                <code>ExcerptStart</code> marker. The aside above the marker is
-                left out.
+                The palette editor sets twelve of the tokens. Eight are brand
+                colors and four are code viewer colors. Syntax highlighting
+                reads the same variables, so code blocks change with the
+                palette. The editor prints every theme value as a block that can
+                be pasted into a stylesheet.
               </p>
             </div>
-            <Imports code={cardImports} />
+            <ShowCode code={cssImports} lang="ts" label="Show imports" />
           </div>
 
-          <h3>Post cards</h3>
-          <div class="demo-card-grid">
-            {posts.map((post) => (
-              <PostCard {...post} />
-            ))}
-          </div>
-
-          <h3>Derived excerpt</h3>
           <div class="prose">
+            <h3 id="colors">Colors</h3>
             <p>
-              The sample post body is passed through <code>deriveExcerpt</code>
-              to produce the card's text. Text before the marker is not
-              included.
+              The first table lists the color roles that components read, with
+              the value of each in the current theme and palette. The second
+              lists the color primitives the roles are built from, with one row
+              per family and one column per stop. Components never read a
+              primitive directly.
             </p>
-          </div>
-          <div class="demo-excerpt">
-            <div class="prose">
-              <CodeBlock filename="sample-post.mdx">
-                <Code
-                  code={excerptSampleBody}
-                  lang="mdx"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-            </div>
-            <div class="demo-card-grid">
-              <PostCard {...excerptCard} />
-            </div>
-          </div>
 
-          <h3>Category cards</h3>
-          <div class="demo-card-grid demo-card-grid-narrow">
-            {categoryCards.map((c) => (
-              <CategoryCard name={c.name} href={c.href} image={c.image} />
-            ))}
-          </div>
-        </section>
-
-        <section id="components">
-          <div class="prose">
-            <h2>Components</h2>
-            <div class="section-intro" data-section-intro="components">
-              <p>
-                This section covers the rest of the package, including
-                navigation and the blocks used in post bodies. Page-level
-                components are imported from <code>components/</code> and post
-                body blocks from <code>content/</code>. The split only reflects
-                where the files live. No component in the system caps the width
-                of text. Text width comes from the layout's column.
-              </p>
-            </div>
-            <Imports code={componentImports} />
-          </div>
-
-          <div class="prose">
-            <h3 id={componentGroup("navigation").id}>
-              {componentGroup("navigation").title}
-            </h3>
-          </div>
-
-          <div class="prose">
-            <h4 id="pagination">Pagination</h4>
-            <p>
-              Pagination is the numbered row at the bottom of an archive page.
-              It renders nothing when there is only one page.
-            </p>
-          </div>
-          <Pagination current={2} total={4} base="#" />
-
-          <div class="prose">
-            <h4 id="post-navigation">Post navigation</h4>
-            <p>
-              PostNavigation is the pair of links at the end of a post. The
-              newer post is on the left and the older post is on the right. This
-              matches the newest-first order of the archives.
-            </p>
-          </div>
-          <PostNavigation prev={prevPost} next={nextPost} />
-
-          <div class="prose">
-            <h3 id={componentGroup("widgets").id}>
-              {componentGroup("widgets").title}
-            </h3>
-          </div>
-
-          <div class="prose">
-            <h4 id="link-list-widget-and-widget">
-              Link list widget and Widget
-            </h4>
-            <p>
-              Widget is a heading above arbitrary content. LinkListWidget is a
-              Widget filled with a list of links and their counts.
-            </p>
-          </div>
-          <div class="demo-widget-row">
-            <LinkListWidget title="Sample links" items={linkListItems} />
-            <Widget title="Plain widget">
-              <p>
-                A Widget with arbitrary content in its body instead of a link
-                list.
-              </p>
-            </Widget>
-          </div>
-
-          <div class="prose">
-            <h4 id="stat-ledger">Stat ledger</h4>
-            <p>
-              StatLedger sets a few figures side by side in one ruled box, a
-              label over each value. One figure can take the accent. It is a
-              description list, so a screen reader pairs each label with its
-              value, and it stacks into one column at phone width.
-            </p>
-          </div>
-          <StatLedger
-            label="Sample figures"
-            items={[
-              { label: "Sample A", value: "1,024 units" },
-              { label: "Sample B", value: "512 units" },
-              { label: "Ratio", value: "50.0%", accent: true },
-            ]}
-          />
-
-          <div class="prose">
-            <h4 id="meter">Meter</h4>
-            <p>
-              Meter is a segmented bar that shows a count against its total. It
-              needs no script, and a screen reader announces it as a meter with
-              its reading. A value outside the range stops at the nearest end.
-              The bar has 10 segments unless told otherwise, and
-              <code>segments=&#123;0&#125;</code> draws it without ticks.
-            </p>
-          </div>
-          <div class="demo-meter-stack">
-            <figure class="demo-meter">
-              <Meter label="Sample progress" value={3} max={10} />
-              <figcaption class="caption">
-                3 of 10, in the default 10 segments.
-              </figcaption>
-            </figure>
-            <figure class="demo-meter">
-              <Meter
-                label="Sample overshoot"
-                value={14}
-                max={10}
-                valueText="Over the top"
-              />
-              <figcaption class="caption">
-                14 of 10 stops at the end and reads "Over the top".
-              </figcaption>
-            </figure>
-            <figure class="demo-meter">
-              <Meter
-                label="Sample empty total"
-                value={5}
-                max={0}
-                segments={4}
-              />
-              <figcaption class="caption">
-                A total of 0 reads as empty, here in 4 segments.
-              </figcaption>
-            </figure>
-            <figure class="demo-meter">
-              <Meter label="Sample smooth" value={7} max={10} segments={0} />
-              <figcaption class="caption">
-                7 of 10 with segments set to 0: a plain bar.
-              </figcaption>
-            </figure>
-            <figure class="demo-meter">
-              <Meter
-                label="Sample scale"
-                value={6}
-                max={8}
-                segments={4}
-                tickLabels
-              />
-              <figcaption class="caption">
-                6 of 8 with its ticks numbered.
-              </figcaption>
-            </figure>
-            <figure class="demo-meter">
-              <Meter
-                label="Sample ends"
-                value={30}
-                max={100}
-                segments={0}
-                minLabel="Empty"
-                maxLabel="Full"
-              />
-              <figcaption class="caption">
-                A plain bar with min and max labels.
-              </figcaption>
-            </figure>
-            <figure class="demo-meter">
-              <Meter label="Sample missing value" value={Number.NaN} max={10} />
-              <figcaption class="caption">
-                A missing value reads as empty.
-              </figcaption>
-            </figure>
-          </div>
-
-          <div class="prose">
-            <h3 id={componentGroup("media").id}>
-              {componentGroup("media").title}
-            </h3>
-          </div>
-
-          <div class="prose">
-            <h4 id="path-player">Path player</h4>
-            <p>
-              The path player opens in the plate modal and adds playback
-              controls and a timeline. The caller supplies the samples, the
-              tracks under the stage, and the stage itself. The stage in this
-              demo is a point moving on a closed curve. When reduced motion is
-              set, the player opens paused. This demo turns on scrubbing, so
-              dragging along the timeline or pressing the arrow keys moves
-              playback to that point.
-            </p>
-            <p class="button-row">
-              <Button variant="accent-1" class="demo-path-player"
-                >Open the path player</Button
-              >
-            </p>
-            <CodeBlock>
-              <Code
-                code={pathPlayerSample}
-                lang="astro"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
-          </div>
-
-          <div class="prose">
-            <h4 id="plate-frame">Plate frame</h4>
-            <p>
-              The plate frame puts the plate modal's frame around content on the
-              page. The button in its corner opens that content full size in the
-              plate modal. Closing the modal puts it back. At phone width the
-              corners drop away, the same as in the modal. PlateFrame renders
-              the whole frame, so a component that frames content, like the
-              YouTube embed, uses it instead of rebuilding the frame. Inside a
-              Gallery it becomes a plain tile.
-            </p>
-          </div>
-          <PlateFrame
-            label="Plate frame sample"
-            enlargeLabel="Enlarge sample"
-            class="demo-plate-frame"
-            plateClass="demo-plate"
-            zoneClass="demo-zone"
-          >
-            <img
-              src={placeholderWide.src}
-              width={placeholderWide.width}
-              height={placeholderWide.height}
-              alt="Placeholder sample, a wide geometric figure"
-            />
-          </PlateFrame>
-          <div class="prose">
-            <CodeBlock>
-              <Code
-                code={plateFrameSample}
-                lang="astro"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
-          </div>
-
-          <div class="prose">
-            <h4 id="youtube-embed">YouTube embed</h4>
-            <p>
-              The YouTube embed shows one YouTube video. Nothing loads from
-              Google until All cookies is chosen in the consent banner. Until
-              then the spot shows a stand-in image, a link that reopens the
-              banner and a link to the video on YouTube. After that it shows the
-              video's thumbnail, and the player loads when its play button is
-              pressed. The aspect prop sets the box's shape before anything
-              loads. Several spots go in a Gallery.
-            </p>
-          </div>
-          <div id="youtube-embed-demo" class="prose">
-            <YouTubeEmbed
-              id="j5a0jTc9S10"
-              title="Sample video, 16:9"
-              caption="A 16:9 spot."
-              cookiesHref="/cookies/"
-            />
-            <YouTubeEmbed
-              id="j5a0jTc9S10"
-              title="Sample video, 9:16"
-              caption="A 9:16 spot."
-              aspect="9:16"
-              cookiesHref="/cookies/"
-            />
-            <Gallery columns={3} caption="Three spots in a Gallery.">
-              <YouTubeEmbed
-                id="j5a0jTc9S10"
-                title="Sample video, one"
-                cookiesHref="/cookies/"
-              />
-              <YouTubeEmbed
-                id="j5a0jTc9S10"
-                title="Sample video, two"
-                cookiesHref="/cookies/"
-              />
-              <YouTubeEmbed
-                id="j5a0jTc9S10"
-                title="Sample video, three"
-                cookiesHref="/cookies/"
-              />
-            </Gallery>
-            <CodeBlock>
-              <Code
-                code={youTubeSample}
-                lang="astro"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
-          </div>
-
-          <div class="prose">
-            <h4 id="gallery">Gallery</h4>
-            <Gallery
-              columns={3}
-              caption="Three placeholder images in a bracket frame."
-            >
-              <GalleryImage
-                src={placeholderSquare}
-                alt="Placeholder geometric figure, one"
-                caption="Image one"
-              />
-              <GalleryImage
-                src={placeholderSquare}
-                alt="Placeholder geometric figure, two"
-                caption="Image two"
-              />
-              <GalleryImage
-                src={placeholderSquare}
-                alt="Placeholder geometric figure, three"
-                caption="Image three"
-              />
-            </Gallery>
-          </div>
-
-          <div class="prose">
-            <h4 id="blog-image">Blog image</h4>
-            <BlogImage
-              src={placeholderWideRaster}
-              alt="Wide placeholder image"
-              caption="A full-width figure with a caption and the AI Art badge."
-              badges={[GENAI_BADGE]}
-            />
-            <BlogImage
-              src={placeholderSquare}
-              alt="Square placeholder image"
-              caption="A narrow figure, capped at 495px wide."
-              narrow
-            />
-            <figure class="demo-img-loading-figure">
-              <span class="img-frame demo-img-loading"></span>
-              <figcaption class="caption">
-                SmartImage shows this frame while its image downloads. Here it
-                is held on for the demo.
-              </figcaption>
-            </figure>
-          </div>
-
-          <div class="prose">
-            <h4 id="media-text">Media text</h4>
-            <MediaText src={placeholderWide} alt="Wide placeholder image">
-              <p>
-                MediaText puts media on one side and prose on the other. This is
-                the caption slot. It holds a short paragraph rather than a
-                single line. On a phone the image stacks above the prose, which
-                is centered like a figure caption.
-              </p>
-            </MediaText>
-            <MediaText
-              src={placeholderSquare}
-              alt="Square placeholder image"
-              mediaSide="right"
-              natural
-            >
-              <p>
-                The natural variant shows the image at its own size instead of
-                filling its side.
-              </p>
-            </MediaText>
-          </div>
-
-          <div class="prose">
-            <h3 id={componentGroup("forms").id}>
-              {componentGroup("forms").title}
-            </h3>
-          </div>
-
-          <div class="prose">
-            <h4 id="subscribe">Subscribe</h4>
-            <p>
-              Subscribe is a standard form with a method and an action, so it
-              submits with JavaScript turned off. Its text is in named slots and
-              can be replaced without forking the component. Its status lines
-              can be replaced through the messages prop.
-            </p>
-          </div>
-          <Subscribe
-            variant="page"
-            action="https://example.com/subscribe"
-            publicUrl="example.com/subscribe"
-            messages={{ invalid: "Sample override. That address will not do." }}
-          >
-            <Fragment slot="fine-print"
-              >Placeholder form. This demo does not send email. The action is
-              not a real endpoint.</Fragment
-            >
-          </Subscribe>
-
-          <div class="prose">
-            <h4 id="button">Button</h4>
-            <p>Button has four variants and two sizes.</p>
-            <p class="button-row">
-              <Button variant="plain">Plain</Button>
-              <Button variant="shaded">Shaded</Button>
-              <Button variant="accent-1">Accent 1</Button>
-              <Button variant="accent-2" size="lg">Accent 2, large</Button>
-            </p>
-            <p>A single call to action uses the centered row.</p>
-            <p class="button-row button-row-center">
-              <Button variant="accent-2" href="#"
-                >Centered call to action</Button
-              >
-            </p>
-          </div>
-
-          <div class="prose">
-            <h4 id="radio-and-checkbox">Radio and checkbox</h4>
-            <p>
-              A label with the <code>choice</code> class draws the radio or
-              checkbox it wraps as an ink ring with an accent mark. The radio is
-              round and gets a dot. The checkbox is square and gets a check. A
-              fieldset with the <code>choice-set</code> class groups them.
-            </p>
-            <div class="demo-choices">
-              <fieldset class="choice-set">
-                <legend>Radio</legend>
-                <label class="choice">
-                  <input type="radio" name="demo-radio" value="one" checked />
-                  First option
-                </label>
-                <label class="choice">
-                  <input type="radio" name="demo-radio" value="two" />
-                  Second option
-                </label>
-              </fieldset>
-              <fieldset class="choice-set">
-                <legend>Checkbox</legend>
-                <label class="choice">
-                  <input type="checkbox" value="first" checked />
-                  Checked
-                </label>
-                <label class="choice">
-                  <input type="checkbox" value="second" />
-                  Not checked
-                </label>
-                <label class="choice">
-                  <input type="checkbox" value="third" disabled />
-                  Disabled
-                </label>
-              </fieldset>
-            </div>
-          </div>
-
-          <div class="prose">
-            <h4 id="form-fields">Form fields</h4>
-            <p>
-              Field draws a text field, dropdown, text area, file picker or
-              color picker in the same square box as the search field, and a
-              slider as Meter's bar with a square knob, each with its label
-              above, an optional hint and an error line. It links the hint and
-              error to the control for screen readers, gives a control with an
-              error a red border, and adds "(required)" to a required field's
-              label. A dropdown's options go inside the component. The number
-              field keeps the browser's own arrows, which do not match the
-              dropdown's chevron: browsers only allow hiding them, not restyling
-              them.
-            </p>
-            <div class="demo-fields">
-              <Field
-                label="Full name"
-                name="demo-name"
-                hint="As it should appear on a badge."
-                autocomplete="name"
-                placeholder="Sample text"
-                required
-              />
-              <Field
-                label="Email"
-                name="demo-email"
-                type="email"
-                hint="Used only for replies."
-                error="Sample error. Enter an email address."
-                value="not an address"
-              />
-              <Field
-                label="Quantity"
-                name="demo-quantity"
-                type="number"
-                min="1"
-                max="9"
-                value="1"
-              />
-              <Field label="Plan" name="demo-plan" type="select">
-                <option>Free</option>
-                <option selected>Standard</option>
-                <option>Large</option>
-              </Field>
-              <Field
-                label="Message"
-                name="demo-message"
-                type="textarea"
-                rows="4"
-                value="Sample message text, set through the value prop."
-              />
-              <Field label="Attachment" name="demo-attachment" type="file" />
-              <Field
-                label="Highlight"
-                name="demo-highlight"
-                type="color"
-                value="#2fbf71"
-              />
-              <Field
-                label="Volume"
-                name="demo-volume"
-                type="range"
-                min="0"
-                max="10"
-                value="6"
-                minLabel="Quiet"
-                maxLabel="Loud"
-              />
-              <Field
-                label="Level"
-                name="demo-level"
-                type="range"
-                min="0"
-                max="5"
-                value="2"
-                segments={5}
-                tickLabels
-                hint="With segments set, the slider shows Meter's ticks, numbered here."
-              />
-              <Field
-                label="Disabled"
-                name="demo-disabled"
-                value="Cannot be edited"
-                disabled
-              />
-            </div>
-            <p>Without the component, the same classes go on plain markup:</p>
-            <CodeBlock>
-              <Code
-                code={fieldMarkupSample}
-                lang="html"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
-          </div>
-
-          <div class="prose">
-            <h3 id={componentGroup("feedback").id}>
-              {componentGroup("feedback").title}
-            </h3>
-          </div>
-
-          <div class="prose">
-            <h4 id="consent-banner-demo">Consent banner</h4>
-            <p>
-              The consent banner asks once, with Essential only and All cookies
-              as equal choices, and links to the cookies page. It is sticky at
-              the bottom of the window and settles below the footer at the end
-              of the page. While it shows, its height lifts the scroll-to-top
-              button and the palette knob.
-            </p>
-            <p>
-              <Button
-                variant="accent-1"
-                class="demo-consent-open"
-                data-consent-open
-                >Show the consent banner</Button
-              >
-            </p>
-          </div>
-
-          <div class="prose">
-            <h4 id="callout">Callout</h4>
-            <p>
-              Callout sets a passage apart from the body text. It is used for
-              caveats and warnings the reader should not skip. The type sets the
-              label and the line color.
-            </p>
-            <Callout type="note">A note callout. This is the default.</Callout>
-            <Callout type="info"
-              >An info callout. It is graphite like the note. Only the label is
-              different.</Callout
-            >
-            <Callout type="tip" title="Tip"
-              >A tip callout in the first accent.</Callout
-            >
-            <Callout type="warning"
-              >A warning callout, also in the first accent.</Callout
-            >
-            <Callout type="success"
-              >A success callout in the second accent.</Callout
-            >
-            <Callout type="error">An error callout in red.</Callout>
-          </div>
-
-          <div class="prose">
-            <h4 id="editors-note">Editor's note</h4>
-            <p>
-              EditorNote is a note to the author that only renders on a dev
-              server. A production build outputs nothing for it, so it can stay
-              in published content as a reminder. This one is forced visible
-              with the <code>shown</code> prop.
-            </p>
-            <EditorNote title="Demo" shown={true}
-              >A demo note, forced visible. It is the only component in the
-              system with a dashed rule.</EditorNote
-            >
-          </div>
-
-          <div class="prose">
-            <h3 id={componentGroup("content-blocks").id}>
-              {componentGroup("content-blocks").title}
-            </h3>
-          </div>
-
-          <div class="prose">
-            <h4 id="popout">Popout</h4>
-            <p>
-              Popout holds a short note behind a cell in a data table. It is for
-              detail that is worth keeping but does not need its own column. On
-              a wide screen it opens below its trigger, or above it when there
-              is no room below. It closes automatically when the trigger scrolls
-              out of view, when keyboard focus leaves it, or when the window
-              crosses into phone width. On a phone it opens as a sheet from the
-              bottom of the screen, with the row name as its caption. The layout
-              loads <code>popout.css</code> and calls <code>mountPopouts</code>
-              once.
-            </p>
-            <section class="table-scroll" tabindex="0" aria-label="Popout demo">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Row</th>
-                    <th>Value</th>
-                    <th>Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Row one</td>
-                    <td>42</td>
-                    <td>
-                      <Popout label="Row one" id="demo-popout-1">
-                        A note can contain a
-                        <a
-                          href="https://www.npmjs.com/package/@half-built/astro"
-                          >link</a
-                        >
-                        and <code>inline code</code>.
-                      </Popout>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Row two</td>
-                    <td>7</td>
-                    <td>
-                      <Popout label="Row two" id="demo-popout-2">
-                        Only one popout is open at a time. Opening this one
-                        closes the other.
-                      </Popout>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Row three</td>
-                    <td>19</td>
-                    <td></td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-            <div class="demo-popout-sample">
-              <CodeBlock>
-                <Code
-                  code={popoutLayoutSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-              <CodeBlock>
-                <Code
-                  code={popoutMarkupSample}
-                  lang="astro"
-                  theme={codeTheme}
-                  transformers={[codeVars]}
-                />
-              </CodeBlock>
-            </div>
-          </div>
-
-          <div class="prose">
-            <h4 id="author-box">Author box</h4>
-            <p>
-              AuthorBox credits the author of a post. It shows the author's name
-              as a link and a short bio, under a boxed label on its top rule.
-              The label reads "About the author" unless the <code>label</code
-              >{" "} prop sets another. The second box has a long unbroken name
-              and a long bio, which wrap inside the box.
-            </p>
-            <AuthorBox
-              name="Sam Rivera"
-              url="https://example.com/"
-              bio="Placeholder bio text standing in for a short author biography."
-            />
-            <AuthorBox
-              name="sam_rivera_with_a_very_long_unbroken_handle_for_wrapping"
-              url="/"
-              bio="Placeholder bio text that runs long on purpose, standing in for an author who wrote more than a line or two about themselves, so the box shows how a long biography wraps at a narrow width without widening the column."
-            />
-          </div>
-
-          <div class="prose">
-            <h4 id="when-published-and-post-link">
-              When published and Post link
-            </h4>
-            <p>
-              Both components take the site's post collection as a prop and do
-              not read any content themselves. <code>PostLink</code> resolves a
-              slug to the post's dated URL at build time. While the post is a
-              draft, it renders plain text instead of a link.
-              <code>WhenPublished</code> renders its content only after the
-              named post is published. Its optional <code>fallback</code> slot
-              renders until then. The sample collection here has one published
-              post and one draft.
-            </p>
-            <WhenPublished slug="sample-published" posts={samplePosts}>
-              <p>
-                This passage is visible because its post is published. It links
-                to
-                <PostLink
-                  slug="sample-published"
-                  posts={samplePosts}
-                  tip="Sample post (September 1, 2026)"
-                  >the sample post</PostLink
-                >. The URL was resolved from the slug.
-              </p>
-              <p slot="fallback">This fallback never renders.</p>
-            </WhenPublished>
-            <p class="sample-pending-link">
-              This sentence names
-              <PostLink
-                slug="sample-draft"
-                posts={samplePosts}
-                tip="Sample draft"
-                >the sample draft</PostLink
-              >
-              in plain text because the post is still a draft. It becomes a link
-              when the post is published.
-            </p>
-            <WhenPublished slug="sample-draft" posts={samplePosts}>
-              <p class="sample-draft-passage">
-                This passage never renders, because its post is a draft.
-              </p>
-            </WhenPublished>
-            <WhenPublished slug="sample-draft" posts={samplePosts}>
-              <p>
-                This passage waits for
-                <PostLink slug="sample-draft" posts={samplePosts}
-                  >the draft</PostLink
-                >.
-              </p>
-              <p slot="fallback">
-                This fallback stands in while the draft is unpublished.
-              </p>
-            </WhenPublished>
-          </div>
-
-          <div class="prose">
-            <h4 id="group">Group</h4>
-            <Group
-              ><p>
-                Group is a boxed prose container. It uses the same box as
-                Callout without the label or tint.
-              </p></Group
-            >
-          </div>
-
-          <div class="prose">
-            <h4 id="code-block">Code block</h4>
-            <CodeBlock filename="example.py">
-              <Code
-                code={codeSample}
-                lang="python"
-                theme={codeTheme}
-                transformers={[codeVars]}
-              />
-            </CodeBlock>
-          </div>
-
-          <div class="prose">
-            <h4 id="spacer">Spacer</h4>
-            <p>A fixed-height spacer sits below this paragraph.</p>
-            <Spacer size={60} />
-            <p>Normal flow resumes here, after the spacer.</p>
-          </div>
-
-          <div class="prose">
-            <h4 id="quote">Quote</h4>
-            <Quote by="Demo Author" when="2026"
-              >A quoted line, with an attribution footer.</Quote
-            >
-          </div>
-
-          <div class="prose">
-            <h4 id="walkthrough-and-step">Walkthrough and Step</h4>
-            <Walkthrough numbered>
-              <Step src={placeholderSquare} alt="Placeholder step photo, one"
-                >First step. One placeholder photo beside its text.</Step
-              >
-              <Step
-                src={placeholderSquareSmall}
-                alt="Placeholder step photo, two"
-                >Second step. The step number is on a chip in the corner of the
-                image.</Step
-              >
-            </Walkthrough>
-          </div>
-        </section>
-
-        <section id="css">
-          <div class="prose">
-            <h2>CSS primitives</h2>
-            <div class="section-intro" data-section-intro="css">
-              <p>
-                The tokens are the CSS variables that the rest of the system
-                reads. Every color on this page comes from them. The palette
-                editor changes the page by setting twelve of them. Each value is
-                tuned to pass WCAG AA against its background. The prose and
-                pattern sheets cover paragraph spacing and the boxed styles.
-              </p>
-            </div>
-            <Imports code={cssImports} />
-          </div>
-
-          <h3>Table</h3>
-          {/* Inside prose scope on purpose: the boxed ledger table
-            treatment lives in prose.css as .prose table, which is how
-            every table on the blog wears it. Outside this wrapper a
-            table renders bare. The specimen's rows are the system's
-            own breakpoints (tokens/breakpoints.css), real data rather
-            than filler; the token sheet and the Patterns ledger below
-            wear the same treatment. */}
-          <div class="prose">
-            <p>
-              Every table in the system uses this boxed style. Wide tables
-              scroll inside their own box, so the page never scrolls sideways.
-            </p>
-            {/* Scroll boxes are named sections, so tab stops with a
-              landmark name: a region that scrolls sideways and a
-              keyboard cannot reach fails WCAG 2.1.1 (axe
-              scrollable-region-focusable), and the wide ramps table
-              below scrolls at every width. */}
-            <section class="table-scroll" tabindex="0" aria-label="Breakpoints">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Breakpoint</th>
-                    <th>Query</th>
-                    <th>What changes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><code>--bp-phone</code></td>
-                    <td><code>max-width: 768px</code></td>
-                    <td>
-                      The header's top band is hidden and the footer groups
-                      collapse.
-                    </td>
-                  </tr>
-                  <tr>
-                    <td><code>--bp-sidebar</code></td>
-                    <td><code>max-width: 991px</code></td>
-                    <td>The two-column row stacks.</td>
-                  </tr>
-                  <tr>
-                    <td><code>--bp-tablet</code></td>
-                    <td><code>max-width: 1024px</code></td>
-                    <td>
-                      Images load a file sized to the screen width instead of
-                      the 990px column.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </section>
-            <p>
-              This wider table scrolls in its own box. It lists every color
-              primitive in the sheet, with one row per family and one column per
-              stop.
-            </p>
+            <Palette entries={tokenEntries} label="Colors" />
             <section
               class="table-scroll"
               tabindex="0"
@@ -1593,30 +649,188 @@ const npmPackages = [
             </section>
           </div>
 
-          <h3>Tokens</h3>
           <div class="prose">
+            <h3 id="type">Type</h3>
             <p>
-              The token roles that components read, with the value of each in
-              the current theme and palette.
-            </p>
-            <Palette entries={tokenEntries} label="Tokens" />
-          </div>
-
-          <h3>Type scale</h3>
-          <div class="prose">
-            <p>
-              The fluid type sizes. Each line is set at its own size and shows
+              The typeface is Roboto Mono, set by <code>--font-body</code>. The
+              type sizes are fluid. Each line is set at its own size and shows
               the token name.
             </p>
-            <ul class="type-scale">
+
+            <ul class="type-scale list-plain" role="list">
               {typeScale.map((s) => <li data-size={s} class={`type-scale-${s}`}>
                 <code>--font-size-{s}</code> Sample text
               </li>)}
             </ul>
           </div>
 
-          <h3>Prose specimen</h3>
           <div class="prose">
+            <h3 id="strokes-and-shadows">Strokes and shadows</h3>
+            <p>
+              Most boxes are outlined with <code>--stroke</code>.
+              <code>--stroke-heavy</code> draws the post navigation box and the
+              line under a table head. <code>--hairline-width</code> draws the
+              dividers inside a box. <code>--shadow</code> sits under plates and
+              popouts, and <code>--shadow-up</code> is the same shadow cast
+              upward for the consent banner.
+            </p>
+            <TokenTable
+              label="Strokes and shadows"
+              entries={STROKES_AND_SHADOWS}
+              specimen="box"
+            />
+          </div>
+
+          <div class="prose">
+            <h3 id="spacing-and-sizes">Spacing and sizes</h3>
+            <p>
+              These tokens set the page column, the gaps around it and the
+              controls pinned to the bottom of the window. A site with a pinned
+              control sets <code>--dock-bottom</code> to the room it takes, and
+              the footer leaves that much space under its last line.
+            </p>
+            <TokenTable label="Spacing and sizes" entries={SPACING_AND_SIZES} />
+          </div>
+
+          <div class="prose">
+            <h3 id="motion">Motion</h3>
+            <p>
+              <code>--transition</code> is the hover change.
+              <code>--transition-dock</code> moves the scroll-to-top button and
+              the consent banner as the banner opens and closes.
+            </p>
+            <TokenTable label="Motion" entries={MOTION} specimen="motion" />
+          </div>
+
+          <div class="prose">
+            <h3 id="stacking">Stacking</h3>
+            <p>
+              Everything that floats over the page takes its z-index from this
+              ladder. <code>--z-raised</code> and <code>--z-raised-top</code>
+              stack parts inside one component and stay below the rest. 49 and
+              50 are left free for a site's own layers.
+            </p>
+            <TokenTable label="Stacking" entries={STACKING} />
+          </div>
+
+          <div class="prose">
+            <h3 id="breakpoints">Breakpoints</h3>
+            <p>
+              Breakpoints are custom media queries, so a site needs the PostCSS
+              setup in the css README to use them.
+            </p>
+            <TokenTable label="Breakpoints" entries={BREAKPOINTS} />
+          </div>
+
+          <div class="prose">
+            <h3 id="icons">Icons</h3>
+            <p>
+              Every icon in the package is a Lucide glyph
+              (<a href="https://lucide.dev">lucide.dev</a>), used under the ISC
+              license. The attribution ships in <code>ICONS-LICENSE</code>. Icon
+              draws a glyph by its Lucide name. Each glyph defaults to 1em and
+              takes the color of the text around it, so it follows the theme and
+              the palette.
+            </p>
+            <p>
+              Play is the one filled glyph. A stroke-only triangle reads as a
+              hollow arrow, not a play control.
+            </p>
+            <p>
+              A new glyph goes into <code>scripts/core/icons.ts</code> under its
+              Lucide name. Components never inline their own SVG.
+            </p>
+          </div>
+          <ul
+            class="demo-card-grid demo-card-grid-icons list-plain"
+            role="list"
+          >
+            {ICON_NAMES.map((name) => <li class="rule-box" data-icon={name}>
+              <Icon name={name} size={24} />
+              <code class="micro-label">{name}</code>
+            </li>)}
+          </ul>
+          <div class="prose">
+            <ShowCode code={iconSample} lang="astro" />
+          </div>
+
+          {/* Inside prose scope on purpose: the boxed ledger table
+            treatment lives in prose.css as .prose table, which is how
+            every table on the blog wears it. Outside this wrapper a
+            table renders bare. The specimen's rows are the system's
+            own breakpoints (tokens/breakpoints.css), real data rather
+            than filler; the token sheet above and the Patterns ledger
+            below wear the same treatment. */}
+          <div class="prose">
+            <h3 id="table">Table</h3>
+            <p>
+              Every table in the system uses this boxed style. Wide tables
+              scroll inside their own box, so the page never scrolls sideways.
+            </p>
+            {/* Scroll boxes are named sections, so tab stops with a
+              landmark name: a region that scrolls sideways and a
+              keyboard cannot reach fails WCAG 2.1.1 (axe
+              scrollable-region-focusable), and the wide sample table
+              below scrolls at every width. */}
+            <section
+              class="table-scroll"
+              tabindex="0"
+              aria-label="Sample table"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th>Part</th>
+                    <th>Count</th>
+                    <th>Note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sample part A</td>
+                    <td>2</td>
+                    <td>Placeholder note</td>
+                  </tr>
+                  <tr>
+                    <td>Sample part B</td>
+                    <td>4</td>
+                    <td>Placeholder note</td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+            <section
+              class="table-scroll"
+              tabindex="0"
+              aria-label="Wide sample table"
+            >
+              <table class="demo-wide-table">
+                <thead>
+                  <tr>
+                    <th>Part</th>
+                    {wideColumns.map((column) => <th>{column}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sample part A</td>
+                    {wideColumns.map((_, i) => <td>{i + 1}</td>)}
+                  </tr>
+                  <tr>
+                    <td>Sample part B</td>
+                    {wideColumns.map((_, i) => <td>{(i + 1) * 2}</td>)}
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+
+          <div class="prose">
+            <h3 id="prose-specimen">Prose specimen</h3>
+            <p>
+              The prose sheet sets the spacing of text, quotes, lists and
+              footnotes.
+            </p>
             <p>
               Placeholder body copy with inline <code>code</code> and a
               <a href="#">placeholder link</a>.
@@ -1636,13 +850,17 @@ const npmPackages = [
             <FootnoteSpecimen />
           </div>
 
-          <h3>Patterns</h3>
           {/* The same boxed ledger the token sheet wears (prose-scoped,
             the table lesson of 2026-09-06): live specimens, so the
             patterns follow theme flips and palette applies. The Used
             for column restates each class's documented purpose from
             patterns.css, not invented roles. */}
           <div class="prose">
+            <h3 id="patterns">Patterns</h3>
+            <p>
+              Patterns are the styles that components and prose share. The table
+              lists each one with its class and its uses.
+            </p>
             <section class="table-scroll" tabindex="0" aria-label="Patterns">
               <table class="demo-pattern-table">
                 <thead>
@@ -1701,6 +919,14 @@ const npmPackages = [
                     <td>
                       Bordered square button. Used for social icons, the search
                       button and the palette panel's close button.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>inline code</code></td>
+                    <td><code>.prose code</code></td>
+                    <td>
+                      Thin-bordered box on a muted ground. Used for code in
+                      running text.
                     </td>
                   </tr>
                   <tr>
@@ -1812,6 +1038,22 @@ const npmPackages = [
                   </tr>
                   <tr>
                     <td>
+                      <ul class="list-plain" role="list">
+                        <li>One</li>
+                        <li>Two</li>
+                      </ul>
+                    </td>
+                    <td><code>.list-plain</code></td>
+                    <td>
+                      A list without markers, indent or margin.
+                      <code>role="list"</code> keeps VoiceOver in Safari
+                      announcing it as a list. Used for the header and footer
+                      links, the Toc, PostCard's author and date, and
+                      Walkthrough.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
                       <div class="rule-box demo-pattern-box wrap-anywhere">
                         a_long_handle_with_no_break_point_at_all
                       </div>
@@ -1851,7 +1093,7 @@ const npmPackages = [
                   <tr>
                     <td>
                       <nav class="back-link" aria-label="Back link sample">
-                        <a href="#components">Back to Components</a>
+                        <a href="#foundations">Back to Foundations</a>
                       </nav>
                     </td>
                     <td><code>.back-link</code></td>
@@ -2010,6 +1252,971 @@ const npmPackages = [
             </section>
           </div>
         </section>
+
+        <section id="frame">
+          <div class="prose">
+            <h2>Frame</h2>
+            <div class="section-intro" data-section-intro="frame">
+              <p>
+                The frame is the page around the content, drawn with the tokens
+                and patterns above. The header and footer contain no
+                site-specific values. The site name and other identity details
+                are passed in as typed props. The theme toggle is in the header,
+                and a second copy is in the palette panel next to the color
+                pickers. All toggles on a page stay in sync.
+              </p>
+            </div>
+            <ShowCode code={frameImports} lang="ts" label="Show imports" />
+          </div>
+
+          <div class="prose">
+            <h3 id="header-title-and-search">Header title and search</h3>
+            <p>
+              The header's <code>title</code> slot replaces the text inside the
+              home link. The centering, the boxed tagline, and the heading level
+              stay with the package, and the slotted element's own class carries
+              any font change. With the slot empty, <code>siteName</code>{" "}
+              renders as plain text. Passing
+              <code>searchAction={"{false}"}</code>{" "} removes the search
+              button, flyout, and form from the header. The privacy page here
+              does that. Elsewhere the header's search points at a stand-in
+              page, since this site has no search index.
+            </p>
+            <div class="demo-title-slot-sample">
+              <ShowCode code={titleSlotSample} lang="astro" />
+            </div>
+          </div>
+
+          <div class="prose">
+            <h3 id="two-column-layout">Two-column layout</h3>
+            <p>
+              TwoColumn is the page row. It holds the main column and a sidebar.
+              The sidebar takes 30% of the row and stacks under the main column
+              at the sidebar breakpoint. The frame below stands in for the page.
+            </p>
+          </div>
+          <div class="rule-box demo-two-column">
+            <TwoColumn mainTag="div">
+              <div class="prose">
+                <p>
+                  This is the main column. It holds post bodies, archives and
+                  static pages. Its width is whatever the sidebar leaves.
+                </p>
+                <p>
+                  A second placeholder paragraph gives the column some length
+                  next to the sidebar.
+                </p>
+              </div>
+              <aside class="sidebar" slot="aside" aria-label="Sample sidebar">
+                <LinkListWidget
+                  title="Sidebar links"
+                  items={linkListItems}
+                  headingLevel={4}
+                />
+              </aside>
+            </TwoColumn>
+          </div>
+        </section>
+
+        <section id="components">
+          <div class="prose">
+            <h2>Components</h2>
+            <div class="section-intro" data-section-intro="components">
+              <p>
+                The components go inside the frame, starting with forms and
+                ending with navigation. Page-level components are imported from
+                <code>components/</code> and post body blocks from
+                <code>content/</code>. The split only reflects where the files
+                live. No component caps the width of text. Text width comes from
+                the layout's column.
+              </p>
+            </div>
+            <ShowCode code={componentImports} lang="ts" label="Show imports" />
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("forms").id}>
+              {componentGroup("forms").title}
+            </h3>
+            <p>
+              The form components use the <code>press-box</code>,
+              <code>choice</code> and <code>field</code> patterns.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="subscribe">Subscribe</h4>
+            <p>
+              Subscribe is a standard form with a method and an action, so it
+              submits with JavaScript turned off. Its text is in named slots and
+              can be replaced without forking the component. Its status lines
+              can be replaced through the messages prop.
+            </p>
+          </div>
+          <Subscribe
+            variant="page"
+            headingLevel={5}
+            action="https://example.com/subscribe"
+            publicUrl="example.com/subscribe"
+            messages={{ invalid: "Sample override. That address will not do." }}
+          >
+            <Fragment slot="fine-print"
+              >Placeholder form. This demo does not send email. The action is
+              not a real endpoint.</Fragment
+            >
+          </Subscribe>
+
+          <div class="prose">
+            <h4 id="button">Button</h4>
+            <p>Button has four variants and two sizes.</p>
+            <p class="button-row">
+              <Button variant="plain">Plain</Button>
+              <Button variant="shaded">Shaded</Button>
+              <Button variant="accent-1">Accent 1</Button>
+              <Button variant="accent-2" size="lg">Accent 2, large</Button>
+            </p>
+            <p>A single call to action uses the centered row.</p>
+            <p class="button-row button-row-center">
+              <Button variant="accent-2" href="#"
+                >Centered call to action</Button
+              >
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="radio-and-checkbox">Radio and checkbox</h4>
+            <p>
+              A label with the <code>choice</code> class draws the radio or
+              checkbox it wraps as an ink ring with an accent mark. The radio is
+              round and gets a dot. The checkbox is square and gets a check. A
+              fieldset with the <code>choice-set</code> class groups them.
+            </p>
+            <div class="demo-choices">
+              <fieldset class="choice-set">
+                <legend>Radio</legend>
+                <label class="choice">
+                  <input type="radio" name="demo-radio" value="one" checked />
+                  First option
+                </label>
+                <label class="choice">
+                  <input type="radio" name="demo-radio" value="two" />
+                  Second option
+                </label>
+              </fieldset>
+              <fieldset class="choice-set">
+                <legend>Checkbox</legend>
+                <label class="choice">
+                  <input type="checkbox" value="first" checked />
+                  Checked
+                </label>
+                <label class="choice">
+                  <input type="checkbox" value="second" />
+                  Not checked
+                </label>
+                <label class="choice">
+                  <input type="checkbox" value="third" disabled />
+                  Disabled
+                </label>
+              </fieldset>
+            </div>
+          </div>
+
+          <div class="prose">
+            <h4 id="form-fields">Form fields</h4>
+            <p>
+              Field draws a text field, dropdown, text area, file picker or
+              color picker in the same square box as the search field. Its
+              slider is Meter's bar with a square knob. Each control has its
+              label above, with an optional hint and error line that are linked
+              to it for screen readers. A control with an error gets a red
+              border, and a required field's label gets "(required)". A
+              dropdown's options go inside the component. The number field keeps
+              the browser's own arrows because browsers only allow hiding them.
+            </p>
+
+            <div class="demo-fields">
+              <Field
+                label="Full name"
+                name="demo-name"
+                hint="As it should appear on a badge."
+                autocomplete="name"
+                placeholder="Sample text"
+                required
+              />
+              <Field
+                label="Email"
+                name="demo-email"
+                type="email"
+                hint="Used only for replies."
+                error="Sample error. Enter an email address."
+                value="not an address"
+              />
+              <Field
+                label="Quantity"
+                name="demo-quantity"
+                type="number"
+                min="1"
+                max="9"
+                value="1"
+              />
+              <Field label="Plan" name="demo-plan" type="select">
+                <option>Free</option>
+                <option selected>Standard</option>
+                <option>Large</option>
+              </Field>
+              <Field
+                label="Message"
+                name="demo-message"
+                type="textarea"
+                rows="4"
+                value="Sample message text, set through the value prop."
+              />
+              <Field label="Attachment" name="demo-attachment" type="file" />
+              <Field
+                label="Highlight"
+                name="demo-highlight"
+                type="color"
+                value="#2fbf71"
+              />
+              <Field
+                label="Volume"
+                name="demo-volume"
+                type="range"
+                min="0"
+                max="10"
+                value="6"
+                minLabel="Quiet"
+                maxLabel="Loud"
+              />
+              <Field
+                label="Level"
+                name="demo-level"
+                type="range"
+                min="0"
+                max="5"
+                value="2"
+                segments={5}
+                tickLabels
+                hint="With segments set, the slider shows Meter's ticks, numbered here."
+              />
+              <Field
+                label="Disabled"
+                name="demo-disabled"
+                value="Cannot be edited"
+                disabled
+              />
+            </div>
+            <p>Without the component, the same classes go on plain markup.</p>
+            <ShowCode code={fieldMarkupSample} lang="html" />
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("feedback").id}>
+              {componentGroup("feedback").title}
+            </h3>
+            <p>
+              Callout and EditorNote are a <code>rule-box</code> with a
+              <code>boxed-label</code> on its top rule. The consent banner's
+              buttons use <code>press-box</code>.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="consent-banner-demo">Consent banner</h4>
+            <p>
+              The consent banner asks once, with Essential only and All cookies
+              as equal choices, and links to the cookies page. It is sticky at
+              the bottom of the window and settles below the footer at the end
+              of the page. While it shows, its height lifts the scroll-to-top
+              button and the palette knob.
+            </p>
+            <p class="button-row button-row-center">
+              <Button
+                variant="accent-1"
+                class="demo-consent-open"
+                data-consent-open
+                >Show the consent banner</Button
+              >
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="callout">Callout</h4>
+            <p>
+              Callout sets a passage apart from the body text. It is used for
+              caveats and warnings the reader should not skip. The type sets the
+              label and the line color.
+            </p>
+            <Callout type="note">A note callout. This is the default.</Callout>
+            <Callout type="info"
+              >An info callout. It is graphite like the note. Only the label is
+              different.</Callout
+            >
+            <Callout type="tip" title="Tip"
+              >A tip callout in the first accent.</Callout
+            >
+            <Callout type="warning"
+              >A warning callout, also in the first accent.</Callout
+            >
+            <Callout type="success"
+              >A success callout in the second accent.</Callout
+            >
+            <Callout type="error">An error callout in red.</Callout>
+          </div>
+
+          <div class="prose">
+            <h4 id="editors-note">Editor's note</h4>
+            <p>
+              EditorNote is a note to the author that only renders on a dev
+              server. A production build outputs nothing for it, so it can stay
+              in published content as a reminder. This one is forced visible
+              with the <code>shown</code> prop.
+            </p>
+            <EditorNote title="Demo" shown={true}
+              >A demo note, forced visible. It is the only component in the
+              system with a dashed rule.</EditorNote
+            >
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("content-blocks").id}>
+              {componentGroup("content-blocks").title}
+            </h3>
+            <p>
+              Most of these blocks go inside a post body and take their spacing
+              from the prose sheet. Group and AuthorBox use <code>rule-box</code
+              >. Quote and Step use <code>caption</code>.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="popout">Popout</h4>
+            <p>
+              Popout holds a short note behind a cell in a data table. It is for
+              detail that is worth keeping but does not need its own column. On
+              a wide screen it opens below its trigger, or above it when there
+              is no room below. It closes automatically when the trigger scrolls
+              out of view, when keyboard focus leaves it, or when the window
+              crosses into phone width. On a phone it opens as a sheet from the
+              bottom of the screen, with the row name as its caption. The layout
+              loads <code>popout.css</code> and calls <code>mountPopouts</code>
+              once.
+            </p>
+            <section class="table-scroll" tabindex="0" aria-label="Popout demo">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Row</th>
+                    <th>Value</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Row one</td>
+                    <td>42</td>
+                    <td>
+                      <Popout label="Row one" id="demo-popout-1">
+                        A note can contain a
+                        <a
+                          href="https://www.npmjs.com/package/@half-built/astro"
+                          >link</a
+                        >
+                        and <code>inline code</code>.
+                      </Popout>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Row two</td>
+                    <td>7</td>
+                    <td>
+                      <Popout label="Row two" id="demo-popout-2">
+                        Only one popout is open at a time. Opening this one
+                        closes the other.
+                      </Popout>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Row three</td>
+                    <td>19</td>
+                    <td></td>
+                  </tr>
+                </tbody>
+              </table>
+            </section>
+            <div class="demo-popout-sample">
+              <ShowCode
+                code={popoutLayoutSample}
+                lang="astro"
+                label="Show layout code"
+              />
+              <ShowCode
+                code={popoutMarkupSample}
+                lang="astro"
+                label="Show component code"
+              />
+            </div>
+          </div>
+
+          <div class="prose">
+            <h4 id="author-box">Author box</h4>
+            <p>
+              AuthorBox credits the author of a post. It shows the author's name
+              as a link and a short bio, under a boxed label on its top rule.
+              The label reads "About the author" unless the <code>label</code
+              >{" "} prop sets another. The second box has a long unbroken name
+              and a long bio, which wrap inside the box.
+            </p>
+            <AuthorBox
+              name="Sam Rivera"
+              url="https://example.com/"
+              bio="Placeholder bio text standing in for a short author biography."
+            />
+            <AuthorBox
+              name="sam_rivera_with_a_very_long_unbroken_handle_for_wrapping"
+              url="/"
+              bio="Placeholder bio text that runs long on purpose, standing in for an author who wrote more than a line or two about themselves, so the box shows how a long biography wraps at a narrow width without widening the column."
+            />
+          </div>
+
+          <div class="prose">
+            <h4 id="when-published-and-post-link">
+              When published and Post link
+            </h4>
+            <p>
+              Both components take the site's post collection as a prop and do
+              not read any content themselves. <code>PostLink</code> resolves a
+              slug to the post's dated URL at build time. While the post is a
+              draft, it renders plain text instead of a link.
+              <code>WhenPublished</code> renders its content only after the
+              named post is published. Its optional <code>fallback</code> slot
+              renders until then. The sample collection here has one published
+              post and one draft.
+            </p>
+            <WhenPublished slug="sample-published" posts={samplePosts}>
+              <p>
+                This passage is visible because its post is published. It links
+                to
+                <PostLink
+                  slug="sample-published"
+                  posts={samplePosts}
+                  tip="Sample post (September 1, 2026)"
+                  >the sample post</PostLink
+                >. The URL was resolved from the slug.
+              </p>
+              <p slot="fallback">This fallback never renders.</p>
+            </WhenPublished>
+            <p class="sample-pending-link">
+              This sentence names
+              <PostLink
+                slug="sample-draft"
+                posts={samplePosts}
+                tip="Sample draft"
+                >the sample draft</PostLink
+              >
+              in plain text because the post is still a draft. It becomes a link
+              when the post is published.
+            </p>
+            <WhenPublished slug="sample-draft" posts={samplePosts}>
+              <p class="sample-draft-passage">
+                This passage never renders, because its post is a draft.
+              </p>
+            </WhenPublished>
+            <WhenPublished slug="sample-draft" posts={samplePosts}>
+              <p>
+                This passage waits for
+                <PostLink slug="sample-draft" posts={samplePosts}
+                  >the draft</PostLink
+                >.
+              </p>
+              <p slot="fallback">
+                This fallback stands in while the draft is unpublished.
+              </p>
+            </WhenPublished>
+          </div>
+
+          <div class="prose">
+            <h4 id="group">Group</h4>
+            <p>
+              Group is a boxed prose container. It uses the same box as Callout
+              without the label or tint.
+            </p>
+            <Group><p>Placeholder body copy in a Group.</p></Group>
+          </div>
+
+          <div class="prose">
+            <h4 id="code-block">Code block</h4>
+            <p>
+              The bar above a code block names the file and the language. Its
+              button copies the code.
+            </p>
+            <CodeBlock filename="example.py">
+              <Code
+                code={codeSample}
+                lang="python"
+                theme={codeTheme}
+                transformers={[codeVars]}
+              />
+            </CodeBlock>
+          </div>
+
+          <div class="prose">
+            <h4 id="spacer">Spacer</h4>
+            <p>A fixed-height spacer sits below this paragraph.</p>
+            <Spacer size={60} />
+            <p>Normal flow resumes here, after the spacer.</p>
+          </div>
+
+          <div class="prose">
+            <h4 id="quote">Quote</h4>
+            <p>Quote is a blockquote with an optional attribution line.</p>
+            <Quote by="Demo Author" when="2026"
+              >A quoted line, with an attribution footer.</Quote
+            >
+          </div>
+
+          <div class="prose">
+            <h4 id="walkthrough-and-step">Walkthrough and Step</h4>
+            <p>
+              Walkthrough is an ordered list of steps. A Step puts a photo or a
+              row of photos beside its text. The lightbox steps through all of a
+              Walkthrough's photos.
+            </p>
+            <Walkthrough numbered>
+              <Step src={placeholderSquare} alt="Placeholder step photo, one"
+                >First step. One placeholder photo beside its text.</Step
+              >
+              <Step
+                src={placeholderSquareSmall}
+                alt="Placeholder step photo, two"
+                >Second step. The step number is on a chip in the corner of the
+                image.</Step
+              >
+            </Walkthrough>
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("cards").id}>
+              {componentGroup("cards").title}
+            </h3>
+            <p>
+              PostCard and CategoryCard label their images with <code>chip</code
+              >.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="post-cards">Post cards</h4>
+            <p>
+              PostCard is the card used on archive pages. The second card here
+              is marked as a draft. The draft badge lets an unfinished post be
+              published while still labeled as unfinished.
+            </p>
+            <p>
+              The third card has the AI Art badge for an AI-generated image and
+              the Demo badge for a post with an interactive demo. The fourth
+              card is by a guest author and adds the Guest badge. The fifth card
+              is by a guest whose name is one long lowercase handle. The name
+              wraps inside the card and keeps its own capitalization.
+            </p>
+          </div>
+          <div class="demo-card-grid">
+            {posts.map((post) => (
+              <PostCard {...post} headingLevel={5} />
+            ))}
+          </div>
+
+          <div class="prose">
+            <h4 id="derived-excerpt">Derived excerpt</h4>
+            <p>
+              <code>deriveExcerpt</code> takes a card's text from the post body.
+              In this example the text starts after an <code>ExcerptStart</code>
+              marker and leaves out the aside above it.
+            </p>
+          </div>
+          <div class="demo-excerpt">
+            <div class="prose">
+              <CodeBlock filename="sample-post.mdx">
+                <Code
+                  code={excerptSampleBody}
+                  lang="mdx"
+                  theme={codeTheme}
+                  transformers={[codeVars]}
+                />
+              </CodeBlock>
+            </div>
+            <div class="demo-card-grid">
+              <PostCard {...excerptCard} headingLevel={5} />
+            </div>
+          </div>
+
+          <div class="prose">
+            <h4 id="category-cards">Category cards</h4>
+            <p>
+              CategoryCard is a smaller tile. It shows an image with the
+              category name on a chip over its bottom edge.
+            </p>
+          </div>
+          <div class="demo-card-grid demo-card-grid-narrow">
+            {categoryCards.map((c) => (
+              <CategoryCard name={c.name} href={c.href} image={c.image} />
+            ))}
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("widgets").id}>
+              {componentGroup("widgets").title}
+            </h3>
+            <p>
+              LinkListWidget uses <code>list-plain</code> for its links.
+              StatLedger uses <code>micro-label</code> for its labels.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="link-list-widget-and-widget">
+              Link list widget and Widget
+            </h4>
+            <p>
+              Widget is a heading above arbitrary content. LinkListWidget is a
+              Widget filled with a list of links and their counts.
+            </p>
+          </div>
+          <div class="demo-widget-row">
+            <LinkListWidget
+              title="Sample links"
+              items={linkListItems}
+              headingLevel={5}
+            />
+            <Widget title="Plain widget" headingLevel={5}>
+              <p>
+                A Widget with arbitrary content in its body instead of a link
+                list.
+              </p>
+            </Widget>
+          </div>
+
+          <div class="prose">
+            <h4 id="stat-ledger">Stat ledger</h4>
+            <p>
+              StatLedger sets a few figures side by side in one ruled box, a
+              label over each value. One figure can take the accent. It is a
+              description list, so a screen reader pairs each label with its
+              value, and it stacks into one column at phone width.
+            </p>
+          </div>
+          <StatLedger
+            label="Sample figures"
+            items={[
+              { label: "Sample A", value: "1,024 units" },
+              { label: "Sample B", value: "512 units" },
+              { label: "Ratio", value: "50.0%", accent: true },
+            ]}
+          />
+
+          <div class="prose">
+            <h4 id="meter">Meter</h4>
+            <p>
+              Meter is a segmented bar that shows a count against its total. It
+              needs no script, and a screen reader announces it as a meter with
+              its reading. A value outside the range stops at the nearest end.
+              The bar has 10 segments unless told otherwise, and
+              <code>segments=&#123;0&#125;</code> draws it without ticks.
+            </p>
+          </div>
+          <div class="demo-meter-stack">
+            <figure class="demo-meter">
+              <Meter label="Sample progress" value={3} max={10} />
+              <figcaption class="caption">
+                3 of 10, in the default 10 segments.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample overshoot"
+                value={14}
+                max={10}
+                valueText="Over the top"
+              />
+              <figcaption class="caption">
+                14 of 10 stops at the end and reads "Over the top".
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample empty total"
+                value={5}
+                max={0}
+                segments={4}
+              />
+              <figcaption class="caption">
+                A total of 0 reads as empty, here in 4 segments.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter label="Sample smooth" value={7} max={10} segments={0} />
+              <figcaption class="caption">
+                7 of 10 with segments set to 0: a plain bar.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample scale"
+                value={6}
+                max={8}
+                segments={4}
+                tickLabels
+              />
+              <figcaption class="caption">
+                6 of 8 with its ticks numbered.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter
+                label="Sample ends"
+                value={30}
+                max={100}
+                segments={0}
+                minLabel="Empty"
+                maxLabel="Full"
+              />
+              <figcaption class="caption">
+                A plain bar with min and max labels.
+              </figcaption>
+            </figure>
+            <figure class="demo-meter">
+              <Meter label="Sample missing value" value={Number.NaN} max={10} />
+              <figcaption class="caption">
+                A missing value reads as empty.
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("media").id}>
+              {componentGroup("media").title}
+            </h3>
+            <p>
+              These components show images, video and interactive figures. Most
+              of them use <code>caption</code>. PlateFrame, Gallery and the
+              YouTube embed use <code>plate-frame</code>.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="blog-image">Blog image</h4>
+            <p>
+              BlogImage is one image in the column with an optional caption.
+              Clicking the image opens it in the lightbox.
+            </p>
+            <BlogImage
+              src={placeholderWideRaster}
+              alt="Wide placeholder image"
+              caption="A full-width figure with a caption and the AI Art badge."
+              badges={[GENAI_BADGE]}
+            />
+            <BlogImage
+              src={placeholderSquare}
+              alt="Square placeholder image"
+              caption="A narrow figure, capped at 495px wide."
+              narrow
+            />
+            <BlogImage
+              src={placeholderWide}
+              alt="Wide placeholder image"
+              caption="A caption longer than one line. In the lightbox it makes the dialog scroll a little, and the image stays centered in its plate whether or not a scrollbar takes up width."
+            />
+            <figure class="demo-img-loading-figure">
+              <span class="img-frame demo-img-loading"></span>
+              <figcaption class="caption">
+                SmartImage shows this frame while its image downloads. Here it
+                is held on for the demo.
+              </figcaption>
+            </figure>
+          </div>
+
+          <div class="prose">
+            <h4 id="plate-frame">Plate frame</h4>
+            <p>
+              The plate frame puts the plate modal's frame around content on the
+              page. The button in its corner opens that content full size in the
+              plate modal. Closing the modal puts it back. At phone width the
+              corners drop away, the same as in the modal. PlateFrame renders
+              the whole frame, so a component that frames content, like the
+              YouTube embed, uses it instead of rebuilding the frame. Inside a
+              Gallery it becomes a plain tile.
+            </p>
+          </div>
+          <PlateFrame
+            label="Plate frame sample"
+            enlargeLabel="Enlarge sample"
+            class="demo-plate-frame"
+            plateClass="demo-plate"
+            zoneClass="demo-zone"
+          >
+            <img
+              src={placeholderWide.src}
+              width={placeholderWide.width}
+              height={placeholderWide.height}
+              alt="Placeholder sample, a wide geometric figure"
+            />
+          </PlateFrame>
+          <div class="prose">
+            <ShowCode code={plateFrameSample} lang="astro" />
+          </div>
+
+          <div class="prose">
+            <h4 id="path-player">Path player</h4>
+            <p>
+              The path player opens in the plate modal and adds playback
+              controls and a timeline. The caller supplies the samples, the
+              tracks under the stage, and the stage itself. The stage in this
+              demo is a point moving on a closed curve. When reduced motion is
+              set, the player opens paused. This demo turns on scrubbing, so
+              dragging along the timeline or pressing the arrow keys moves
+              playback to that point.
+            </p>
+            <p class="button-row button-row-center">
+              <Button variant="accent-1" class="demo-path-player"
+                >Open the path player</Button
+              >
+            </p>
+            <ShowCode code={pathPlayerSample} lang="astro" />
+          </div>
+
+          <div class="prose">
+            <h4 id="youtube-embed">YouTube embed</h4>
+            <p>
+              The YouTube embed shows one YouTube video. Nothing loads from
+              Google until All cookies is chosen in the consent banner. Until
+              then the spot shows a stand-in image, a link that reopens the
+              banner and a link to the video on YouTube. After that it shows the
+              video's thumbnail, and the player loads when its play button is
+              pressed. The aspect prop sets the box's shape before anything
+              loads. Several spots go in a Gallery.
+            </p>
+          </div>
+          <div id="youtube-embed-demo" class="prose">
+            <YouTubeEmbed
+              id="j5a0jTc9S10"
+              title="Sample video, 16:9"
+              caption="A 16:9 spot."
+              cookiesHref="/cookies/"
+            />
+            <YouTubeEmbed
+              id="j5a0jTc9S10"
+              title="Sample video, 9:16"
+              caption="A 9:16 spot."
+              aspect="9:16"
+              cookiesHref="/cookies/"
+            />
+            <ShowCode code={youTubeSample} lang="astro" />
+          </div>
+
+          <div class="prose">
+            <h4 id="gallery">Gallery</h4>
+            <p>
+              Gallery is a bracket-framed grid of images or YouTube embeds. The
+              lightbox steps through all of a Gallery's images.
+            </p>
+            <Gallery
+              columns={3}
+              caption="Three placeholder images in a bracket frame."
+            >
+              <GalleryImage
+                src={placeholderSquare}
+                alt="Placeholder geometric figure, one"
+                caption="Image one"
+              />
+              <GalleryImage
+                src={placeholderSquare}
+                alt="Placeholder geometric figure, two"
+                caption="Image two"
+              />
+              <GalleryImage
+                src={placeholderSquare}
+                alt="Placeholder geometric figure, three"
+                caption="Image three"
+              />
+            </Gallery>
+            <Gallery
+              columns={3}
+              caption="Three YouTube embeds in a bracket frame."
+            >
+              <YouTubeEmbed
+                id="j5a0jTc9S10"
+                title="Sample video, one"
+                cookiesHref="/cookies/"
+              />
+              <YouTubeEmbed
+                id="j5a0jTc9S10"
+                title="Sample video, two"
+                cookiesHref="/cookies/"
+              />
+              <YouTubeEmbed
+                id="j5a0jTc9S10"
+                title="Sample video, three"
+                cookiesHref="/cookies/"
+              />
+            </Gallery>
+          </div>
+
+          <div class="prose">
+            <h4 id="media-text">Media text</h4>
+            <p>
+              MediaText puts an image beside text. The image goes on the left or
+              the right.
+            </p>
+            <MediaText src={placeholderWide} alt="Wide placeholder image">
+              <p>
+                This is the caption slot. It holds a short paragraph rather than
+                a single line. On a phone the image stacks above the prose,
+                which is centered like a figure caption.
+              </p>
+            </MediaText>
+            <MediaText
+              src={placeholderSquare}
+              alt="Square placeholder image"
+              mediaSide="right"
+              natural
+            >
+              <p>
+                The natural variant shows the image at its own size instead of
+                filling its side.
+              </p>
+            </MediaText>
+          </div>
+
+          <div class="prose">
+            <h3 id={componentGroup("navigation").id}>
+              {componentGroup("navigation").title}
+            </h3>
+            <p>
+              Pagination moves between the pages of an archive. PostNavigation
+              moves between posts. Pagination's numbers use
+              <code>press-box</code>.
+            </p>
+          </div>
+
+          <div class="prose">
+            <h4 id="pagination">Pagination</h4>
+            <p>
+              Pagination is the numbered row at the bottom of an archive page.
+              It renders nothing when there is only one page.
+            </p>
+          </div>
+          <Pagination current={2} total={4} base="#" headingLevel={5} />
+
+          <div class="prose">
+            <h4 id="post-navigation">Post navigation</h4>
+            <p>
+              PostNavigation is the pair of links at the end of a post. The
+              newer post is on the left and the older post is on the right. This
+              matches the newest-first order of the archives.
+            </p>
+          </div>
+          <PostNavigation prev={prevPost} next={nextPost} headingLevel={5} />
+        </section>
       </article>
     </main>
   </div>
@@ -2021,18 +2228,18 @@ const npmPackages = [
   }
 
   .demo-npm-links {
-    list-style: none;
     margin: 0 0 1.5em;
-    padding: 0;
     display: flex;
     flex-wrap: wrap;
     gap: 15px;
   }
 
   .demo-card-grid {
+    --demo-card-gap: 20px;
+
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 20px;
+    gap: var(--demo-card-gap);
     margin: 20px 0;
   }
 
@@ -2049,6 +2256,24 @@ const npmPackages = [
   .demo-img-loading-figure figcaption {
     margin-top: 5px;
     text-align: center;
+  }
+
+  /* The Icons grid: the card grid at tile size, one glyph and its name
+     per ruled box. A 160px tile holds the longest name on one line; on a
+     phone the tile stays half the column (less half the gap), so the grid
+     keeps two columns and a long name breaks at its hyphen. */
+  .demo-card-grid-icons {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(160px, calc(50% - var(--demo-card-gap) / 2)), 1fr)
+    );
+  }
+
+  .demo-card-grid-icons > li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
   }
 
   .demo-card-grid-narrow {

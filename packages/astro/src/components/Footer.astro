@@ -47,7 +47,7 @@ const year = new Date().getFullYear();
               data-phone-open={group.phoneOpen ? "" : undefined}
             >
               <summary class="summary-plain"><h2>{group.title}</h2></summary>
-              <ul>
+              <ul class="list-plain">
                 {group.links.map((link) => <li>
                   <a
                     href={link.href}
@@ -64,7 +64,7 @@ const year = new Date().getFullYear();
           ) : (
             <section class="footer-sitemap-group">
               <h2>{group.title}</h2>
-              <ul>
+              <ul class="list-plain">
                 {group.links.map((link) => <li>
                   <a
                     href={link.href}
@@ -82,7 +82,7 @@ const year = new Date().getFullYear();
         )}
         <details class="footer-sitemap-group footer-sitemap-collapsible" open>
           <summary class="summary-plain"><h2>{ecosystemTitle}</h2></summary>
-          <ul data-ecosystem>
+          <ul class="list-plain" data-ecosystem>
             {ecosystem.map((entry) => {
               /* Three states, one block each: this site, a live
                  property, a property with no href yet. */
@@ -191,12 +191,6 @@ const year = new Date().getFullYear();
     font-size: var(--font-size-xs);
     font-weight: 700;
     text-transform: uppercase;
-  }
-
-  .footer-sitemap-group ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
   }
 
   .footer-sitemap-group li {

@@ -17,6 +17,7 @@ import {
   stopPreview,
   launchChrome,
   desktopPage,
+  stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import { SECTION_TOC } from "../src/data/sections";
 import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
@@ -194,10 +195,7 @@ describe.skipIf(!enabled)("accessibility tree", () => {
 
     await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
 
-    await p.addStyleTag({
-      content:
-        "*, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await stopMotion(p);
 
     return p;
   }
@@ -324,7 +322,10 @@ describe.skipIf(!enabled)("accessibility tree", () => {
 
   it("the lightbox is a named modal dialog with focus on its close box and the image named by its caption", async () => {
     const p = await open();
-    const LINK = "a.lightbox-link[data-lb-original]";
+    /* A gallery image, so the prev and next arrows show: they come
+       before the close box in the dialog, and showModal() alone would
+       focus the first of them. */
+    const LINK = 'a.lightbox-link[data-lb-caption="Image one"]';
 
     const alt = await p.$eval(
       LINK,

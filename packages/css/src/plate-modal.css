@@ -4,8 +4,8 @@
    the three files does not matter. The lightbox's elements carry both
    pm-* and lb-* names. */
 @layer components.plate {
-  /* The available space. buildPlateModal measures it at open and on
-     every resize while open, and sets four lengths on the dialog:
+  /* The available space. buildPlateModal measures it at open and
+     whenever the dialog's size changes while open, and sets four lengths on the dialog:
      --pm-plate-w and --pm-plate-h, the plate's largest outer box (the
      dialog less its gutter and the zone's padding), and --pm-stage-w and --pm-stage-h,
      the plate's largest content box (less the plate's own padding and

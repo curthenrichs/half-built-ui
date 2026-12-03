@@ -352,13 +352,16 @@ export function createPathPlayer<S>(
   }
 
   /* The timeline canvas is CSS-width-driven, and its offscreen static
-     layer is baked at a fixed pixel width; a viewport resize while the
-     modal is open leaves it stale until the next close/open round trip
+     layer is baked at a fixed pixel width; a change to the plate
+     modal's space while open (the window, or the dialog's own
+     scrollbar) leaves it stale until the next close/open round trip
      unless it re-lays here. */
   const onResize = (): void => {
     layoutTracks();
     drawFrame();
   };
+
+  pm.onStage(onResize);
 
   function drawFrame(): void {
     const ctx = tracksCanvas.getContext("2d");
@@ -477,7 +480,6 @@ export function createPathPlayer<S>(
     setPlaying(false);
     loop.stop();
     config.sink.pause?.();
-    win.removeEventListener("resize", onResize);
   });
 
   if (scrubbing) {
@@ -509,7 +511,6 @@ export function createPathPlayer<S>(
       pm.open(opener);
       setCaptionShown(!phone());
       layoutTracks();
-      win.addEventListener("resize", onResize);
       readout.textContent = formatReadout(state.t, config.duration);
       config.sink.resume?.();
 

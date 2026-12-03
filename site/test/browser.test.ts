@@ -27,6 +27,7 @@ import {
   launchChrome,
   desktopPage,
   phonePage,
+  stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import { SECTIONS, SECTION_TOC } from "../src/data/sections";
 import { SITE_NAME } from "../src/data/site";
@@ -34,6 +35,7 @@ import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
 import { PALETTE_STORAGE_KEY } from "../src/lib/palette-key";
 import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
 import { ECOSYSTEM_CACHE_KEY } from "@half-built/astro/scripts/ecosystem.ts";
+import { ICON_NAMES } from "@half-built/astro/scripts/core/icons.ts";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
@@ -234,11 +236,6 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   }
 
-  /* Paints settle at once: no transition or animation can leave a
-     color or a box mid-flight when a test reads it. */
-  const NO_MOTION =
-    "*, *::before, *::after { transition: none !important; animation: none !important; }";
-
   /* Every page a test opens goes through here before its first goto:
      no test inherits another's persisted palette, theme, or cached
      ecosystem document, and the ecosystem endpoint is answered from
@@ -269,7 +266,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     path: string,
   ): Promise<HTTPResponse | null> {
     const res = await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
-    await p.addStyleTag({ content: NO_MOTION });
+    await stopMotion(p);
     return res;
   }
 
@@ -289,7 +286,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     /* Colors must be settled when axe reads them: a theme flip mid
        transition can interpolate a color past its passing endpoint.
        A test about motion itself opts out with animate. */
-    if (!options.animate) await p.addStyleTag({ content: NO_MOTION });
+    if (!options.animate) await stopMotion(p);
 
     return p;
   }
@@ -563,7 +560,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       const p = width === "phone" ? await openPhone() : await open();
 
       const m = await p.$$eval(
-        "#cards .demo-card-grid .post-item",
+        "#components .demo-card-grid .post-item",
         (cards, handle) => {
           const card = cards.find((c) =>
             c.querySelector(".post-author")?.textContent.includes(handle),
@@ -606,7 +603,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     const p = await open();
 
     const transforms = await p.$$eval(
-      "#cards .demo-card-grid .post-author",
+      "#components .demo-card-grid .post-author",
       (els) => els.map((e) => getComputedStyle(e).textTransform),
     );
 
@@ -1131,7 +1128,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       p.keyboard.press("Enter"),
     ]);
 
-    await p.addStyleTag({ content: NO_MOTION });
+    await stopMotion(p);
 
     const landed = new URL(p.url());
     expect(`${landed.pathname}${landed.search}`).toBe("/search/?s=sample");
@@ -1847,23 +1844,26 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("a guest card wears the Guest badge and names its guest", async () => {
     const p = await open();
 
-    const card = await p.$$eval("#cards .demo-card-grid article", (cards) => {
-      const guest = cards.find(
-        (c) =>
-          c.querySelector(".entry-title")?.textContent.trim() ===
-          "Sample post, by a guest",
-      );
+    const card = await p.$$eval(
+      "#components .demo-card-grid article",
+      (cards) => {
+        const guest = cards.find(
+          (c) =>
+            c.querySelector(".entry-title")?.textContent.trim() ===
+            "Sample post, by a guest",
+        );
 
-      return guest
-        ? {
-            chips: [...guest.querySelectorAll(".corner-badges .chip")].map(
-              (c) => c.className,
-            ),
-            label: guest.querySelector(".badge-guest")?.textContent.trim(),
-            author: guest.querySelector(".post-author")?.textContent.trim(),
-          }
-        : null;
-    });
+        return guest
+          ? {
+              chips: [...guest.querySelectorAll(".corner-badges .chip")].map(
+                (c) => c.className,
+              ),
+              label: guest.querySelector(".badge-guest")?.textContent.trim(),
+              author: guest.querySelector(".post-author")?.textContent.trim(),
+            }
+          : null;
+      },
+    );
 
     expect(card).not.toBeNull();
     expect(card?.label).toBe("Guest");
@@ -1963,26 +1963,28 @@ describe.skipIf(!enabled)("browser suite", () => {
     for (const width of [900, 1280, 390]) {
       await p.setViewport({ width, height: 900 });
 
-      const read = await p.$$eval("#cards .demo-card-grid article", (cards) =>
-        cards.map((card) => {
-          const time = card.querySelector(".reading-time");
-          const chips = [...card.querySelectorAll(".corner-badges .chip")];
-          if (!time) return { both: false, overlap: false };
-          const t = time.getBoundingClientRect();
+      const read = await p.$$eval(
+        "#components .demo-card-grid article",
+        (cards) =>
+          cards.map((card) => {
+            const time = card.querySelector(".reading-time");
+            const chips = [...card.querySelectorAll(".corner-badges .chip")];
+            if (!time) return { both: false, overlap: false };
+            const t = time.getBoundingClientRect();
 
-          return {
-            both: chips.length > 0 && t.width > 0,
-            overlap: chips.some((chip) => {
-              const c = chip.getBoundingClientRect();
-              return (
-                c.left < t.right &&
-                t.left < c.right &&
-                c.top < t.bottom &&
-                t.top < c.bottom
-              );
-            }),
-          };
-        }),
+            return {
+              both: chips.length > 0 && t.width > 0,
+              overlap: chips.some((chip) => {
+                const c = chip.getBoundingClientRect();
+                return (
+                  c.left < t.right &&
+                  t.left < c.right &&
+                  c.top < t.bottom &&
+                  t.top < c.bottom
+                );
+              }),
+            };
+          }),
       );
 
       /* At least one card carries both a reading time and a badge, or
@@ -2002,8 +2004,9 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("every post card leads to the sample post, which stays out of search", async () => {
     const p = await open();
 
-    const hrefs = await p.$$eval("#cards .entry-title a", (links) =>
-      links.map((a) => a.getAttribute("href")),
+    const hrefs = await p.$$eval(
+      "#components .demo-card-grid .entry-title a",
+      (links) => links.map((a) => a.getAttribute("href")),
     );
 
     expect(hrefs.length).toBeGreaterThan(0);
@@ -2042,8 +2045,9 @@ describe.skipIf(!enabled)("browser suite", () => {
   it("the ExcerptStart card's text starts after the marker", async () => {
     const p = await open();
 
-    const texts = await p.$$eval("#cards .demo-card-grid .post-item", (cards) =>
-      cards.map((c) => c.textContent),
+    const texts = await p.$$eval(
+      "#components .demo-card-grid .post-item",
+      (cards) => cards.map((c) => c.textContent),
     );
 
     expect(texts.some((t) => t.includes("The card text starts here"))).toBe(
@@ -2606,6 +2610,38 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(inline.box.right).toBeLessThan(0);
   });
 
+  it.each([160, 200])(
+    "the path player's time box stays in the plate's column at %ipx",
+    async (width) => {
+      const p = await openPhone();
+
+      await p.setViewport({ width, height: 700 });
+      await p.click(".demo-path-player");
+      await settleFrames(p);
+
+      const box = await p.$eval("dialog[open] .pp-readout", (el) => {
+        const own = el.getBoundingClientRect();
+        const column = document.querySelector("dialog[open] .pp-timeline");
+
+        if (!column) throw new Error("no timeline");
+
+        const c = column.getBoundingClientRect();
+
+        return {
+          left: own.left - c.left,
+          right: c.right - own.right,
+          clipped: el.scrollWidth > el.clientWidth,
+          overflow: getComputedStyle(el).textOverflow,
+        };
+      });
+
+      expect(box.left).toBeGreaterThanOrEqual(-0.5);
+      expect(box.right).toBeGreaterThanOrEqual(-0.5);
+      expect(box.clipped).toBe(true);
+      expect(box.overflow).toBe("ellipsis");
+    },
+  );
+
   it("typing in a clicked joined field keeps the pointer stamp", async () => {
     const p = await open();
 
@@ -2694,6 +2730,138 @@ describe.skipIf(!enabled)("browser suite", () => {
       );
     }
   }, 60_000);
+
+  it("the toc's list never scrolls a keyboard-focused link out of view", async () => {
+    const p = await open();
+
+    await p.setViewport({ width: 1440, height: 600 });
+
+    /* Tab, so the focus is the keyboard's, from the link before. */
+    await p.focus('[data-toc] a[href="#media"]');
+    await p.keyboard.press("Tab");
+
+    const read = () =>
+      p.evaluate(() => {
+        const list = document.querySelector(".toc-panel .toc-links");
+        const link = document.activeElement;
+
+        if (!list || !link) throw new Error("no focused link");
+
+        const l = list.getBoundingClientRect();
+        const a = link.getBoundingClientRect();
+
+        return {
+          href: link.getAttribute("href"),
+          current: list.querySelector("[aria-current]")?.getAttribute("href"),
+          inside: a.top >= l.top - 1 && a.bottom <= l.bottom + 1,
+        };
+      });
+
+    /* Headings cross the line, so the island marks a new section twice. */
+    for (const id of ["colors", "motion"]) {
+      await p.evaluate((target) => {
+        document
+          .getElementById(target)
+          ?.scrollIntoView({ behavior: "instant" });
+      }, id);
+
+      await settleFrames(p);
+
+      const at = await read();
+
+      expect(at.href).toBe("#navigation");
+      expect(at.current).not.toBe("#philosophy");
+      expect(at.inside, `${id}: ${JSON.stringify(at)}`).toBe(true);
+    }
+  });
+
+  /* Read against the rule the island opens with: the last heading at or
+     above 45% of the window. Small steps are a wheel or a drag; the
+     large one skips whole sections between frames. */
+  it.each([
+    ["down", 40],
+    ["up", 40],
+    ["down", 700],
+    ["up", 700],
+  ])(
+    "scrolling %s by %ipx a frame keeps the toc on the section in view",
+    async (direction, step) => {
+      const p = await open();
+
+      const samples = await p.evaluate(
+        async (dir, by) => {
+          const frame = () =>
+            new Promise((done) => {
+              requestAnimationFrame(done);
+            });
+
+          const ids = [...document.querySelectorAll("[data-toc] a")].map(
+            (a) => a.getAttribute("href")?.slice(1) ?? "",
+          );
+
+          const inView = (): string => {
+            let at = ids[0];
+
+            for (const id of ids) {
+              const top = document.getElementById(id)?.getBoundingClientRect();
+
+              if (top && top.top <= window.innerHeight * 0.45) at = id;
+            }
+
+            return at;
+          };
+
+          const end =
+            document.documentElement.scrollHeight - window.innerHeight;
+
+          const seen: { y: number; shown: string; inView: string }[] = [];
+
+          const go = (top: number) => {
+            window.scrollTo({ top, behavior: "instant" });
+          };
+
+          let y = dir === "down" ? 0 : end;
+
+          go(y);
+
+          for (let i = 0; i < 10; i++) await frame();
+
+          let sinceSample = 0;
+
+          while (dir === "down" ? y < end : y > 0) {
+            y += dir === "down" ? by : -by;
+            go(y);
+            await frame();
+            sinceSample += by;
+
+            if (sinceSample < 700) continue;
+
+            sinceSample = 0;
+
+            for (let i = 0; i < 4; i++) await frame();
+
+            seen.push({
+              y,
+              shown:
+                document
+                  .querySelector("[data-toc] [aria-current]")
+                  ?.getAttribute("href")
+                  ?.slice(1) ?? "",
+              inView: inView(),
+            });
+          }
+
+          return seen;
+        },
+        direction,
+        step,
+      );
+
+      expect(new Set(samples.map((s) => s.inView)).size).toBeGreaterThan(8);
+      expect(samples.filter((s) => s.shown !== s.inView)).toEqual([]);
+    },
+    60_000,
+  );
 
   it("the footer renders the served fixture, not the live document", async () => {
     const p = await open();
@@ -2857,6 +3025,111 @@ describe.skipIf(!enabled)("browser suite", () => {
     ).toEqual([]);
   }, 30_000);
 
+  it.each(["light", "dark"])(
+    "boxes that scroll inside the page wear the thin %s scrollbar, the page and its modals keep their own",
+    async (theme) => {
+      const p = await open();
+
+      const got = await p.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+
+        const color = (name: string): string => {
+          const probe = document.createElement("i");
+
+          probe.style.color = `var(${name})`;
+          document.body.append(probe);
+
+          const c = getComputedStyle(probe).color;
+
+          probe.remove();
+
+          return c;
+        };
+
+        const page = `${color("--ink-muted")} ${color("--band")}`;
+        const code = `${color("--code-token-comment")} ${color("--code-line")}`;
+
+        /* A modal as its scripts build it, with a scroller inside. */
+        const dialog = document.createElement("dialog");
+        const inner = document.createElement("div");
+
+        dialog.className = "pm-dialog";
+        dialog.append(inner);
+        document.body.append(dialog);
+
+        const bar = (el: Element | null) => {
+          if (!el) throw new Error("missing scroller");
+
+          const s = getComputedStyle(el);
+
+          return `${s.scrollbarWidth} ${s.scrollbarColor}`;
+        };
+
+        const q = (sel: string) => bar(document.querySelector(sel));
+
+        const result = {
+          page: ["html", "body"].map(q),
+          modal: bar(dialog),
+          inner: bar(inner),
+          boxes: [
+            ".toc-panel .toc-links",
+            ".table-scroll",
+            ".site-toolbar-scroll",
+          ].map(q),
+          code: ["pre.astro-code", ".site-toolbar-css"].map(q),
+          want: { page: `thin ${page}`, code: `thin ${code}` },
+        };
+
+        dialog.remove();
+
+        return result;
+      }, theme);
+
+      expect(got.page).toEqual(["auto auto", "auto auto"]);
+      expect(got.modal).toBe("auto auto");
+      expect(got.inner).toBe(got.want.page);
+      expect(new Set(got.boxes)).toEqual(new Set([got.want.page]));
+      expect(new Set(got.code)).toEqual(new Set([got.want.code]));
+    },
+  );
+
+  it("the toc's list scrolls to keep the current link in view, and the page stays put", async () => {
+    const p = await open();
+
+    await p.setViewport({ width: 1440, height: 600 });
+
+    for (const id of ["navigation", "colors"]) {
+      await p.evaluate((target) => {
+        window.location.hash = target;
+      }, id);
+
+      await settleFrames(p);
+
+      const at = await p.evaluate((target) => {
+        const list = document.querySelector(".toc-panel .toc-links");
+        const link = list?.querySelector("[aria-current]");
+
+        if (!list || !link) throw new Error("no current link");
+
+        const l = list.getBoundingClientRect();
+        const a = link.getBoundingClientRect();
+
+        return {
+          href: link.getAttribute("href"),
+          above: l.top - a.top,
+          below: a.bottom - l.bottom,
+          heading: document.getElementById(target)?.getBoundingClientRect().top,
+        };
+      }, id);
+
+      expect(at.href).toBe(`#${id}`);
+      expect(at.above).toBeLessThanOrEqual(1);
+      expect(at.below).toBeLessThanOrEqual(1);
+      expect(at.heading).toBeLessThan(600);
+      expect(at.heading).toBeGreaterThanOrEqual(-1);
+    }
+  });
+
   /* The package Toc: the panel form in the rail under the
      Palette knob above the tablet break, the inline disclosure under
      the title at and below it (owner, 2026-11-21: the gutter strip was
@@ -2879,10 +3152,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     await isolate(p);
     await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
-    await p.addStyleTag({
-      content:
-        "html { scroll-behavior: auto !important; } *, *::before, *::after { transition: none !important; animation: none !important; }",
-    });
+    await stopMotion(p);
 
     return p;
   }
@@ -3603,14 +3873,22 @@ describe.skipIf(!enabled)("browser suite", () => {
     ).toEqual({ open: true, modal: false });
 
     expect(
-      await boxesOverlap(p, "dialog.popout", "section.table-scroll table"),
+      await boxesOverlap(
+        p,
+        "dialog.popout",
+        "section.table-scroll[aria-label='Popout demo'] table",
+      ),
       "the popout must drop over the table or this proves nothing",
     ).toBe(true);
 
     expect(await coversItself(p, "dialog.popout")).toEqual([]);
 
     expect(
-      await coversShared(p, "dialog.popout", "section.table-scroll table"),
+      await coversShared(
+        p,
+        "dialog.popout",
+        "section.table-scroll[aria-label='Popout demo'] table",
+      ),
     ).toBe("");
 
     await closePage(p);
@@ -5006,10 +5284,7 @@ describe.skipIf(!enabled)("browser suite", () => {
       await p.goto(`${ORIGIN}${o.path ?? "/"}`, { waitUntil: "networkidle0" });
 
       if (!o.animate) {
-        await p.addStyleTag({
-          content:
-            "*, *::before, *::after { transition: none !important; animation: none !important; } html { scroll-behavior: auto !important; }",
-        });
+        await stopMotion(p);
       }
 
       return p;
@@ -5117,6 +5392,13 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     it("focus is never hidden behind the banner (WCAG 2.4.11)", async () => {
       const p = await openConsent({ width: 1280, height: 800 });
+
+      /* A focused element scrolls into view smoothly, and a read before
+         the scroll ends sees it where it was. */
+      await p.addStyleTag({
+        content: "html { scroll-behavior: auto !important; }",
+      });
+
       const hidden: string[] = [];
       let checked = 0;
 
@@ -5345,8 +5627,8 @@ describe.skipIf(!enabled)("browser suite", () => {
       ).toBe("0s");
     });
 
-    /* The YouTube embed demo: five spots (a 16:9, a 9:16 and a Gallery
-       of three), all the same video. */
+    /* Five spots, all the same video: a 16:9 and a 9:16 in the YouTube
+       embed demo, and three in the Gallery demo. */
     const SPOTS = 5;
 
     /* A rickroll whose thumbnail is a puppy, so the poster doesn't give
@@ -6523,19 +6805,21 @@ describe.skipIf(!enabled)("browser suite", () => {
       it("a CategoryCard is one link with its image and its name on a chip", async () => {
         const p = await open();
 
-        const cards = await p.$$eval("#cards .category-single", (els) =>
-          els.map((a) => {
-            const img = a.querySelector(".category-img");
-            const r = img?.getBoundingClientRect();
+        const cards = await p.$$eval(
+          "#components .demo-card-grid .category-single",
+          (els) =>
+            els.map((a) => {
+              const img = a.querySelector(".category-img");
+              const r = img?.getBoundingClientRect();
 
-            return {
-              tag: a.tagName,
-              href: a.getAttribute("href"),
-              name: a.querySelector(".category-label")?.textContent.trim(),
-              image: img ? getComputedStyle(img).backgroundImage : "none",
-              sized: (r?.width ?? 0) > 0 && (r?.height ?? 0) > 0,
-            };
-          }),
+              return {
+                tag: a.tagName,
+                href: a.getAttribute("href"),
+                name: a.querySelector(".category-label")?.textContent.trim(),
+                image: img ? getComputedStyle(img).backgroundImage : "none",
+                sized: (r?.width ?? 0) > 0 && (r?.height ?? 0) > 0,
+              };
+            }),
         );
 
         expect(cards.map((c) => c.name)).toEqual(["Sample", "Demo"]);
@@ -6597,6 +6881,37 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(w.numbers).toEqual(["walkthrough-step 1", "walkthrough-step 1"]);
       });
 
+      /* Safari with VoiceOver stops announcing a list as one once its
+         markers are gone, unless it sits in a nav; role="list" restores
+         it. The Patterns specimen sits in .prose, whose own list rules
+         must leave it alone. */
+      it("every list without markers is a .list-plain, with role list outside a nav", async () => {
+        const p = await open();
+
+        const bare = await p.$$eval("ul, ol", (lists) =>
+          lists
+            .filter((l) => getComputedStyle(l).listStyleType === "none")
+            .filter(
+              (l) =>
+                !l.classList.contains("list-plain") ||
+                (!l.closest("nav") && l.getAttribute("role") !== "list"),
+            )
+            .map((l) => l.outerHTML.slice(0, 80)),
+        );
+
+        expect(bare).toEqual([]);
+
+        const specimen = await p.$eval(
+          'section[aria-label="Patterns"] .list-plain',
+          (l) => {
+            const cs = getComputedStyle(l);
+            return [cs.listStyleType, cs.margin, cs.padding];
+          },
+        );
+
+        expect(specimen).toEqual(["none", "0px", "0px"]);
+      });
+
       it("a LinkListWidget heads a list of links with their counts", async () => {
         const p = await open();
 
@@ -6619,7 +6934,7 @@ describe.skipIf(!enabled)("browser suite", () => {
         });
 
         expect(widget).toEqual({
-          heading: "H2",
+          heading: "H5",
           items: [
             { text: "Item one (3)", link: "#" },
             { text: "Item two (1)", link: "#" },
@@ -6672,6 +6987,99 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(got.label).toBe("COPIED");
         expect(got.code.length).toBeGreaterThan(0);
         expect(got.clipboard).toBe(got.code);
+      }, 30_000);
+
+      it("a Show code disclosure opens from the keyboard and copies its own block", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+
+        await browser.defaultBrowserContext().setPermission(
+          ORIGIN,
+          { permission: { name: "clipboard-read" }, state: "granted" },
+          {
+            permission: { name: "clipboard-write" },
+            state: "granted",
+          },
+        );
+
+        const p = await open();
+        const SUMMARY = "details.demo-show-code > summary";
+        const BTN = "details.demo-show-code[open] .code-island-bar .code-copy";
+
+        const reachable = await p.$eval(SUMMARY, (s) => {
+          s.scrollIntoView({ block: "center", behavior: "instant" });
+          s.focus();
+
+          return s.tabIndex >= 0 && document.activeElement === s;
+        });
+
+        expect(reachable).toBe(true);
+
+        await p.keyboard.press("Enter");
+
+        expect(
+          await p.$eval("details.demo-show-code", (d) =>
+            d.hasAttribute("open"),
+          ),
+        ).toBe(true);
+
+        await p.click(BTN);
+
+        await p.waitForFunction(
+          (sel: string) =>
+            document.querySelector(sel)?.textContent === "COPIED",
+          { timeout: 5000 },
+          BTN,
+        );
+
+        const got = await p.evaluate(async (sel: string) => {
+          const btn = document.querySelector(sel);
+          const pre = btn?.closest(".code-island-bar")?.nextElementSibling;
+          const install = document.querySelector(".code-island-bar + pre");
+
+          return {
+            code: pre?.textContent ?? "",
+            install: install?.textContent ?? "",
+            clipboard: await navigator.clipboard.readText(),
+          };
+        }, BTN);
+
+        /* The Windows clipboard hands multi-line text back with CRLF
+           endings; the copied content is what matters. */
+        const copied = got.clipboard.replaceAll("\r\n", "\n");
+
+        expect(got.code.length).toBeGreaterThan(0);
+        expect(copied).toBe(got.code);
+        expect(copied).not.toBe(got.install);
+      }, 30_000);
+
+      it("the Icons grid draws every registry glyph and follows the theme", async () => {
+        const p = await open();
+
+        const drawn = await p.$$eval(
+          "ul.demo-card-grid-icons > li[data-icon]",
+          (items) =>
+            items
+              .filter((li) => li.querySelector("svg"))
+              .map((li) => li.getAttribute("data-icon")),
+        );
+
+        expect(drawn).toEqual([...ICON_NAMES]);
+
+        const ink = (): Promise<string> =>
+          p.$eval(
+            "ul.demo-card-grid-icons svg",
+            (svg) => getComputedStyle(svg).stroke,
+          );
+
+        const before = await ink();
+
+        await p.evaluate(() => {
+          [...document.querySelectorAll<HTMLElement>(".theme-toggle")]
+            .find((t) => t.offsetParent !== null)
+            ?.click();
+        });
+
+        expect(await ink()).not.toBe(before);
       }, 30_000);
 
       it("clicking scroll-to-top brings the page back to the top", async () => {

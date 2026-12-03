@@ -185,8 +185,10 @@ npx prettier --write . && npx eslint --fix . && npx stylelint --fix "src/**/*.{c
 `@half-built/tooling/htmlvalidate` is the house html-validate config:
 `html-validate:recommended`, a `no-inline-style` allowlist, relaxed
 `valid-id`, and `void-style`, `no-trailing-whitespace`,
-`prefer-button`, and `long-title` off. It needs the optional
-`html-validate` peer.
+`prefer-button`, and `long-title` off. Its `elements` entry lets a
+`<ul>` or `<ol>` carry `role="list"`, which `.list-plain` in
+`@half-built/css` needs; every other redundant role still fails. It
+needs the optional `html-validate` peer.
 
 ### Keep a local copy
 
@@ -207,7 +209,7 @@ Re-sync the copy at every pin bump of `@half-built/tooling` or
 `@half-built/astro`: copy it again, then re-apply any local changes.
 A release that adds a component writing a new inline property adds the
 property here, and a stale copy fails validation on the package's own
-markup. Your own additions go in your copy only; keep them in a short
+markup; so does a copy without the `elements` entry. Your own additions go in your copy only; keep them in a short
 list so the re-sync is easy.
 
 ### The inline-style allowlist
@@ -266,14 +268,25 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
   so a failed run never leaks a process holding the port.
 - `stopPreview(server)`: kills the server and, on POSIX, its whole
   detached process group; safe to call on a server that never started.
-- `launchChrome()`: launches headless Chrome with a stated desktop
+- `launchChrome(opts?)`: launches headless Chrome with a stated desktop
   pointer (`hover`, fine `pointer`) so hover-gated code does not
   silently decline to mount on a CI runner with no input devices.
+  `{ scrollbars: true }` keeps the real scrollbars headless Chrome
+  hides by default, for a test of a layout that breaks only when a
+  scrollbar takes width. Assert the scrollbar's width is above 0 in
+  such a test, so a runner with overlay scrollbars fails it loudly
+  instead of passing it.
 - `desktopPage(browser, width?, height?)`: opens a desktop-viewport
   page.
 - `phonePage(browser, width?, height?)`: opens a touch, phone-viewport
   page, which flips `(hover: none)` and `(pointer: coarse)` on for that
   page over the launch setting.
+- `stopMotion(page)`: adds `NO_MOTION`, a style that turns off
+  transitions, animations and smooth scrolling, so a test never reads a
+  color or a box mid-flight. Without it, a smooth scroll started by
+  `focus()` can still be moving when the test clicks, so the click
+  lands on whatever has scrolled under the pointer. Call it again after
+  each navigation, because a new document drops the style.
 
 ```ts
 import {
@@ -292,6 +305,12 @@ From `@half-built/tooling/test-kit/helpers.ts`:
 - `polyfillDialog()`: fills in `HTMLDialogElement.prototype.showModal`,
   `.show`, and `.close` where jsdom has not implemented them, so a suite
   exercises the component's logic rather than jsdom's gaps.
+- `stubResizeObserver()`: stubs the `ResizeObserver` jsdom lacks with
+  one you drive by hand. `observe()` calls the callback once, as a real
+  observer does when it starts watching, and `disconnect()` stops it.
+  The returned `fire()` calls every observer still watching, as a size
+  change would, and `observing()` counts them. Undo with
+  `vi.unstubAllGlobals()`.
 - `recordingContext()`: returns a `RecordingContext` whose `ctx` is a
   fake 2D canvas context recording every draw call (with the style
   fields in effect at call time) into `calls`, and whose `ops(op)`

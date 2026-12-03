@@ -47,8 +47,19 @@ run uploads the spoken-phrase logs. It does not gate pushes or
 releases: hosted runners make screen-reader timing flaky, so a red
 night means reading the log, not a blocked release. NVDA is the
 supported reader, and its failure turns the night red. VoiceOver is
-experimental: the hosted macOS runners speak live regions unreliably,
-so its failure marks only its own job.
+experimental until it has a longer nightly record, so its failure marks
+only its own job.
+
+`sr/live-regions.diag.ts` measures which live-region writes VoiceOver
+speaks, for a session on a real Mac. It runs the real cookies page, the
+real banner, and variants of the status line served by
+`sr/fixtures/server.ts`, each over ten fresh page loads, and writes
+`sr/results/live-regions-summary.txt`. It runs by hand with `npm run
+test:sr:diag`, never from a workflow. On the Mac, `bash
+site/sr/mac-setup.sh` installs and builds the site and readies
+VoiceOver. It then prints the session's commands. `npm run sr:fixtures`
+serves the variants at `http://127.0.0.1:4401/live-regions/` for a pass
+in Safari.
 
 ## Development
 

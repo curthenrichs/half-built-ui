@@ -158,7 +158,8 @@ sublayers, which is fine since they never target modal elements.
 
 Every plate modal sizes its content against one available space.
 `buildPlateModal` in `@half-built/astro` measures it when the modal
-opens and on every resize while it is open, and sets four lengths on
+opens and whenever the dialog's size changes while it is open (a window
+resize, or the dialog's own scrollbar arriving), and sets four lengths on
 the dialog: `--pm-plate-w` and `--pm-plate-h` (the plate's largest
 outer box, the window less the gutter and the zone's padding) and
 `--pm-stage-w` and `--pm-stage-h` (its largest content box, less the
@@ -214,6 +215,12 @@ in scoped styles.
 - `.summary-plain`: a `<summary>` without the browser's disclosure
   marker, for one that draws its own (the inline `Toc`, `Footer`'s
   collapsible groups).
+- `.list-plain`: a `<ul>` or `<ol>` without markers, indent, or margin,
+  for a list that lays out its own items (`SiteHeader`, `Footer`, `Toc`,
+  `PostCard`, `LinkListWidget`, `Walkthrough`). Add `role="list"` too:
+  Safari with VoiceOver stops announcing a list that has no markers,
+  except inside a `<nav>`. Inside `.prose` the prose list rules leave it
+  alone.
 - `.wrap-anywhere`: a long unbroken word (a handle, a URL, a big
   number) breaks at the box's edge instead of widening it, with the
   fallback the oldest supported WebKit needs (`AuthorBox`, `PostCard`'s
@@ -417,7 +424,10 @@ Do not add one or alias it to `.screen-reader-text`; use
 border-box` everywhere, smooth scrolling, the body in `--font-body` at
 1rem on `--surface`, a 360px minimum page width (below it the page
 scrolls sideways as one piece rather than clipping), links in `--ink`,
-the focus ring and native-control rules described below, and a
+thin scrollbars on boxes that scroll inside the page (`--ink-muted` on
+`--band`, code blocks in their own colors; the page's scrollbar and a
+dialog's stay native), the focus ring and native-control rules described
+below, and a
 reduced-motion rule that turns off all animation and transition.
 
 ### Prose
@@ -531,22 +541,28 @@ its values live under `tokens/`:
     `tokens/` reads one; components read colors only through the roles
     below. The brand stops are overridden through Theming below, never
     read directly.
-  - Structural primitives, which are public: components and consumers
-    read them directly. The strokes (`--stroke-2`, `--stroke-3`;
+  - Structural primitives. The public ones, which consumers read
+    directly: the strokes (`--stroke-2`, `--stroke-3`;
     most rules read the `--stroke` role, which picks one), spacing
     (`--frame-pad`, `--column-gap`), the shell metrics (`--shell-max`,
-    `--shell-pad`, `--header-clear`), `--dock-bottom`, `--shadow` and
+    `--shell-pad`, `--header-clear`), `--dock-bottom`, the floating
+    corner control (`--floater-size`, `--floater-bottom`,
+    `--floater-side`), `--hairline-width`, `--shadow` and
     its upward twin `--shadow-up`, the z ladder (`--z-*`, see
     Stacking), `--transition` (`all 0.1s ease`, the house hover
-    motion), `--font-body` (Roboto Mono, then `ui-monospace`, then
-    `monospace`), and the fluid type scale below.
+    motion), `--transition-dock`, `--font-body` (Roboto Mono, then
+    `ui-monospace`, then `monospace`), and the fluid type scale below.
+    The rest are internal: they size or place the package's own parts,
+    and a pattern class already carries each one, so wear the class
+    instead.
 - `theme-light.css`: the roles on `:root`, the only color names a
   component reads: `--surface`, `--ink`, `--rule`, `--on-ink`, `--ink-muted`,
   `--band`, `--hairline`, `--divider-faint`, `--well`, `--accent-1`,
   `--accent-1-ink`, `--accent-2`, `--accent-2-ink`, `--on-accent-1`,
   `--on-accent-2`, `--error-ink`, `--code-bg/fg/line`, the
   `--code-token-*` roles, `--veil`, `--mat-line`, `--track-x/y/z`, the
-  `--panel-*` roles, `--focus-ring`, and `--stroke`.
+  `--panel-*` roles, `--focus-ring`, `--stroke`, and
+  `--stroke-heavy`.
 - `theme-dark.css`: the same roles on `:root[data-theme="dark"]`,
   opt-in by attribute.
 

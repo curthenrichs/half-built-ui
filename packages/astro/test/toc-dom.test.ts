@@ -76,7 +76,16 @@ function observer(): FakeObserver {
   return first;
 }
 
+/* The reader reaches id: its target and every one before it sit above
+   the line, the rest below, and the observer reports a crossing. */
 function fire(id: string): void {
+  const targets = observer().observed;
+  const at = targets.indexOf(byId(id));
+
+  targets.forEach((node, i) => {
+    setTop(node, i <= at ? 0 : 2000);
+  });
+
   observer().callback([{ isIntersecting: true, target: byId(id) }]);
 }
 
@@ -115,6 +124,15 @@ describe("page TOC island (DOM runtime)", () => {
     fire("b");
 
     expect(current()).toEqual(["b"]);
+  });
+
+  it("a heading leaving the top region hands back to the one before it", () => {
+    mountToc(document);
+    fire("b");
+    setTop(byId("b"), 2000);
+    observer().callback([{ isIntersecting: false, target: byId("b") }]);
+
+    expect(current()).toEqual(["a2"]);
   });
 
   it("never marks the inline form's links", () => {

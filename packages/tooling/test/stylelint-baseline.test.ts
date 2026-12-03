@@ -127,6 +127,16 @@ const ALLOWLIST: Row[] = [
     reason: "no blur behind an overlay; the veil color still dims the page",
   },
   {
+    key: "property:scrollbar-color",
+    verdict: "degrades",
+    reason: "the browser draws its own scrollbar colors",
+  },
+  {
+    key: "property:scrollbar-width",
+    verdict: "degrades",
+    reason: "the browser draws its scrollbar at full width",
+  },
+  {
     key: "property:scrollbar-gutter",
     verdict: "degrades",
     reason: "content shifts a few pixels when a scrollbar appears",

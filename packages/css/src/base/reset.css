@@ -17,6 +17,21 @@
     accent-color: var(--accent-1-ink);
   }
 
+  /* Boxes that scroll inside the page (a wide table, the TOC list): a
+     thin bar, quiet text on the Meter's band, so it follows the theme
+     and palette. The page's own scrollbar stays native, and so does a
+     modal dialog's, which stands in for it. Forced colors put the
+     system's back. Code blocks set their own pair (code.css). */
+  body * {
+    scrollbar-color: var(--ink-muted) var(--band);
+    scrollbar-width: thin;
+  }
+
+  dialog {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+
   /* Selected text: the second accent with the text already tuned to sit
      on it, so a palette change carries through. */
   /* stylelint-disable-next-line plugin/use-baseline -- older browsers keep their own highlight */

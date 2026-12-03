@@ -169,8 +169,14 @@ export function stopPreview(server: ChildProcess | undefined): void {
    is SwiftShader on a couple of vCPUs; a canvas- or WebGL-driven
    consumer should account for that fallback path the way a canvas- or
    WebGL-heavy feature must, or a timeout there usually means the
-   lighter path stopped engaging, not that the assertion is slow. */
-export async function launchChrome(): Promise<Browser> {
+   lighter path stopped engaging, not that the assertion is slow.
+   scrollbars: true keeps real scrollbars. Puppeteer's headless defaults
+   hide them, so a layout that only breaks when a scrollbar takes width
+   (a modal's own scrollbar on a classic-scrollbar desktop) cannot fail
+   without it. Off by default, so every other suite measures as before. */
+export async function launchChrome(
+  opts: { scrollbars?: boolean } = {},
+): Promise<Browser> {
   /* puppeteer-core is neither a dependency nor a declared peer of this
      package (a declared peer made clean installs fail to resolve): a
      consumer who runs the browser suites without installing it hits a
@@ -205,6 +211,7 @@ export async function launchChrome(): Promise<Browser> {
   return puppeteer.launch({
     executablePath: findChrome(),
     headless: true,
+    ...(opts.scrollbars ? { ignoreDefaultArgs: ["--hide-scrollbars"] } : {}),
     args: [
       /* A desktop pointer, stated at launch. Headless Chrome on a CI
          runner with no input devices reports (hover: none) and
@@ -222,6 +229,21 @@ export async function launchChrome(): Promise<Browser> {
       ...(process.env.CI ? ["--no-sandbox", "--disable-setuid-sandbox"] : []),
     ],
   });
+}
+
+/* Paints and scrolls settle at once: no transition or animation leaves
+   a color or a box mid-flight when a test reads it, and no smooth
+   scroll is still moving when a test measures a box and clicks it. A
+   focus() scrolls smoothly under the house scroll-behavior, and on a
+   loaded CI runner that scroll carried the page 269px past where
+   Puppeteer had aimed, so the click landed on the text above the
+   button (CI, 2026-12-01). Every browser suite stops motion through
+   stopMotion, after each navigation, since a new document drops it. */
+export const NO_MOTION =
+  "html { scroll-behavior: auto !important; } *, *::before, *::after { transition: none !important; animation: none !important; }";
+
+export async function stopMotion(p: Page): Promise<void> {
+  await p.addStyleTag({ content: NO_MOTION });
 }
 
 /* A desktop-class page. The pointer itself is a launch setting (see

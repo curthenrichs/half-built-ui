@@ -50,6 +50,20 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+  # Packs the three tarballs and proves they install and run for a
+  # consumer holding only what they declare, so a packaging break shows
+  # on the branch rather than at publish.
+  pack-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: bash scripts/pack-smoke.sh
+        env: { PUPPETEER_SKIP_DOWNLOAD: "1" }
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 20

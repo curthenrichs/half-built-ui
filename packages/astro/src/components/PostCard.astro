@@ -2,10 +2,10 @@
 import SmartImage from "./SmartImage.astro";
 import CornerBadges from "./CornerBadges.astro";
 import Icon from "./Icon.astro";
-import type { PostCardModel } from "./models";
+import type { HeadingLevel, PostCardModel } from "./models";
 
 interface Props extends PostCardModel {
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: HeadingLevel;
   class?: string;
   minReadLabel?: string;
 }
@@ -27,7 +27,7 @@ const {
   minReadLabel = "min read",
 } = Astro.props;
 
-const Heading: "h2" | "h3" | "h4" = `h${headingLevel}`;
+const Heading: `h${HeadingLevel}` = `h${headingLevel}`;
 const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
 ---
 
@@ -72,7 +72,7 @@ const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
       <Heading class="entry-title"
         ><a href={href} rel="bookmark">{title}</a></Heading
       >
-      <ul class="entry-meta">
+      <ul class="entry-meta list-plain" role="list">
         <li class="post-author wrap-anywhere">
           <Icon name="user" size={11} />
           {author}
@@ -243,9 +243,7 @@ const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
   }
 
   .entry-meta {
-    margin: 0 0 10px;
-    padding: 0;
-    list-style: none;
+    margin-bottom: 10px;
     display: flex;
     flex-wrap: wrap;
     row-gap: 5px;

@@ -51,11 +51,19 @@
        under it, and the panel takes what the knob leaves: the list
        shrinks and scrolls, so no knob height is summed by hand (final
        review 2026-11-21). The knob's panel is absolutely placed, so it
-       is not squeezed. */
-    max-height: calc(100vh - 4rem);
-    max-height: calc(100dvh - 4rem);
+       is not squeezed. Short of the consent banner while it shows, so
+       focus never lands on a link behind it; the dvh line sits behind
+       @supports because a var() keeps an engine without the unit from
+       falling back to the line before. */
+    max-height: calc(100vh - 4rem - var(--consent-h, 0px));
 
     --toc-panel-max-height: none;
+  }
+
+  @supports (height: 100dvh) {
+    .site-rail {
+      max-height: calc(100dvh - 4rem - var(--consent-h, 0px));
+    }
   }
 
   .site-rail > .site-knob {
@@ -89,8 +97,7 @@
      own token. The token name inside keeps the code pattern's relative
      size, so it scales with its line. */
   .type-scale {
-    list-style: none;
-    padding: 0;
+    margin: 0 0 15px 15px;
   }
 
   .type-scale li {
@@ -136,15 +143,91 @@
   /* The Used for column holds sentences: on a phone the table scrolls
      rather than squeezing it to a word a line. */
   .demo-pattern-table td:nth-child(3),
-  .demo-pattern-table th:nth-child(3) {
+  .demo-pattern-table th:nth-child(3),
+  .demo-token-table :is(td, th):last-child {
     min-width: 16em;
   }
 
   /* The primitives ledger: each value beside a swatch of itself, on one
      line, so the alpha values do not wrap and stretch their rows (the
      table scrolls sideways instead). */
-  .demo-primitives td {
+  .demo-primitives td,
+  .demo-wide-table :is(th, td),
+  .demo-token-table [data-token] {
     white-space: nowrap;
+  }
+
+  /* Two shadows make a long value, so that column may wrap, at a width
+     that keeps the short ones on one line. */
+  .demo-token-table td:nth-last-child(2) {
+    min-width: 12em;
+  }
+
+  /* TokenTable's specimens: each draws its row's token. */
+  .demo-token-box {
+    box-sizing: border-box;
+    width: 60px;
+    height: 34px;
+    margin: 6px;
+    background: var(--surface);
+  }
+
+  .demo-token--stroke {
+    border: var(--stroke) solid var(--rule);
+  }
+
+  .demo-token--stroke-heavy {
+    border: var(--stroke-heavy) solid var(--rule);
+  }
+
+  .demo-token--stroke-2 {
+    border: var(--stroke-2) solid var(--rule);
+  }
+
+  .demo-token--stroke-3 {
+    border: var(--stroke-3) solid var(--rule);
+  }
+
+  .demo-token--hairline-width {
+    border: var(--hairline-width) solid var(--rule);
+  }
+
+  /* The hairline keeps the box in sight where the shadow is too dark
+     to see on the ground. */
+  .demo-token--shadow,
+  .demo-token--shadow-up {
+    border: var(--hairline-width) solid var(--hairline);
+  }
+
+  .demo-token--shadow {
+    box-shadow: var(--shadow);
+  }
+
+  .demo-token--shadow-up {
+    box-shadow: var(--shadow-up);
+  }
+
+  .demo-token-motion {
+    padding: 4px 10px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .demo-token--transition {
+    transition: var(--transition);
+  }
+
+  .demo-token--transition:is(:hover, :focus-visible) {
+    background-color: var(--ink);
+    color: var(--on-ink);
+  }
+
+  .demo-token--transition-dock {
+    transition: transform var(--transition-dock);
+  }
+
+  .demo-token--transition-dock:is(:hover, :focus-visible) {
+    transform: translateY(-6px);
   }
 
   .demo-swatch-cell {
@@ -337,9 +420,6 @@
   }
 
   .site-toolbar-readouts {
-    list-style: none;
-    margin: 0;
-    padding: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -395,6 +475,7 @@
     margin: 0;
     padding: 8px 10px;
     overflow: auto;
+    scrollbar-color: var(--code-token-comment) var(--code-line);
     white-space: pre-wrap;
     background: var(--code-bg);
     color: var(--code-fg);

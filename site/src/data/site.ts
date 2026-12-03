@@ -26,10 +26,10 @@ const ICON_EXTERNAL =
    nothing to subscribe to (same call). */
 export const NAV: NavItem[] = [
   { label: "Home", href: "/" },
+  { label: "Getting started", href: "/#getting-started" },
+  { label: "Foundations", href: "/#foundations" },
   { label: "Frame", href: "/#frame" },
-  { label: "Cards", href: "/#cards" },
   { label: "Components", href: "/#components" },
-  { label: "CSS", href: "/#css" },
 ];
 
 export const SOCIALS: SocialItem[] = [
@@ -58,11 +58,11 @@ export const FOOTER_SITEMAP: SitemapGroup[] = [
     collapsible: true,
     phoneOpen: true,
     links: [
-      { label: "About", href: "/#intro" },
+      { label: "Philosophy", href: "/#philosophy" },
+      { label: "Getting started", href: "/#getting-started" },
+      { label: "Foundations", href: "/#foundations" },
       { label: "Frame", href: "/#frame" },
-      { label: "Cards", href: "/#cards" },
       { label: "Components", href: "/#components" },
-      { label: "CSS", href: "/#css" },
     ],
   },
   {

@@ -7,27 +7,27 @@ interface Props {
 const { numbered = false, class: className } = Astro.props;
 ---
 
-{/* list-style: none drops the implicit list role in Safari/VoiceOver, so
-   role="list" restores it. html-validate's no-redundant-role and
-   prefer-native-element both flag that as unnecessary on a native <ol>,
-   which is true generically but wrong for this specific case; disabled
-   surgically for this element only. */}
-<!-- [html-validate-disable-next no-redundant-role, prefer-native-element] -->
+{/* .list-plain needs role="list" (patterns.css says why).
+   html-validate's prefer-native-element knows only <ul> as the native
+   list, so it is disabled for this <ol>. */}
+<!-- [html-validate-disable-next prefer-native-element] -->
 <ol
-  class:list={["walkthrough", numbered && "walkthrough-numbered", className]}
+  class:list={[
+    "walkthrough",
+    "list-plain",
+    numbered && "walkthrough-numbered",
+    className,
+  ]}
   role="list"
 >
   <slot />
 </ol>
 
 <style>
-  /* List semantics without list styling. prose.css gives .prose ol
-     a left margin, indent, and decimal markers; the corner chip in Step is
-     the only visible number, and only when numbered. */
+  /* List semantics without list styling (.list-plain); the corner chip
+     in Step is the only visible number, and only when numbered. */
   .walkthrough {
-    list-style: none;
     margin: 20px 0;
-    padding: 0;
     display: flex;
     flex-direction: column;
     gap: 22px;

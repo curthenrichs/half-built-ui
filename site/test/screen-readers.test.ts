@@ -1,8 +1,8 @@
 /* The screen-reader workflow is non-blocking by ruling: it runs
    nightly and by hand, and no push or release waits on it. NVDA is
    supported, so its failure turns the nightly run red; VoiceOver is
-   experimental (hosted macOS runners speak live regions unreliably)
-   and fails quietly. These checks keep it that way, and keep its
+   experimental (until it has a longer nightly record) and fails
+   quietly. These checks keep it that way, and keep its
    Playwright runner on the release the rest of the repo pins. */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";

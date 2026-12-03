@@ -1,7 +1,8 @@
 /* Demo coverage: the ui site shows everything a consumer can use. The
    Components section is grouped one level deep, the Patterns table
-   names every class patterns.css defines, the Tokens table lists every
-   role the light theme defines, the primitives table shows each color,
+   names every class patterns.css defines, the Colors table lists every
+   role the light theme defines, the other token tables list every
+   public token, the primitives table shows each color,
    and the demo's own controls look like the system's. Gated behind
    BROWSER_TESTS=1 and run through the site's test:browser script, like
    browser.test.ts. */
@@ -15,9 +16,18 @@ import {
   launchChrome,
   desktopPage,
   phonePage,
+  stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 import sharp from "sharp";
-import { SECTION_TOC } from "../src/data/sections";
+import { COMPONENT_GROUPS, SECTIONS, SECTION_TOC } from "../src/data/sections";
+import {
+  BREAKPOINTS,
+  INTERNAL_TOKENS,
+  MOTION,
+  SPACING_AND_SIZES,
+  STACKING,
+  STROKES_AND_SHADOWS,
+} from "../src/data/tokens";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 /* HB_PORT_OFFSET shifts every suite's fixed port so a second run
@@ -53,6 +63,33 @@ function lightRoles(): string[] {
   return [...css("tokens/theme-light.css").matchAll(/^ {4}(--[a-z0-9-]+):/gm)]
     .map((m) => m[1])
     .filter((r) => r !== "" && !r.startsWith("--stroke"));
+}
+
+/* Every token the sheets define on :root, with the value written
+   there, plus the custom-media breakpoints. */
+function tokenValues(): Map<string, string> {
+  const values = new Map<string, string>();
+
+  for (const sheet of ["tokens/primitives.css", "tokens/theme-light.css"]) {
+    for (const m of css(sheet).matchAll(/^ {4}(--[a-z0-9-]+):([^;]+);/gm)) {
+      values.set(m[1], m[2].trim().replace(/\s+/g, " "));
+    }
+  }
+
+  for (const m of css("tokens/breakpoints.css").matchAll(
+    /^@custom-media (--[a-z-]+) \(([^)]+)\);/gm,
+  )) {
+    values.set(m[1], m[2]);
+  }
+
+  return values;
+}
+
+/* The primitives whose whole value is a color. */
+function colorPrimitives(): string[] {
+  return [...tokenValues()]
+    .filter(([, v]) => /^(#[0-9a-f]+|rgba?\([^)]*\))$/i.test(v))
+    .map(([name]) => name);
 }
 
 describe.skipIf(!enabled)("demo coverage", () => {
@@ -92,6 +129,28 @@ describe.skipIf(!enabled)("demo coverage", () => {
     return p;
   }
 
+  /* The page reads philosophy first, then from the ground up (owner,
+     2026-11-30): the top-level sections render in the order SECTIONS
+     gives them, each headed by its own title. */
+  it("the page's sections render in story order, Philosophy first", async () => {
+    const p = await open();
+
+    const sections = await p.$$eval("main article > section[id]", (els) =>
+      els.map((s) => ({
+        id: s.id,
+        title: s.querySelector("h2")?.textContent.trim() ?? "",
+      })),
+    );
+
+    await p.close();
+
+    expect(sections).toEqual(
+      SECTIONS.map((s) => ({ id: s.id, title: s.title })),
+    );
+
+    expect(sections[0]?.id).toBe("philosophy");
+  });
+
   it("Components is grouped one level deep, and the TOC lists the groups in order", async () => {
     const p = await open();
 
@@ -115,6 +174,167 @@ describe.skipIf(!enabled)("demo coverage", () => {
     for (const h of headings) expect(h.id, JSON.stringify(h)).not.toBe("");
   });
 
+  it("each Components group shows its parts in the order COMPONENT_GROUPS gives", async () => {
+    const p = await open();
+
+    const headings = await p.$$eval("#components :is(h3, h4)", (els) =>
+      els.map((e) => e.textContent.trim().replace(/\s+/g, " ")),
+    );
+
+    await p.close();
+
+    expect(headings).toEqual(
+      COMPONENT_GROUPS.flatMap((g) => [g.title, ...g.parts]),
+    );
+  });
+
+  it("the Gallery part shows the image gallery, then the video one", async () => {
+    const p = await open();
+
+    const tiles = await p.evaluate(() =>
+      [...document.querySelectorAll(".gallery-plates")].map((g) => {
+        /* The part a gallery belongs to is the last h4 before it. */
+        const part = [...document.querySelectorAll("#components h4")].findLast(
+          (h) =>
+            h.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING,
+        );
+
+        return {
+          part: part?.id,
+          video: g.querySelector("[data-yt-spot]") !== null,
+        };
+      }),
+    );
+
+    await p.close();
+
+    expect(tiles).toEqual([
+      { part: "gallery", video: false },
+      { part: "gallery", video: true },
+    ]);
+  });
+
+  it("the Footnotes heading is one level below the specimen it sits in", async () => {
+    const p = await open();
+
+    const tag = await p.$eval("#footnote-label", (e) =>
+      e.tagName.toLowerCase(),
+    );
+
+    await p.close();
+
+    expect(tag).toBe("h4");
+  });
+
+  it("the Patterns table shows inline code", async () => {
+    const p = await open();
+
+    const rows = await p.$$eval(
+      'section[aria-label="Patterns"] tbody tr',
+      (trs) =>
+        trs.map((tr) => ({
+          code: tr.cells[0].querySelector("code") !== null,
+          name: tr.cells[1].textContent.trim(),
+        })),
+    );
+
+    await p.close();
+
+    expect(rows).toContainEqual({ code: true, name: ".prose code" });
+  });
+
+  /* One page, one set of headings (owner, 2026-12-01: "make sure the
+     site is fully interally consistent"): a heading of the page's own
+     sits in prose, has an id to link to and is followed by a sentence.
+     A heading a component draws is the component's. */
+  it("the page's own headings share one shape per level", async () => {
+    const p = await open();
+
+    const headings = await p.$$eval(
+      "main article > section > :is(h3, h4), main article > section > .prose > :is(h2, h3, h4)",
+      (els) =>
+        els.map((h) => {
+          const cs = getComputedStyle(h);
+          const next = h.nextElementSibling;
+
+          return {
+            text: h.textContent.trim(),
+            level: h.tagName,
+            prose: h.closest(".prose") !== null,
+            id: h.id || (h.closest("section[id]")?.id ?? ""),
+            linkable: h.tagName === "H2" || h.id !== "",
+            next: next?.matches(".section-intro")
+              ? (next.firstElementChild?.tagName ?? "")
+              : (next?.tagName ?? ""),
+            look: `${cs.fontSize} ${cs.marginTop} ${cs.marginBottom} ${cs.textTransform}`,
+          };
+        }),
+    );
+
+    await p.close();
+
+    expect(headings.length).toBeGreaterThan(40);
+
+    for (const h of headings) {
+      expect([h.prose, h.linkable, h.next], `${h.level} ${h.text}`).toEqual([
+        true,
+        true,
+        "P",
+      ]);
+    }
+
+    const looks = new Map<string, Set<string>>();
+
+    for (const h of headings) {
+      looks.set(h.level, (looks.get(h.level) ?? new Set()).add(h.look));
+    }
+
+    for (const [level, set] of looks) {
+      expect([level, set.size]).toEqual([level, 1]);
+    }
+
+    const ids = headings.map((h) => h.id);
+
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  /* Screen readers navigate by headings, so the outline has to nest: a
+     title a component draws sits below the part that shows it, and no
+     heading skips a level. */
+  it("the heading outline nests, component titles under their part", async () => {
+    const p = await open();
+
+    const outline = await p.$$eval("main :is(h1, h2, h3, h4, h5, h6)", (els) =>
+      els.map((h) => ({
+        text: h.textContent.trim(),
+        level: Number(h.tagName.slice(1)),
+        own: h.matches(
+          "main article > h1, main article > section > .prose > *, #footnote-label",
+        ),
+      })),
+    );
+
+    await p.close();
+
+    expect(outline.filter((h) => !h.own).length).toBeGreaterThan(10);
+
+    const wrong: string[] = [];
+    let previous = 0;
+    let part = 0;
+
+    for (const h of outline) {
+      const label = `h${String(h.level)} ${h.text}`;
+
+      if (h.level > previous + 1) wrong.push(`${label} skips a level`);
+      if (h.own) part = h.level;
+      else if (h.level <= part) wrong.push(`${label} is not below its part`);
+
+      previous = h.level;
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
   it("the Patterns table names every class patterns.css defines", async () => {
     const classes = patternClasses();
     const p = await open();
@@ -135,12 +355,83 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(missing).toEqual([]);
   });
 
-  it("the Tokens table lists every light-theme role, colors with a swatch of their value", async () => {
+  it.each(["foundations", "frame"])(
+    "the TOC lists the headings of %s in order",
+    async (id) => {
+      const p = await open();
+
+      const headings = await p.$$eval(`#${id} h3`, (els) =>
+        els.map((e) => ({ id: e.id, text: e.textContent.trim() })),
+      );
+
+      await p.close();
+
+      const children = SECTION_TOC.find((s) => s.id === id)?.children ?? [];
+
+      expect(children.length).toBeGreaterThan(1);
+
+      expect(headings).toEqual(
+        children.map((c) => ({ id: c.id, text: c.text })),
+      );
+    },
+  );
+
+  it.each([
+    ["Strokes and shadows", STROKES_AND_SHADOWS],
+    ["Spacing and sizes", SPACING_AND_SIZES],
+    ["Motion", MOTION],
+    ["Stacking", STACKING],
+    ["Breakpoints", BREAKPOINTS],
+  ])(
+    "the %s table lists its tokens with the sheet's values",
+    async (label, entries) => {
+      const p = await open();
+
+      const rows = await p.$$eval(
+        `#foundations section[aria-label="${label}"] tbody tr`,
+        (trs) =>
+          trs.map((tr) => ({
+            name: tr.querySelector("[data-token]")?.textContent.trim(),
+            value: tr.querySelector("[data-token-value]")?.textContent.trim(),
+          })),
+      );
+
+      await p.close();
+
+      const values = tokenValues();
+
+      expect(rows).toEqual(
+        entries.map((e) => ({ name: e.name, value: values.get(e.name) })),
+      );
+    },
+  );
+
+  it("every token is shown or listed as internal, never both", () => {
+    const listed = [
+      ...STROKES_AND_SHADOWS,
+      ...SPACING_AND_SIZES,
+      ...MOTION,
+      ...STACKING,
+      ...BREAKPOINTS,
+    ].map((e) => e.name);
+
+    /* Colors and Type have their own tests. */
+    const own = [...tokenValues().keys()].filter(
+      (name) =>
+        !lightRoles().includes(name) &&
+        !colorPrimitives().includes(name) &&
+        !/^--font-(size-|body$)/.test(name),
+    );
+
+    expect([...listed, ...INTERNAL_TOKENS].sort()).toEqual(own.sort());
+  });
+
+  it("the Colors table lists every light-theme role, colors with a swatch of their value", async () => {
     const roles = lightRoles();
     const p = await open();
 
     const rows = await p.$$eval(
-      'section[aria-label="Tokens"] tbody tr',
+      'section[aria-label="Colors"] tbody tr',
       (trs) =>
         trs.map((tr) => {
           const name = tr.querySelectorAll("td")[1].textContent.trim();
@@ -234,6 +525,28 @@ describe.skipIf(!enabled)("demo coverage", () => {
     expect(captions.length).toBeGreaterThanOrEqual(5);
 
     for (const c of captions) expect(c).not.toBe("");
+  });
+
+  it("the demo's lone trigger buttons are centered in their column", async () => {
+    const p = await open();
+
+    const offsets = await p.$$eval(
+      "#components :is(.demo-consent-open, .demo-path-player)",
+      (els) =>
+        els.map((e) => {
+          const own = e.getBoundingClientRect();
+          const column = e.closest(".prose")?.getBoundingClientRect();
+
+          if (!column) throw new Error("no column");
+
+          return own.left + own.width / 2 - (column.left + column.width / 2);
+        }),
+    );
+
+    await p.close();
+
+    expect(offsets.length).toBe(2);
+    for (const o of offsets) expect(Math.abs(o)).toBeLessThan(1);
   });
 
   it("the demo's trigger buttons are the system's Button", async () => {
@@ -521,12 +834,9 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
       await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
 
-      await p.addStyleTag({
-        content: "*, *::before, *::after { transition: none !important; }",
-      });
+      await stopMotion(p);
 
       await p.evaluate(() => {
-        document.documentElement.style.scrollBehavior = "auto";
         window.scrollTo(0, 3000);
       });
 
@@ -564,8 +874,9 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
   /* Owner, 2026-11-29: the banner's buttons keep the uppercase button
      type, at the system's medium button size. The cookies page's save
-     button is the same button. */
-  it("the consent buttons, on the banner and the cookies page, are the medium button: same padding, size, weight and caps as Button", async () => {
+     button is the same button, and so are the header's nav links
+     (owner, 2026-11-30). */
+  it("the consent buttons, the cookies page's save and the header nav links are the medium button: same padding, size, weight and caps as Button", async () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
 
     const p = await desktopPage(browser);
@@ -600,6 +911,10 @@ describe.skipIf(!enabled)("demo coverage", () => {
           ...document.querySelectorAll("#consent-banner [data-consent]"),
           document.querySelector("#consent-banner [data-consent-hide]"),
         ].map(pick),
+        nav: [...document.querySelectorAll("#primary-menu a")].map((el) => ({
+          look: pick(el),
+          md: el.classList.contains("press-box-md"),
+        })),
       };
     });
 
@@ -626,6 +941,12 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
     for (const c of looks.choices) expect(c).toEqual(looks.button);
     expect(save).toEqual(looks.button);
+    expect(looks.nav.length).toBeGreaterThan(0);
+
+    for (const n of looks.nav) {
+      expect(n.md).toBe(true);
+      expect(n.look).toEqual(looks.button);
+    }
   });
 
   /* Owner, 2026-11-29: the video spots lost the plate frame's faded
@@ -715,7 +1036,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
   /* Owner, 2026-11-29: the enlarged view was capped on large screens,
      and on small ones opening it could shrink the thing. Every plate
      modal sizes against one available space, which plate-modal.ts
-     measures at open: plate frame content (the video included) fills it
+     measures at open and whenever the dialog's size changes: plate frame content (the video included) fills it
      at its own shape, the lightbox fills it less its own controls, and
      the player stays square inside it. Nothing scrolls. Content only
      comes out smaller than it was inline when it was larger than the
@@ -736,14 +1057,25 @@ describe.skipIf(!enabled)("demo coverage", () => {
     scrolls: boolean;
   }
 
-  async function windowPage(w: number, h: number, phone: boolean) {
-    if (!browser) throw new Error("no browser (beforeAll failed)");
-
-    const p = phone
-      ? await phonePage(browser, w, h)
-      : await desktopPage(browser, w, h);
+  async function windowPage(
+    w: number,
+    h: number,
+    phone: boolean,
+    on: Browser | undefined = browser,
+  ) {
+    if (!on) throw new Error("no browser (beforeAll failed)");
+    const p = phone ? await phonePage(on, w, h) : await desktopPage(on, w, h);
 
     await p.evaluateOnNewDocument(() => {
+      /* Page errors, ResizeObserver's loop error among them, for any
+         test that asserts there were none. */
+      const w = window as unknown as { pageErrors: string[] };
+      w.pageErrors = [];
+
+      window.addEventListener("error", (e) => {
+        w.pageErrors.push(e.message);
+      });
+
       try {
         localStorage.clear();
 
@@ -760,11 +1092,7 @@ describe.skipIf(!enabled)("demo coverage", () => {
     return p;
   }
 
-  async function enlarge(
-    p: Page,
-    opener: string,
-    content: string,
-  ): Promise<Opened> {
+  async function openPlate(p: Page, opener: string): Promise<void> {
     await p.$eval(opener, (el) => {
       el.scrollIntoView({ behavior: "instant", block: "center" });
       (el as HTMLElement).click();
@@ -772,6 +1100,14 @@ describe.skipIf(!enabled)("demo coverage", () => {
 
     await p.waitForSelector(".pm-dialog[open]");
     await new Promise((r) => setTimeout(r, 300));
+  }
+
+  async function enlarge(
+    p: Page,
+    opener: string,
+    content: string,
+  ): Promise<Opened> {
+    await openPlate(p, opener);
 
     const opened = await p.evaluate((sel) => {
       const d = document.querySelector(".pm-dialog[open]");
@@ -903,6 +1239,272 @@ describe.skipIf(!enabled)("demo coverage", () => {
       expect(Math.abs(player.content.w - player.content.h)).toBeLessThan(1);
     });
   }
+
+  /* A caption longer than one line makes the lightbox dialog scroll a
+     little. On a classic-scrollbar desktop that scrollbar narrows the
+     dialog with no window resize; the space was once measured only at
+     open and on resize, so the viewbox kept the wider width and sat off
+     center in its plate (25px from the left rule, 10px from the right,
+     at 1440x900). Headless Chrome hides scrollbars by default, so these
+     run in a browser that keeps them. */
+  describe("with real scrollbars", () => {
+    let withBars: Browser | undefined;
+
+    beforeAll(async () => {
+      withBars = await launchChrome({ scrollbars: true });
+    }, 90_000);
+
+    afterAll(async () => {
+      await withBars?.close();
+    });
+
+    const LONG =
+      'a.lightbox-link[aria-label^="View full-size image: A caption longer"]';
+
+    /* The open lightbox, read in the page. */
+    const lightbox = (p: Page) =>
+      p.evaluate(() => {
+        const d = document.querySelector(".pm-dialog[open]");
+        const plate = d?.querySelector(".pm-plate");
+        const zone = d?.querySelector(".pm-zone");
+        const vb = d?.querySelector(".lb-viewbox");
+        const img = d?.querySelector<HTMLElement>(".lb-img");
+
+        if (!(d instanceof HTMLElement) || !plate || !zone || !vb || !img) {
+          return null;
+        }
+
+        const px = (v: string) => Number.parseFloat(v) || 0;
+        const ds = getComputedStyle(d);
+        const zs = getComputedStyle(zone);
+        const pr = plate.getBoundingClientRect();
+        const vr = vb.getBoundingClientRect();
+        const dr = d.getBoundingClientRect();
+        const zr = zone.getBoundingClientRect();
+
+        return {
+          scrollbar: d.offsetWidth - d.clientWidth,
+          insetLeft: vr.left - pr.left,
+          insetRight: pr.right - vr.right,
+          sideScroll: d.scrollWidth > d.clientWidth + 1,
+          plateW: px(d.style.getPropertyValue("--pm-plate-w")),
+          room:
+            d.clientWidth -
+            px(ds.paddingLeft) -
+            px(ds.paddingRight) -
+            px(zs.paddingLeft) -
+            px(zs.paddingRight),
+          zoneLeft: zr.left - dr.left,
+          zoneRight: dr.left + d.clientWidth - zr.right,
+          boxH: vb.getBoundingClientRect().height,
+          imgW: px(img.style.width),
+          errors: (window as unknown as { pageErrors: string[] }).pageErrors,
+        };
+      });
+
+    for (const [w, h] of [
+      [1440, 900],
+      [1024, 768],
+    ] as const) {
+      it(`at ${String(w)}x${String(h)} a long caption's scrollbar keeps the viewbox centered in its plate`, async () => {
+        const p = await windowPage(w, h, false, withBars);
+        await openPlate(p, LONG);
+        const lb = await lightbox(p);
+        await p.close();
+        if (!lb) throw new Error("the lightbox did not open");
+
+        // Real scrollbars, or this proves nothing: fail loudly.
+        expect(lb.scrollbar).toBeGreaterThan(0);
+        expect(Math.abs(lb.insetLeft - lb.insetRight)).toBeLessThanOrEqual(1);
+        expect(lb.sideScroll).toBe(false);
+
+        expect(lb.errors.filter((m) => m.includes("ResizeObserver"))).toEqual(
+          [],
+        );
+      });
+    }
+
+    it("a step from a long caption to a short one keeps the narrower space, centered", async () => {
+      const p = await windowPage(1440, 900, false, withBars);
+      const first = ".gallery-plates a.lightbox-link";
+
+      /* A gallery plate wraps its content, so its insets cannot show a
+         stale width; the measured plate width against the dialog's live
+         room can. The scrollbar going does not widen the space again
+         (plate-modal.ts says why), so after the step the plate keeps the
+         narrower width and stays centered in the wider room. */
+      await p.$eval(
+        first,
+        (a, long) => {
+          (a as HTMLElement).dataset.lbCaption =
+            document.querySelector<HTMLElement>(long)?.dataset.lbCaption ?? "";
+        },
+        LONG,
+      );
+
+      await openPlate(p, first);
+      const long = await lightbox(p);
+      await p.keyboard.press("ArrowRight");
+      await new Promise((r) => setTimeout(r, 300));
+      const short = await lightbox(p);
+      await p.close();
+      if (!long || !short) throw new Error("the lightbox did not open");
+
+      expect(long.scrollbar).toBeGreaterThan(0);
+      expect(Math.abs(long.plateW - long.room)).toBeLessThanOrEqual(1);
+      expect(short.scrollbar).toBe(0);
+      expect(Math.abs(short.plateW - long.plateW)).toBeLessThanOrEqual(1);
+
+      expect(Math.abs(short.zoneLeft - short.zoneRight)).toBeLessThanOrEqual(1);
+    });
+
+    /* Plate frame content keeps its shape, so a narrower stage makes it
+       shorter too. Content that overflows by a few px at the wide stage
+       fits once the dialog's scrollbar narrows it, and the scrollbar then
+       goes; widening back on that would flip the dialog between two
+       widths every frame. */
+    it("content that shrinks when it narrows does not flip the stage", async () => {
+      const p = await windowPage(600, 900, false, withBars);
+
+      await openPlate(
+        p,
+        '.plate-frame[data-plate-label="Sample video, 16:9"] .plate-frame-corner',
+      );
+
+      const seen = await p.evaluate(async () => {
+        const d = document.querySelector(".pm-dialog[open]");
+        const zone = d?.querySelector(".pm-zone");
+        const content = d?.querySelector("[data-plate-frame-content]");
+        if (!(d instanceof HTMLElement) || !zone || !content) return null;
+
+        const ds = getComputedStyle(d);
+        const px = (v: string) => Number.parseFloat(v) || 0;
+
+        const free =
+          d.clientHeight -
+          px(ds.paddingTop) -
+          px(ds.paddingBottom) -
+          zone.getBoundingClientRect().height;
+
+        const block = document.createElement("div");
+        block.style.height = `${String(free + 3)}px`;
+        content.append(block);
+        const widths: number[] = [];
+
+        await new Promise<void>((done) => {
+          const tick = () => {
+            widths.push(d.clientWidth);
+            if (widths.length < 20) requestAnimationFrame(tick);
+            else done();
+          };
+
+          requestAnimationFrame(tick);
+        });
+
+        return {
+          flips: widths.filter((v, i) => i > 0 && v !== widths[i - 1]).length,
+          errors: (window as unknown as { pageErrors: string[] }).pageErrors,
+        };
+      });
+
+      await p.close();
+      if (!seen) throw new Error("the plate frame did not open");
+
+      // One change is the scrollbar arriving; more is a loop.
+      expect(seen.flips).toBeLessThanOrEqual(1);
+
+      expect(seen.errors.filter((m) => m.includes("ResizeObserver"))).toEqual(
+        [],
+      );
+    });
+
+    /* Bug report (owner, 2026-11-30): a modal kept a wrong size after
+       the browser moved to another monitor. The old, larger content
+       still overflowed while a smaller window was measured, so the
+       space lost a scrollbar that the new size no longer needed. A
+       modal the window resizes ends at the size a fresh page opens it
+       at, and so does one reopened after the window changed. */
+    const MODALS = {
+      "a lightbox with a long caption": LONG,
+      "a gallery plate": ".gallery-plates a.lightbox-link",
+      "a plate frame": ".plate-frame-corner",
+      "the path player": ".demo-path-player",
+    };
+
+    const sizes = (p: Page) =>
+      p.$eval(".pm-dialog[open]", (d) =>
+        [".pm-plate", ".lb-viewbox", "[data-plate-frame-content]"].map(
+          (sel) => {
+            const r = d.querySelector(sel)?.getBoundingClientRect();
+            return r ? [Math.round(r.width), Math.round(r.height)] : null;
+          },
+        ),
+      );
+
+    const settled = () => new Promise((r) => setTimeout(r, 400));
+
+    for (const [name, sel] of Object.entries(MODALS)) {
+      for (const [from, to] of [
+        [
+          [2384, 1649],
+          [1784, 849],
+        ],
+        [
+          [1484, 749],
+          [2384, 1649],
+        ],
+        [
+          [1440, 900],
+          [1024, 768],
+        ],
+      ] as const) {
+        it(`${name} fits a window resized from ${from.join("x")} to ${to.join("x")}`, async () => {
+          const fresh = await windowPage(to[0], to[1], false, withBars);
+          await openPlate(fresh, sel);
+          await settled();
+          const want = await sizes(fresh);
+          await fresh.close();
+
+          const p = await windowPage(from[0], from[1], false, withBars);
+          await openPlate(p, sel);
+          await settled();
+          const before = await sizes(p);
+          await p.setViewport({ width: to[0], height: to[1] });
+          await settled();
+          const resized = await sizes(p);
+
+          await p.setViewport({ width: from[0], height: from[1] });
+          await settled();
+
+          await p.$eval(".pm-dialog[open]", (d) => {
+            (d as HTMLDialogElement).close();
+          });
+
+          await p.setViewport({ width: to[0], height: to[1] });
+          await openPlate(p, sel);
+          await settled();
+          const reopened = await sizes(p);
+          await p.close();
+
+          expect(before).not.toEqual(want);
+          expect(resized).toEqual(want);
+          expect(reopened).toEqual(want);
+        }, 30_000);
+      }
+    }
+
+    it("in a 1440x200 window the gallery viewbox keeps a usable box", async () => {
+      const p = await windowPage(1440, 200, false, withBars);
+      await openPlate(p, ".gallery-plates a.lightbox-link");
+      const lb = await lightbox(p);
+      await p.close();
+      if (!lb) throw new Error("the lightbox did not open");
+
+      // The floor (--lb-min-box), on the viewbox's border box as its other sizes are.
+      expect(lb.boxH).toBeGreaterThanOrEqual(120);
+      expect(lb.imgW).toBeGreaterThan(4);
+    });
+  });
 
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);

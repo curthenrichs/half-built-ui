@@ -1,5 +1,12 @@
 {
   "extends": ["html-validate:recommended"],
+  "elements": [
+    "html5",
+    {
+      "ul": { "aria": { "implicitRole": "" } },
+      "ol": { "aria": { "implicitRole": "" } }
+    }
+  ],
   "rules": {
     "no-inline-style": [
       "error",

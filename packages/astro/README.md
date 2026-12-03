@@ -417,10 +417,11 @@ block that pins the cluster.
 | Prop | Type | Default | What it does |
 |---|---|---|---|
 | `title` | `string` | required | The heading. |
-| `headingLevel` | `2 \| 3 \| 4` | `2` | The heading's level. |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | The heading's level. |
 | `class` | `string` | none | Extra class. |
 
-The default slot is the body.
+The default slot is the body. A list in it keeps its markers unless it
+wears `.list-plain` (with `role="list"`).
 
 `components/LinkListWidget.astro` is a `Widget` holding a list of
 links, each with an optional count after it ("Robots (12)"). It takes
@@ -445,7 +446,7 @@ props are a `PostCardModel` plus three of its own.
 | `draft` | `boolean` | `false` | Shows a DRAFT stamp over the image. |
 | `badges` | `Badge[]` | none | Corner badges beside the reading time chip (see [CornerBadges](#cornerbadges)). |
 | `categories` | `{ name, href }[]` | required | The category links, comma-joined on one line. |
-| `headingLevel` | `2 \| 3 \| 4` | `2` | The title's heading level. |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | The title's heading level. |
 | `minReadLabel` | `string` | `"min read"` | The text after the minutes. |
 | `class` | `string` | none | Extra class on the `<article>`. |
 
@@ -471,6 +472,7 @@ every page number, next. It renders nothing when `total` is 1 or less.
 | `current` | `number` | required | The current page, 1-based. |
 | `total` | `number` | required | The page count. |
 | `base` | `string` | `""` | The archive's root without its trailing slash (`""` for the site root, `"/category/robots"` for a category). Hrefs come from `archivePagePath`: page 1 is `base/`, page N is `base/page/N/`. |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | The hidden heading's level. |
 | `labels` | `{ heading?, prev?, next? }` | `"Posts pagination"`, `"Previous"`, `"Next"` | The landmark name and hidden heading, and the arrow links' hidden text. |
 | `class` | `string` | none | Extra class. |
 
@@ -485,6 +487,7 @@ archives. It renders nothing when both are missing.
 |---|---|---|---|
 | `prev` | `PostRef` | none | The older post, `{ href, title }`. |
 | `next` | `PostRef` | none | The newer post. |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | The hidden heading's level. |
 | `labels` | `{ heading?, next?, prev?, nav? }` | `"Post navigation"`, `"Next:"`, `"Previous:"`, `"Posts"` | The hidden heading, the two subtitles, and the landmark name. |
 | `class` | `string` | none | Extra class. |
 
@@ -767,7 +770,7 @@ and a status line. It mounts `mountSubscribe` itself.
 |---|---|---|---|
 | `action` | `string` | required | The form's `action`, the list provider's sign-up endpoint. |
 | `variant` | `"sidebar" \| "post" \| "page"` | `"post"` | Adds `subscribe-<variant>` and picks the default copy below. |
-| `headingLevel` | `2 \| 3 \| 4` | `2` | The title's heading level. |
+| `headingLevel` | `2 \| 3 \| 4 \| 5 \| 6` | `2` | The title's heading level. |
 | `publicUrl` | `string` | none | The provider's public sign-up page. When set, the failure line ends "or sign up at <url>." |
 | `placeholder` | `string` | `"you@somewhere.tld"` | The email field's placeholder. |
 | `buttonLabel` | `string` | `"Subscribe"` | The submit button's text. |
@@ -954,7 +957,7 @@ license; see `ICONS-LICENSE`. Templates render one through
 
 | Prop | Type | Default | What it does |
 |---|---|---|---|
-| `name` | `IconName` | required | A registry key: `x`, `play`, `sparkles`, `pause`, `rotate-ccw`, `chevron-left`, `chevron-right`, `chevron-up`, `arrow-left`, `arrow-right`, `sun`, `moon`, `search`, `clock`, `user`, `calendar`, `circle`, `maximize-2`. |
+| `name` | `IconName` | required | A registry key: `x`, `play`, `sparkles`, `pause`, `rotate-ccw`, `chevron-left`, `arrow-left`, `arrow-right`, `chevron-right`, `chevron-up`, `sun`, `moon`, `search`, `clock`, `user`, `calendar`, `circle`, `maximize-2`. |
 | `size` | `number \| string` | `"1em"` | A CSS length or pixel count. `1em` tracks the parent's font size. |
 | `strokeWidth` | `number` | `2.5` | The stroke width. |
 | `class` | `string` | none | Lands on the svg. |
@@ -1769,8 +1772,9 @@ included, and are not covered by semver. They are
 (`buildPlateModal`, `PlateModalRefs`, `measureStage`, and `Stage`). Two parts of `scripts/core/`
 are public because the components' props need them:
 `scripts/core/badges.ts` (`Badge`, `GENAI_BADGE`, `DEMO_BADGE`,
-`GUEST_BADGE`) and, from `scripts/core/icons.ts`, the `IconName` type
-and the `ICON_*` strings.
+`GUEST_BADGE`) and, from `scripts/core/icons.ts`, the `IconName` type,
+the `ICON_*` strings, and `ICON_NAMES`, every registry key in order for
+a site that shows the whole set.
 
 ### Inline styles and html-validate
 

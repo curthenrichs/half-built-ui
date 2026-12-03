@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mountConsentBanner } from "../src/scripts/consent-banner";
 import { stampConsent } from "../src/scripts/consent";
 import type { IslandHandle } from "../src/scripts/core/island";
+import { stubResizeObserver } from "../../tooling/src/test-kit/helpers";
 
 const KEY = "banner-test";
 
@@ -61,21 +62,7 @@ function store(choice: string): void {
   );
 }
 
-let observed: (() => void)[] = [];
-
-class FakeResizeObserver {
-  constructor(private cb: () => void) {
-    observed.push(cb);
-  }
-
-  observe(): void {
-    this.cb();
-  }
-
-  disconnect(): void {
-    observed = observed.filter((c) => c !== this.cb);
-  }
-}
+let ro: ReturnType<typeof stubResizeObserver>;
 
 let handle: IslandHandle | undefined;
 
@@ -91,8 +78,7 @@ beforeEach(() => {
   delete document.documentElement.dataset.consentState;
   document.documentElement.style.removeProperty("--consent-h");
   setGpc(undefined);
-  observed = [];
-  vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+  ro = stubResizeObserver();
 });
 
 afterEach(() => {
@@ -320,7 +306,7 @@ describe("consent banner", () => {
 
     q('button[data-consent="all"]').click();
     q("[data-consent-hide]").click();
-    for (const cb of observed) cb();
+    ro.fire();
 
     expect(document.documentElement.style.getPropertyValue("--consent-h")).toBe(
       "0px",

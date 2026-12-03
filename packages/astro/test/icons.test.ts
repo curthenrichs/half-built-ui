@@ -9,12 +9,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   iconMarkup,
+  ICON_NAMES,
   ICON_SUN,
   ICON_PLAY,
   ICON_CHEVRON_LEFT,
 } from "../src/scripts/core/icons";
 
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+
+const README = readFileSync(new URL("../README.md", import.meta.url), "utf-8");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -62,6 +65,33 @@ describe("icon registry", () => {
     expect(ICON_CHEVRON_LEFT).toBe(iconMarkup("chevron-left"));
     /* Play stays the one filled glyph. */
     expect(ICON_PLAY).toContain('fill="currentColor"');
+  });
+
+  /* The registry's names, public so a site can show the whole set
+     (the reference site's Icons grid reads them). */
+  it("ICON_NAMES lists every glyph, and each renders", () => {
+    expect(ICON_NAMES).toContain("play");
+    expect(ICON_NAMES).toContain("maximize-2");
+
+    for (const name of ICON_NAMES) {
+      expect(iconMarkup(name)).toMatch(/^<svg /);
+    }
+  });
+
+  it("the README's Icon name list matches ICON_NAMES", () => {
+    const row =
+      README.split("\n").find((l) => l.startsWith("| `name` | `IconName` |")) ??
+      "";
+
+    const names = [...row.matchAll(/`([a-z0-9-]+)`/g)]
+      .map((m) => m[1])
+      .filter((n) => n !== "name");
+
+    expect(names).toEqual([...ICON_NAMES]);
+  });
+
+  it("the README names ICON_NAMES among the public icon exports", () => {
+    expect(README).toContain("`ICON_NAMES`");
   });
 
   it("no component or script inlines svg markup of its own", () => {
