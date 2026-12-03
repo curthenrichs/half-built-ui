@@ -2610,6 +2610,38 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(inline.box.right).toBeLessThan(0);
   });
 
+  it.each([160, 200])(
+    "the path player's time box stays in the plate's column at %ipx",
+    async (width) => {
+      const p = await openPhone();
+
+      await p.setViewport({ width, height: 700 });
+      await p.click(".demo-path-player");
+      await settleFrames(p);
+
+      const box = await p.$eval("dialog[open] .pp-readout", (el) => {
+        const own = el.getBoundingClientRect();
+        const column = document.querySelector("dialog[open] .pp-timeline");
+
+        if (!column) throw new Error("no timeline");
+
+        const c = column.getBoundingClientRect();
+
+        return {
+          left: own.left - c.left,
+          right: c.right - own.right,
+          clipped: el.scrollWidth > el.clientWidth,
+          overflow: getComputedStyle(el).textOverflow,
+        };
+      });
+
+      expect(box.left).toBeGreaterThanOrEqual(-0.5);
+      expect(box.right).toBeGreaterThanOrEqual(-0.5);
+      expect(box.clipped).toBe(true);
+      expect(box.overflow).toBe("ellipsis");
+    },
+  );
+
   it("typing in a clicked joined field keeps the pointer stamp", async () => {
     const p = await open();
 
