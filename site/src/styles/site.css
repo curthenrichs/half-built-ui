@@ -475,6 +475,7 @@
     margin: 0;
     padding: 8px 10px;
     overflow: auto;
+    scrollbar-color: var(--code-token-comment) var(--code-line);
     white-space: pre-wrap;
     background: var(--code-bg);
     color: var(--code-fg);

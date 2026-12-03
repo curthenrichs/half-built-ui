@@ -2893,6 +2893,74 @@ describe.skipIf(!enabled)("browser suite", () => {
     ).toEqual([]);
   }, 30_000);
 
+  it.each(["light", "dark"])(
+    "boxes that scroll inside the page wear the thin %s scrollbar, the page and its modals keep their own",
+    async (theme) => {
+      const p = await open();
+
+      const got = await p.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+
+        const color = (name: string): string => {
+          const probe = document.createElement("i");
+
+          probe.style.color = `var(${name})`;
+          document.body.append(probe);
+
+          const c = getComputedStyle(probe).color;
+
+          probe.remove();
+
+          return c;
+        };
+
+        const page = `${color("--ink-muted")} ${color("--band")}`;
+        const code = `${color("--code-token-comment")} ${color("--code-line")}`;
+
+        /* A modal as its scripts build it, with a scroller inside. */
+        const dialog = document.createElement("dialog");
+        const inner = document.createElement("div");
+
+        dialog.className = "pm-dialog";
+        dialog.append(inner);
+        document.body.append(dialog);
+
+        const bar = (el: Element | null) => {
+          if (!el) throw new Error("missing scroller");
+
+          const s = getComputedStyle(el);
+
+          return `${s.scrollbarWidth} ${s.scrollbarColor}`;
+        };
+
+        const q = (sel: string) => bar(document.querySelector(sel));
+
+        const result = {
+          page: ["html", "body"].map(q),
+          modal: bar(dialog),
+          inner: bar(inner),
+          boxes: [
+            ".toc-panel .toc-links",
+            ".table-scroll",
+            ".site-toolbar-scroll",
+          ].map(q),
+          code: ["pre.astro-code", ".site-toolbar-css"].map(q),
+          want: { page: `thin ${page}`, code: `thin ${code}` },
+        };
+
+        dialog.remove();
+
+        return result;
+      }, theme);
+
+      expect(got.page).toEqual(["auto auto", "auto auto"]);
+      expect(got.modal).toBe("auto auto");
+      expect(got.inner).toBe(got.want.page);
+      expect(new Set(got.boxes)).toEqual(new Set([got.want.page]));
+      expect(new Set(got.code)).toEqual(new Set([got.want.code]));
+    },
+  );
+
   it("the toc's list scrolls to keep the current link in view, and the page stays put", async () => {
     const p = await open();
 

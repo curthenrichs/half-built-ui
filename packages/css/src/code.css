@@ -8,6 +8,7 @@
     padding: 12px 14px;
     margin: 20px 0;
     overflow-x: auto;
+    scrollbar-color: var(--code-token-comment) var(--code-line);
     font-size: var(--font-size-sm);
     line-height: 1.7;
   }

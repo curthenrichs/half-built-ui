@@ -370,4 +370,18 @@ describe("css pins", () => {
       /\.post-item-image a :global\(img\)\s*\{[^}]*transition:[^;]*var\(--transition-fade\)/,
     );
   });
+
+  /* Non-text contrast (WCAG 1.4.11): a scrollbar's thumb on its track. */
+  it.each([
+    ["light", "../src/tokens/theme-light.css"],
+    ["dark", "../src/tokens/theme-dark.css"],
+  ])("the %s scrollbar thumbs clear 3:1 on their tracks", (_, theme) => {
+    expect(contrastOf(theme, "--ink-muted", "--band")).toBeGreaterThanOrEqual(
+      3,
+    );
+
+    expect(
+      contrastOf(theme, "--code-token-comment", "--code-line"),
+    ).toBeGreaterThanOrEqual(3);
+  });
 });

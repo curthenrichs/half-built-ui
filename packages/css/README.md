@@ -424,7 +424,10 @@ Do not add one or alias it to `.screen-reader-text`; use
 border-box` everywhere, smooth scrolling, the body in `--font-body` at
 1rem on `--surface`, a 360px minimum page width (below it the page
 scrolls sideways as one piece rather than clipping), links in `--ink`,
-the focus ring and native-control rules described below, and a
+thin scrollbars on boxes that scroll inside the page (`--ink-muted` on
+`--band`, code blocks in their own colors; the page's scrollbar and a
+dialog's stay native), the focus ring and native-control rules described
+below, and a
 reduced-motion rule that turns off all animation and transition.
 
 ### Prose

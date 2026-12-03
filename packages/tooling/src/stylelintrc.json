@@ -63,7 +63,9 @@
           "outline": ["/^.+$/"],
           "overscroll-behavior": ["/^.+$/"],
           "backdrop-filter": ["/^.+$/"],
+          "scrollbar-color": ["/^.+$/"],
           "scrollbar-gutter": ["/^.+$/"],
+          "scrollbar-width": ["/^.+$/"],
           "forced-color-adjust": ["/^.+$/"],
           "mask": ["/^.+$/"]
         },
