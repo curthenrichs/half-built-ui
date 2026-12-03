@@ -2731,6 +2731,50 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
   }, 60_000);
 
+  it("the toc's list never scrolls a keyboard-focused link out of view", async () => {
+    const p = await open();
+
+    await p.setViewport({ width: 1440, height: 600 });
+
+    /* Tab, so the focus is the keyboard's, from the link before. */
+    await p.focus('[data-toc] a[href="#media"]');
+    await p.keyboard.press("Tab");
+
+    const read = () =>
+      p.evaluate(() => {
+        const list = document.querySelector(".toc-panel .toc-links");
+        const link = document.activeElement;
+
+        if (!list || !link) throw new Error("no focused link");
+
+        const l = list.getBoundingClientRect();
+        const a = link.getBoundingClientRect();
+
+        return {
+          href: link.getAttribute("href"),
+          current: list.querySelector("[aria-current]")?.getAttribute("href"),
+          inside: a.top >= l.top - 1 && a.bottom <= l.bottom + 1,
+        };
+      });
+
+    /* Headings cross the line, so the island marks a new section twice. */
+    for (const id of ["colors", "motion"]) {
+      await p.evaluate((target) => {
+        document
+          .getElementById(target)
+          ?.scrollIntoView({ behavior: "instant" });
+      }, id);
+
+      await settleFrames(p);
+
+      const at = await read();
+
+      expect(at.href).toBe("#navigation");
+      expect(at.current).not.toBe("#philosophy");
+      expect(at.inside, `${id}: ${JSON.stringify(at)}`).toBe(true);
+    }
+  });
+
   /* Read against the rule the island opens with: the last heading at or
      above 45% of the window. Small steps are a wheel or a drag; the
      large one skips whole sections between frames. */
@@ -5348,6 +5392,13 @@ describe.skipIf(!enabled)("browser suite", () => {
 
     it("focus is never hidden behind the banner (WCAG 2.4.11)", async () => {
       const p = await openConsent({ width: 1280, height: 800 });
+
+      /* A focused element scrolls into view smoothly, and a read before
+         the scroll ends sees it where it was. */
+      await p.addStyleTag({
+        content: "html { scroll-behavior: auto !important; }",
+      });
+
       const hidden: string[] = [];
       let checked = 0;
 

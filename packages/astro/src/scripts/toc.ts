@@ -81,11 +81,13 @@ export const mountToc: Island<TocOptions> = (
 
   /* The panel's list owns its scrolling (toc.css), so a current link
      past its edge is brought to the middle. Set on the list itself:
-     scrollIntoView would move the page too. */
+     scrollIntoView would move the page too. Never while the keyboard's
+     focus is in the list: tabbing through it can scroll the page, and
+     the list would carry the focused link out of view. */
   const list = toc.querySelector<HTMLElement>(".toc-links");
 
   const reveal = (link: HTMLElement): void => {
-    if (!list) return;
+    if (!list || list.querySelector(":focus-visible")) return;
     const box = list.getBoundingClientRect();
     const own = link.getBoundingClientRect();
     if (own.top >= box.top && own.bottom <= box.bottom) return;
