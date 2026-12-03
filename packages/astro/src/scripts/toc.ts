@@ -107,20 +107,35 @@ export const mountToc: Island<TocOptions> = (
   };
 
   /* An anchor jump lands the target's top at the viewport top, above
-     the band below, so a section shorter than that offset handed the
+     the line below, so a section shorter than that offset handed the
      highlight to the next one down (owner catch 2026-09-06, on the
      demo's rail TOC). A jump marks its own target and holds the
      observer quiet until the scroll settles. */
   let quietUntil = 0;
 
+  /* The reader is in the last target at or above 45% of the viewport, or
+     the first one if none is. */
+  const markReader = (): void => {
+    const line = view.innerHeight * 0.45;
+    let id = targets[0].id;
+
+    for (const target of targets) {
+      if (target.getBoundingClientRect().top <= line) id = target.id;
+    }
+
+    setCurrent(id);
+  };
+
+  /* Everything above the line counts as inside (the top margin is taller
+     than any page), so a target changes state only by crossing the line,
+     in either direction and however far one scroll goes. A narrow band
+     here missed a section entered from below, whose heading is still
+     above the window, and any heading a large step carried past it. */
   const spy = new IntersectionObserver(
-    (entries) => {
-      if (Date.now() < quietUntil) return;
-      const intersecting = entries.filter((entry) => entry.isIntersecting);
-      const last = intersecting.at(-1);
-      if (last) setCurrent(last.target.id);
+    () => {
+      if (Date.now() >= quietUntil) markReader();
     },
-    { rootMargin: "-40% 0px -55% 0px" },
+    { rootMargin: "1000000px 0px -55% 0px" },
   );
 
   observer = spy;
@@ -129,20 +144,9 @@ export const mountToc: Island<TocOptions> = (
     spy.observe(target);
   });
 
-  /* The observer only speaks when a heading crosses its band, so a
-     reader who has not scrolled yet would see nothing marked (owner
-     catch 2026-09-06). Mark the last heading at or above 45% of the
-     viewport, or the first one if none is. */
-  const band = view.innerHeight * 0.45;
-  let openingId = "";
-
-  for (const target of targets) {
-    if (openingId === "" || target.getBoundingClientRect().top <= band) {
-      openingId = target.id;
-    }
-  }
-
-  setCurrent(openingId);
+  /* A reader who has not scrolled yet still sees a section marked (owner
+     catch 2026-09-06). */
+  markReader();
 
   const markHash = (): void => {
     const id = decodeHash(view.location.hash);

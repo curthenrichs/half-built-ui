@@ -2731,6 +2731,94 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
   }, 60_000);
 
+  /* Read against the rule the island opens with: the last heading at or
+     above 45% of the window. Small steps are a wheel or a drag; the
+     large one skips whole sections between frames. */
+  it.each([
+    ["down", 40],
+    ["up", 40],
+    ["down", 700],
+    ["up", 700],
+  ])(
+    "scrolling %s by %ipx a frame keeps the toc on the section in view",
+    async (direction, step) => {
+      const p = await open();
+
+      const samples = await p.evaluate(
+        async (dir, by) => {
+          const frame = () =>
+            new Promise((done) => {
+              requestAnimationFrame(done);
+            });
+
+          const ids = [...document.querySelectorAll("[data-toc] a")].map(
+            (a) => a.getAttribute("href")?.slice(1) ?? "",
+          );
+
+          const inView = (): string => {
+            let at = ids[0];
+
+            for (const id of ids) {
+              const top = document.getElementById(id)?.getBoundingClientRect();
+
+              if (top && top.top <= window.innerHeight * 0.45) at = id;
+            }
+
+            return at;
+          };
+
+          const end =
+            document.documentElement.scrollHeight - window.innerHeight;
+
+          const seen: { y: number; shown: string; inView: string }[] = [];
+
+          const go = (top: number) => {
+            window.scrollTo({ top, behavior: "instant" });
+          };
+
+          let y = dir === "down" ? 0 : end;
+
+          go(y);
+
+          for (let i = 0; i < 10; i++) await frame();
+
+          let sinceSample = 0;
+
+          while (dir === "down" ? y < end : y > 0) {
+            y += dir === "down" ? by : -by;
+            go(y);
+            await frame();
+            sinceSample += by;
+
+            if (sinceSample < 700) continue;
+
+            sinceSample = 0;
+
+            for (let i = 0; i < 4; i++) await frame();
+
+            seen.push({
+              y,
+              shown:
+                document
+                  .querySelector("[data-toc] [aria-current]")
+                  ?.getAttribute("href")
+                  ?.slice(1) ?? "",
+              inView: inView(),
+            });
+          }
+
+          return seen;
+        },
+        direction,
+        step,
+      );
+
+      expect(new Set(samples.map((s) => s.inView)).size).toBeGreaterThan(8);
+      expect(samples.filter((s) => s.shown !== s.inView)).toEqual([]);
+    },
+    60_000,
+  );
+
   it("the footer renders the served fixture, not the live document", async () => {
     const p = await open();
 
