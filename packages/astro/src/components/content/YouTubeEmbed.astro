@@ -123,14 +123,22 @@ const tall = ratioH > ratioW;
      the tooling html-validate preset can allow them by name. */
   .yt-frame {
     position: relative;
-    aspect-ratio: var(--yt-aspect, 16 / 9);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
     background: var(--well);
   }
 
+  /* A spacer holds the shape, not aspect-ratio, so a box too small for
+     the house text grows instead of cutting its links. */
+  .yt-frame::before {
+    content: "";
+    grid-area: 1 / 1;
+    padding-top: calc(100% / (var(--yt-aspect, 16 / 9)));
+  }
+
   .yt-house {
-    position: absolute;
-    inset: 0;
+    grid-area: 1 / 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -141,8 +149,19 @@ const tall = ratioH > ratioW;
     color: var(--ink);
   }
 
-  .yt-house-art {
+  /* SmartImage's frame is the flex item. It asks for 40px, as the glyph
+     does, and takes what the text leaves, up to 55% of the box. */
+  .yt-house > .img-frame {
+    display: grid;
+    flex: 1 0 40px;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: center;
+    min-height: 0;
     max-height: 55%;
+  }
+
+  .yt-house-art {
+    max-height: 100%;
     width: auto;
     border: 0;
   }
@@ -165,6 +184,33 @@ const tall = ratioH > ratioW;
      never flashes before the thumbnail. */
   [data-consent-state="all"] .yt-house {
     display: none;
+  }
+
+  /* A gallery of nothing but spots keeps them one size while the house
+     shows, fitted to the largest: rows share a height and each spot
+     fills its row. The video's shape sizes them after that. Browsers
+     without :has() leave each spot at its own height. */
+  @supports selector(:has(a)) {
+    html:not([data-consent-state="all"])
+      .gallery-plates:has([data-yt-spot]):not(:has(> :not([data-yt-spot]))) {
+      grid-auto-rows: 1fr;
+    }
+
+    html:not([data-consent-state="all"])
+      .gallery-plates:not(:has(> :not([data-yt-spot])))
+      > .yt-spot {
+      display: flex;
+      flex-direction: column;
+    }
+
+    html:not([data-consent-state="all"])
+      .gallery-plates:not(:has(> :not([data-yt-spot])))
+      > .yt-spot
+      :is(.plate-frame, .plate-frame-plate, [data-plate-frame-content]) {
+      display: grid;
+      flex: 1;
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   /* The corner box only has something to enlarge once a poster is up,

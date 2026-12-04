@@ -1208,6 +1208,13 @@ describe.skipIf(!enabled)("demo coverage", () => {
       const p = await windowPage(w, h, phone);
       const seen: Record<string, unknown> = {};
 
+      /* A spot's corner box shows only once all cookies are allowed, so
+         the videos are enlarged in that state. The stamp alone, on the
+         page: no poster or player is fetched. */
+      await p.evaluate(() => {
+        document.documentElement.dataset.consentState = "all";
+      });
+
       for (const [name, frame] of [
         ["sample", ".demo-plate-frame"],
         ["video", "#youtube-embed-demo > .yt-spot:not(.yt-spot-tall)"],
@@ -1544,6 +1551,77 @@ describe.skipIf(!enabled)("demo coverage", () => {
       expect(lb.imgW).toBeGreaterThan(4);
     });
   });
+
+  /* The house text carries the links, so no spot cuts it: a spot too
+     small for its words grows, its image or glyph stays whole, and a
+     gallery of spots keeps one size, fitted to the largest. Once all
+     cookies are allowed the video's shape is all that sizes a spot. */
+  it.each([1440, 1100, 900, 800, 769, 600, 390, 360, 320])(
+    "every YouTube spot fits its words and keeps its shape at %ipx",
+    async (width) => {
+      const p = await open();
+
+      await p.setViewport({ width, height: 900 });
+      await stopMotion(p);
+
+      const read = () =>
+        p.evaluate(() => {
+          const size = (el: Element) => {
+            const r = el.getBoundingClientRect();
+
+            return { w: r.width, h: r.height, top: r.top, bottom: r.bottom };
+          };
+
+          return [...document.querySelectorAll(".yt-frame")].map((frame) => {
+            const mark = frame.querySelector(".yt-house-art, .yt-house-glyph");
+            const text = frame.querySelector(".yt-house-text");
+            const spot = frame.closest("[data-yt-spot]");
+            if (!mark || !text || !spot) throw new Error("no house");
+
+            return {
+              box: size(frame),
+              mark: size(mark),
+              text: size(text),
+              tall: spot.classList.contains("yt-spot-tall"),
+              art: mark.matches(".yt-house-art"),
+              gallery: spot.closest(".gallery-plates") !== null,
+            };
+          });
+        });
+
+      const house = await read();
+
+      await p.evaluate(() => {
+        document.documentElement.dataset.consentState = "all";
+      });
+
+      const video = await read();
+      await p.close();
+
+      expect(house).toHaveLength(5);
+
+      for (const { box, mark, text, art } of house) {
+        expect(mark.top).toBeGreaterThanOrEqual(box.top);
+        expect(mark.bottom).toBeLessThanOrEqual(text.top + 1);
+        expect(text.bottom).toBeLessThanOrEqual(box.bottom);
+        expect(mark.h).toBeGreaterThanOrEqual(34);
+        if (art) expect(mark.w / mark.h).toBeCloseTo(1.6, 1);
+      }
+
+      const tiles = house.filter((s) => s.gallery).map((s) => s.box);
+
+      expect(tiles).toHaveLength(3);
+
+      for (const tile of tiles) {
+        expect(tile.w).toBeCloseTo(tiles[0].w, 0);
+        expect(tile.h).toBeCloseTo(tiles[0].h, 0);
+      }
+
+      for (const { box, tall } of video) {
+        expect(box.w / box.h).toBeCloseTo(tall ? 9 / 16 : 16 / 9, 1);
+      }
+    },
+  );
 
   /* WCAG 1.4.10 reflow: a 320px window (a 1280px one at 400% zoom) loses
      nothing sideways, with each overlay open too. */
