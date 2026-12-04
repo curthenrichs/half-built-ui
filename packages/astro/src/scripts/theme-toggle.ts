@@ -3,7 +3,8 @@
    remembers the choice. The first paint is handled by the inline stamp in
    Shell.astro's head, which reads the same storage key (or, with nothing
    stored, the system preference), so there is no flash of the wrong
-   theme; this island only wires the button. Shape follows the library's
+   theme; this island wires the button, and takes up a theme chosen on
+   another page of the site. Shape follows the library's
    mount(root, options?) contract: idempotent, and it returns a
    destroy handle. The storage key is a mount option, not a package
    literal; each consumer passes its own storage key. */
@@ -112,6 +113,15 @@ export const mountThemeToggle: Island<ThemeToggleOptions> = (
     labels = LABEL,
   } = options;
 
+  const show = (theme: Theme): void => {
+    apply(doc, theme);
+
+    for (const b of doc.querySelectorAll<HTMLButtonElement>(selector)) {
+      const bLabels = labelsOf.get(b);
+      if (bLabels) reflect(b, theme, bLabels);
+    }
+  };
+
   const handlers: [HTMLButtonElement, () => void][] = [];
 
   for (const btn of root.querySelectorAll<HTMLButtonElement>(selector)) {
@@ -121,21 +131,42 @@ export const mountThemeToggle: Island<ThemeToggleOptions> = (
 
     const onClick = () => {
       const next: Theme = current(doc) === "dark" ? "light" : "dark";
-      apply(doc, next);
+      show(next);
       writeStored(storage, storageKey, next);
-
-      for (const b of doc.querySelectorAll<HTMLButtonElement>(selector)) {
-        const bLabels = labelsOf.get(b);
-        if (bLabels) reflect(b, next, bLabels);
-      }
     };
 
     btn.addEventListener("click", onClick);
     handlers.push([btn, onClick]);
   }
 
+  /* Another tab flipped the theme, or this page came back from the
+     back/forward cache after a later page did, when the head stamp does
+     not run again. A choice that is gone leaves the page as it is. */
+  const follow = (): void => {
+    const theme = readStored(storage, storageKey);
+    if (theme && theme !== current(doc)) show(theme);
+  };
+
+  const onStorage = (e: StorageEvent): void => {
+    if (e.key === storageKey) follow();
+  };
+
+  const onPageShow = (e: PageTransitionEvent): void => {
+    if (e.persisted) follow();
+  };
+
+  const win = doc.defaultView;
+
+  if (handlers.length > 0) {
+    win?.addEventListener("storage", onStorage);
+    win?.addEventListener("pageshow", onPageShow);
+  }
+
   return {
     destroy(): void {
+      win?.removeEventListener("storage", onStorage);
+      win?.removeEventListener("pageshow", onPageShow);
+
       for (const [btn, onClick] of handlers) {
         btn.removeEventListener("click", onClick);
         labelsOf.delete(btn);

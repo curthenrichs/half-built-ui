@@ -61,7 +61,7 @@ const ECOSYSTEM_FIXTURE = readFileSync(
 
 /* The footer's ecosystem island fetches a live endpoint; the fixture
    keeps the run offline and deterministic. */
-const routeEcosystem = (page: Page): Promise<unknown> =>
+const routeEcosystem = (page: Page | BrowserContext): Promise<unknown> =>
   page.route("**/ecosystem.json", (route) =>
     route.fulfill({
       status: 200,
@@ -961,8 +961,12 @@ describe.skipIf(!enabled)("engine smoke", () => {
           await openModal(page, sel);
           expect(await sizes(page)).not.toEqual(want);
           await page.setViewportSize({ width: 1024, height: 768 });
-          await settled();
-          expect(await sizes(page)).toEqual(want);
+
+          /* WebKit on Linux can deliver the resize event a second or two
+             late on a busy machine; the modal fits once it arrives. */
+          await expect
+            .poll(() => sizes(page), { timeout: 10_000 })
+            .toEqual(want);
 
           expect(
             await page.evaluate(() => {
@@ -978,4 +982,59 @@ describe.skipIf(!enabled)("engine smoke", () => {
       40_000,
     );
   });
+
+  /* Chromium alone: Playwright's Firefox and WebKit run without the
+     back/forward cache, and so does its headless shell, so this is the
+     full browser with the flag that turns the cache off removed. */
+  it("a page restored by Back takes up the theme and the consent answer given since", async () => {
+    const browser = await chromium.launch({
+      channel: "chromium",
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+    });
+
+    try {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        colorScheme: "light",
+      });
+
+      const page = await context.newPage();
+
+      await routeEcosystem(context);
+
+      await page.goto(`${ORIGIN}/privacy/`, { waitUntil: "networkidle" });
+
+      await page.evaluate(() => {
+        window.addEventListener("pageshow", (e) => {
+          document.documentElement.dataset.restored = String(e.persisted);
+        });
+
+        location.href = "/terms/";
+      });
+
+      await page.waitForURL("**/terms/");
+      await page.waitForLoadState("networkidle");
+      await page.locator('button[data-consent="essential"]').click();
+      await page.locator(".theme-toggle:visible").first().click();
+      await page.goBack({ waitUntil: "commit" });
+
+      const state = () =>
+        page.evaluate(() => ({
+          path: location.pathname,
+          restored: document.documentElement.dataset.restored,
+          theme: document.documentElement.dataset.theme,
+          banner: document.querySelector<HTMLElement>("[data-consent-banner]")
+            ?.hidden,
+        }));
+
+      await expect.poll(state, { timeout: 5000 }).toEqual({
+        path: "/privacy/",
+        restored: "true",
+        theme: "dark",
+        banner: true,
+      });
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
 });
