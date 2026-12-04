@@ -15,6 +15,37 @@ import {
 
 const HEX_RE = /^#[0-9a-f]{6}$/;
 
+/* The light code box sits on paper. Keywords (700), strings (vivid-ink)
+   and function names (800) step deeper, at least 1.0 of contrast apart,
+   strings at 6:1 or more and function names at 7:1 or more; comments
+   clear AA. Pathological bases near black have no room for the steps,
+   so they are held to the floors alone. */
+const expectLightCodeReads = (p: PaletteOverride, steps = true): void => {
+  const keyword = contrastRatio(p["--brand-1-700"], LIGHT_PAPER);
+  const string = contrastRatio(p["--brand-1-vivid-ink"], LIGHT_PAPER);
+  const fn = contrastRatio(p["--brand-1-800"], LIGHT_PAPER);
+
+  expect(string, "brand-1-vivid-ink on paper").toBeGreaterThanOrEqual(6);
+  expect(fn, "brand-1-800 on paper").toBeGreaterThanOrEqual(7);
+
+  if (steps) {
+    expect(
+      string - keyword,
+      "strings a step past keywords",
+    ).toBeGreaterThanOrEqual(1);
+
+    expect(
+      fn - string,
+      "function names a step past strings",
+    ).toBeGreaterThanOrEqual(1);
+  }
+
+  expect(
+    contrastRatio(p["--code-light-comment"], LIGHT_PAPER),
+    "code-light-comment on paper",
+  ).toBeGreaterThanOrEqual(4.5);
+};
+
 /* The light text stops sit on paper and on the accent's own tints,
    the strongest of which is TINT_MAX of the 500 into paper. */
 const expectTextStopsHoldOnTints = (p: PaletteOverride): void => {
@@ -39,6 +70,8 @@ describe("derivePalette", () => {
       "--brand-1-vivid": "#e07c14",
       "--brand-1-600": "#d1820f",
       "--brand-1-700": "#995a00",
+      "--brand-1-vivid-ink": "#904c00",
+      "--brand-1-800": "#6c4a00",
       "--brand-2-300": "#8ee6f2",
       "--brand-2-500": "#3cc7dd",
       "--brand-2-700": "#067687",
@@ -46,6 +79,7 @@ describe("derivePalette", () => {
       "--code-line": "#3b2e1e",
       "--code-fg": "#e8d9c3",
       "--code-token-comment": "#8e7e67",
+      "--code-light-comment": "#81715a",
     });
 
     expect(
@@ -86,6 +120,7 @@ describe("derivePalette", () => {
     expect(contrastRatio(p["--brand-1-500"], "#ffaa3c")).toBeCloseTo(1, 5);
     expect(contrastRatio(p["--brand-2-500"], "#3cc7dd")).toBeCloseTo(1, 5);
     expectTextStopsHoldOnTints(p);
+    expectLightCodeReads(p);
   });
 
   it("clears the contrast gates for a green pair", () => {
@@ -126,6 +161,7 @@ describe("derivePalette", () => {
     expect(contrastRatio(p["--brand-1-500"], "#2f9e44")).toBeCloseTo(1, 5);
     expect(contrastRatio(p["--brand-2-500"], "#0ca678")).toBeCloseTo(1, 5);
     expectTextStopsHoldOnTints(p);
+    expectLightCodeReads(p);
   });
 
   it("still clears every threshold for near-white and near-black pathological bases", () => {
@@ -139,6 +175,7 @@ describe("derivePalette", () => {
     for (const [base1, base2] of pairs) {
       const p = derivePalette(base1, base2);
       expectTextStopsHoldOnTints(p);
+      expectLightCodeReads(p, false);
 
       expect(
         contrastRatio(p["--brand-1-700"], LIGHT_PAPER),
@@ -176,6 +213,23 @@ describe("derivePalette", () => {
         expect(value).toMatch(HEX_RE);
       }
     }
+  });
+
+  /* Function names stay a mid-dark amber kin, never near the text's
+     near-black, whatever the base's own lightness. */
+  it.each([
+    ["#2f9e44", "#0ca678"],
+    ["#e64980", "#3cc7dd"],
+    ["#7048e8", "#3cc7dd"],
+    ["#1c7ed6", "#3cc7dd"],
+  ])("the light code steps for %s stop near their floors", (b1, b2) => {
+    const p = derivePalette(b1, b2);
+    const keyword = contrastRatio(p["--brand-1-700"], LIGHT_PAPER);
+    const string = contrastRatio(p["--brand-1-vivid-ink"], LIGHT_PAPER);
+    const fn = contrastRatio(p["--brand-1-800"], LIGHT_PAPER);
+
+    expect(string).toBeLessThan(Math.max(6, keyword + 1) + 0.5);
+    expect(fn).toBeLessThan(Math.max(7, string + 1) + 0.5);
   });
 
   it("is deterministic", () => {
@@ -224,6 +278,8 @@ describe("overrideBlock", () => {
       "--brand-1-vivid",
       "--brand-1-600",
       "--brand-1-700",
+      "--brand-1-vivid-ink",
+      "--brand-1-800",
       "--brand-2-300",
       "--brand-2-500",
       "--brand-2-700",
@@ -231,6 +287,7 @@ describe("overrideBlock", () => {
       "--code-line",
       "--code-fg",
       "--code-token-comment",
+      "--code-light-comment",
     ] as const;
 
     for (const name of order) {
@@ -244,10 +301,10 @@ describe("overrideBlock", () => {
     expect(seenOrder).toEqual(order);
 
     const propertyLine =
-      /^\s*(--(?:brand-[12]-(?:\d{3}|vivid)|code-(?:bg|line|fg|token-comment))):\s*(#[0-9a-f]{6});$/;
+      /^\s*(--(?:brand-[12]-(?:\d{3}|vivid|vivid-ink)|code-(?:bg|line|fg|token-comment|light-comment))):\s*(#[0-9a-f]{6});$/;
 
     const lines = block.split("\n").filter((line) => propertyLine.test(line));
-    expect(lines).toHaveLength(12);
+    expect(lines).toHaveLength(15);
 
     for (const line of lines) {
       const m = propertyLine.exec(line);

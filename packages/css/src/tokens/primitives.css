@@ -76,6 +76,16 @@
        (0.159 vs 0.146), so a ramp number would misstate what it is. */
     --brand-1-300: #ffd18a;
     --brand-1-vivid: #e07c14;
+
+    /* The light code box's kin of family 1: the dark box's kin taken
+       down in lightness on paper (derivePalette in @half-built/tooling
+       makes them for any base). AA leaves colored text on white a
+       narrow range, so they keep apart by depth: keywords are the 700
+       (5.5:1), strings vivid-ink, vivid's hue at 6.5:1, and function
+       names the 800, a true lightness stop at 8.0:1 (owner call
+       2026-12-03). */
+    --brand-1-vivid-ink: #904c00;
+    --brand-1-800: #6c4a00;
     --red-800: #7a1f16;
     --red-300: #ff8a7a;
     --violet-600: #7a5aa0;
@@ -85,6 +95,10 @@
        name: the code comment ink, a dim warm gray that stays put when
        the brand families are overridden. */
     --umber-500: #8e7e67;
+
+    /* Its kin for the light code box: the same hue at AA on white
+       (4.7:1). */
+    --umber-700: #81715a;
 
     /* Strokes, spacing, elevation, motion */
     --stroke-2: 2px;

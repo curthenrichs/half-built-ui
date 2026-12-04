@@ -70,6 +70,10 @@ const DELIBERATE: Record<string, Record<string, string>> = {
   "PostCard.astro": {
     "draft-stamp": "sizes and stacks the shared stamp for a card",
   },
+  "ThemeToggle.astro": {
+    "mode-toggle-moon": "shows the glyph of the current theme",
+    "mode-toggle-sun": "shows the glyph of the current theme",
+  },
   "SiteHeader.astro": {
     "screen-reader-text": "only excludes it, in .menu-toggle span:not(...)",
   },

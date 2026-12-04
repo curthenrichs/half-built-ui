@@ -49,6 +49,25 @@
     --code-token-string: var(--brand-1-vivid);
     --code-token-comment: var(--umber-500);
 
+    /* The light code box, the same in both site themes (code.css
+       points the code roles here under data-code-theme="light"). It is
+       the dark box turned out: white ground, the dark box's ground as
+       its text and its text as its line, and the amber family taken
+       down to read on white, keywords, strings and function names a
+       step deeper each. */
+    --code-light-bg: var(--white);
+    --code-light-fg: var(--code-bg);
+    --code-light-line: var(--code-fg);
+    --code-light-ink: var(--brand-1-700);
+    --code-light-keyword: var(--brand-1-700);
+    --code-light-function: var(--brand-1-800);
+    --code-light-string: var(--brand-1-vivid-ink);
+
+    /* Its comment ink is set alone because it has no other role to
+       route through; a palette override sets it as it sets
+       --code-token-comment. */
+    --code-light-comment: var(--umber-700);
+
     /* Plate-modal chrome: veil over the blurred page,
        and the viewbox mat one step lighter than --hairline. Values
        validated in the owner mockup session. */

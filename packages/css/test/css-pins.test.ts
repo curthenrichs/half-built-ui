@@ -200,6 +200,52 @@ describe("css pins", () => {
     }
   });
 
+  /* The light code box is the same in both site themes: its own set of
+     roles, and one rule that points every code role at it while
+     data-code-theme="light" is on <html> (owner, 2026-12-03). */
+  it("both themes define the light code set, and the light rule swaps every code role", () => {
+    const set = {
+      "--code-light-bg": "var(--white)",
+      "--code-light-fg": "var(--code-bg)",
+      "--code-light-line": "var(--code-fg)",
+      "--code-light-ink": "var(--brand-1-700)",
+      "--code-light-keyword": "var(--brand-1-700)",
+      "--code-light-function": "var(--brand-1-800)",
+      "--code-light-string": "var(--brand-1-vivid-ink)",
+      "--code-light-comment": "var(--umber-700)",
+    };
+
+    for (const theme of ["theme-light.css", "theme-dark.css"]) {
+      const css = read(`../src/tokens/${theme}`);
+
+      for (const [role, value] of Object.entries(set)) {
+        expect(css, `${theme} ${role}`).toContain(`${role}: ${value};`);
+      }
+    }
+
+    const code = read("../src/code.css");
+
+    const rule =
+      /:root\[data-code-theme="light"\] :is\(\.code-island-bar, pre\.astro-code\) \{([^}]*)\}/.exec(
+        code,
+      );
+
+    expect(rule, "the light rule").not.toBeNull();
+
+    for (const role of [
+      "--code-bg: var(--code-light-bg)",
+      "--code-fg: var(--code-light-fg)",
+      "--code-line: var(--code-light-line)",
+      "--code-token-keyword: var(--code-light-keyword)",
+      "--code-token-function: var(--code-light-function)",
+      "--code-token-string: var(--code-light-string)",
+      "--code-token-comment: var(--code-light-comment)",
+      "color: var(--code-light-ink)",
+    ]) {
+      expect(rule?.[1], role).toContain(role);
+    }
+  });
+
   it("the z ladder keeps its documented order, local rungs below every page rung", () => {
     const prims = read("../src/tokens/primitives.css");
 

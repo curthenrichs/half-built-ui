@@ -920,6 +920,37 @@ describe.skipIf(!enabled)("engine smoke", () => {
       });
     }, 30_000);
 
+    it(`${name}: the code toggle flips every code box and the choice survives a reload`, async () => {
+      await drive({}, async (page) => {
+        const grounds = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll("pre.astro-code")].map(
+              (pre) => getComputedStyle(pre).backgroundColor,
+            ),
+          );
+
+        const toggle = page.locator(".code-island-bar .code-theme").first();
+        await toggle.scrollIntoViewIfNeeded();
+        expect(new Set(await grounds())).toEqual(new Set(["rgb(27, 20, 12)"]));
+
+        await toggle.click();
+
+        expect(new Set(await grounds())).toEqual(
+          new Set(["rgb(255, 255, 255)"]),
+        );
+
+        await page.reload({ waitUntil: "networkidle" });
+
+        expect(new Set(await grounds())).toEqual(
+          new Set(["rgb(255, 255, 255)"]),
+        );
+
+        expect(await toggle.getAttribute("aria-label")).toBe(
+          "Switch code to dark",
+        );
+      });
+    }, 30_000);
+
     /* A modal the window resizes ends at the size a fresh page opens it
        at: the measuring leans on ResizeObserver timing and on classic
        scrollbars, which the engines do not share. */

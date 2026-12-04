@@ -145,6 +145,19 @@ container units, which are newer than the browser floor.
   `colophon`, `screen-reader-text`.
 - `themeStorageKey` has no default. Leaving it out means the theme
   choice isn't remembered.
+- The code block has its own light and dark (owner, 2026-12-03, from
+  the print review). Dark stays the default; a sun and moon button in
+  each code bar flips every block, independent of the site theme, and
+  the choice is stored like the theme's under a consumer key
+  (`codeThemeStorageKey`, `codeTheme.storageKey`). The light colors are
+  the dark block's own family on white (the owner picked them from
+  captures over options with cyan or violet), derived from accent 1
+  with no palette editor controls. On white, AA leaves colored text a
+  narrow range, so keywords, strings and function names step deeper,
+  at least 1.0 of contrast apart; the owner saw that keywords and
+  strings still read close and accepted it. The code bar's toggle
+  wears COPY's style (`.code-tool`), and both toggles share the
+  `.mode-toggle` look and one behavior (`core/mode-toggle.ts`).
 - Reduced motion: `base/reset.css` sets `animation: none !important` and
   `transition: none !important` on everything under
   `prefers-reduced-motion: reduce`. That overrides any consumer's own

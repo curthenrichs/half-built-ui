@@ -186,7 +186,11 @@ import {
 const { title = SITE_NAME } = Astro.props;
 ---
 
-<Shell themeStorageKey="my-theme" consentStorageKey="my-consent">
+<Shell
+  themeStorageKey="my-theme"
+  consentStorageKey="my-consent"
+  codeThemeStorageKey="my-code-theme"
+>
   <Fragment slot="head">
     <title>{title}</title>
   </Fragment>
@@ -232,7 +236,7 @@ const { title = SITE_NAME } = Astro.props;
       mountConsentSettings(document);
       mountRangeFill(document);
       mountYouTubeEmbeds(document);
-      mountCodeIslands(document);
+      mountCodeIslands(document, { codeTheme: { storageKey: "my-code-theme" } });
       mountLightbox(document);
       mountPopouts(document);
       mountPlateFrames(document);
@@ -248,7 +252,8 @@ const { title = SITE_NAME } = Astro.props;
 
 The theme key passed to `Shell` and to `mountThemeToggle` must be the
 same string, and so must the consent key passed to `Shell` and to
-`ConsentBanner`. Each mount is a no-op on a page that has nothing for
+`ConsentBanner`, and the code theme key passed to `Shell` and to
+`mountCodeIslands`. Each mount is a no-op on a page that has nothing for
 it, so one script in the layout serves every page. Leave out the
 `mountEcosystem` call if the site has no ecosystem document; the
 footer then shows its `ecosystem` prop as given.
@@ -286,6 +291,7 @@ skip link, the content wrapper, and the scroll-to-top button.
 | `scrollTopLabel` | `string` | `"Scroll to top"` | The scroll-to-top button's accessible name. |
 | `consentStorageKey` | `string` | none | The consent storage key. Set, an inline head script stamps `data-consent-state` on `<html>` before paint (see [Consent module](#consent-module)). Left out, nothing about consent runs. |
 | `consentVersion` | `number` | `1` | Must match `ConsentBanner`'s `version`. |
+| `codeThemeStorageKey` | `string` | none | The code block's light or dark choice. Set, an inline head script stamps `data-code-theme="light"` on `<html>` before paint for a stored light choice. Left out, code blocks start dark on every page. The same key as `mountCodeIslands`' `codeTheme.storageKey`. |
 
 | Slot | Where it renders |
 |---|---|
@@ -355,7 +361,9 @@ lower rungs. The flyout's behavior is under
 
 `components/ThemeToggle.astro` is the day and night button. The
 masthead renders two (one per band); a site can place its own.
-`mountThemeToggle` wires it.
+`mountThemeToggle` wires it. Its look is the `.mode-toggle` pattern in
+`@half-built/css`, shared with the code bar's toggle; it shows the
+glyph of the current theme.
 
 | Prop | Type | Default | What it does |
 |---|---|---|---|
@@ -1296,7 +1304,7 @@ returns nothing, and `mountPlateFrames` takes no options.
 
 | Function | Module | Options (default) | What it does |
 |---|---|---|---|
-| `mountCodeIslands` | `scripts/code-island.ts` | `selector` (`".prose pre.astro-code"`), `copy` (`{ copy: "COPY", copied: "COPIED", failed: "FAILED" }`), `resetMs` (`1500`) | Adds a header bar above each highlighted block: the `CodeBlock` filename and the language, and a copy button whose label resets after `resetMs`. |
+| `mountCodeIslands` | `scripts/code-island.ts` | `selector` (`".prose pre.astro-code"`), `copy` (`{ copy: "COPY", copied: "COPIED", failed: "FAILED" }`), `resetMs` (`1500`), `codeTheme` (`{ storageKey, labels }`; no key, labels `{ dark: "Switch code to light", light: "Switch code to dark" }`) | Adds a header bar above each highlighted block: the `CodeBlock` filename and the language, a copy button whose label resets after `resetMs`, and a sun and moon toggle that flips every block between dark and light (`data-code-theme` on `<html>`), stored under `codeTheme.storageKey`, the same key as `Shell`'s `codeThemeStorageKey`, and followed across tabs and Back. Without a key it flips for the page only. |
 | `mountConsentBanner` | `scripts/consent-banner.ts` | `pageId` (`"page"`, the element the skip link is prepended into, `Shell`'s `#page`), `mainId` (`"primary-content"`, where focus goes when the confirmation closes by key or button) | Drives `ConsentBanner`. |
 | `mountConsentSettings` | `scripts/consent-settings.ts` | none | Drives every `ConsentSettings` form. |
 | `mountEcosystem` | `scripts/ecosystem.ts` | `endpoint` (required), `selfKey` (required), `limit` (`6`), `retryDelaysMs` (`[400, 1200]`), `cacheKey` (`"half-built-ecosystem"`) | Async, returns a promise and no handle, and has no double-mount guard. Fills the footer's Ecosystem group from a shared document. See [Ecosystem](#ecosystem). |
@@ -1311,6 +1319,7 @@ returns nothing, and `mountPlateFrames` takes no options.
 | `mountSiteHeader` | `scripts/site-header.ts` | `dateId` (`"header-date"`), `menuButton` (`".menu-toggle"`), `menuId` (`"primary-menu"`), `searchButton` (`".navigation-search-icon"`), `searchWrap` (`".navigation-search-wrap"`), `searchField` (`".search-field"`), `formatDate` (`formatHeaderDate`) | Mounted by `SiteHeader`. Refreshes the date box, toggles the phone menu, and drives the search flyout. |
 | `mountSubscribe` | `scripts/subscribe.ts` | `selector` (`".subscribe-form"`), `messages` (the four status lines, plus `failedAt(failed, url)`, which composes the failure line when the form has a `publicUrl`) | Mounted by `Subscribe`. A form's own `messages` prop wins over these. |
 | `mountThemeToggle` | `scripts/theme-toggle.ts` | `storageKey` (none), `selector` (`".theme-toggle"`), `labels` (`{ light: "Switch to dark mode", dark: "Switch to light mode" }`), `doc` (the root's document), `storage` (the window's `localStorage`) | Flips `data-theme` on `<html>` and stores the choice under `storageKey`, the same key as `Shell`'s `themeStorageKey`. A choice made in another tab, or on a page Back returns from, is taken up too. Without a key the toggle still works but forgets on reload. |
+| `mountModeToggle` | `scripts/core/mode-toggle.ts` | a `ModeSpec` (`attribute`, `on`, `off`, `claim`) and `selector`, `labels`, `storageKey`, `doc`, `storage` | The two-mode toggle behind `mountThemeToggle` and the code bar's toggle: one attribute on `<html>`, its absence the other mode, the choice stored under the key and followed across tabs and Back. For a consumer's own two-mode switch. |
 | `mountToc` | `scripts/toc.ts` | `selector` (`"[data-toc]"`) | Marks the current section in the panel `Toc`. See [Toc](#toc). |
 | `mountYouTubeEmbeds` | `scripts/youtube-embed.ts` | `playLabel` (`"Play video: "`) | Drives every `YouTubeEmbed`. See [YouTubeEmbed](#youtubeembed). |
 
@@ -1606,6 +1615,10 @@ The island modules also export their pure helpers and types:
   `readStored(storage, storageKey?)` (the stored theme, or null),
   `current(doc)` (the theme on `<html>`), `apply(doc, theme)` (sets or
   clears `data-theme`).
+- `scripts/code-island.ts`: `CodeTheme` (`"dark" | "light"`) and
+  `CODE_THEME`, the code toggle's `ModeSpec`.
+- `scripts/core/mode-toggle.ts`: `readMode`, `currentMode`, `applyMode`,
+  `safeStorage`, and the `ModeSpec` and `ModeToggleOptions` types.
 - `scripts/subscribe.ts`: `EMAIL` (the address pattern), `MSG` (the
   default status lines and `failedAt`), `formMessages(form)` (a form's
   own `data-messages` lines), `failedMessage(form, messages)` (the

@@ -19,7 +19,7 @@ import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import type { Browser, HTTPRequest, HTTPResponse, Page } from "puppeteer-core";
 import { AxePuppeteer } from "@axe-core/puppeteer";
-import { contrastRatio } from "@half-built/tooling/palette";
+import { contrastRatio, RAMP_ORDER } from "@half-built/tooling/palette";
 import type { RunOptions } from "axe-core";
 import {
   startPreview,
@@ -34,6 +34,7 @@ import { SITE_NAME } from "../src/data/site";
 import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
 import { PALETTE_STORAGE_KEY } from "../src/lib/palette-key";
 import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
+import { CODE_THEME_STORAGE_KEY } from "../src/lib/code-theme-key";
 import { ECOSYSTEM_CACHE_KEY } from "@half-built/astro/scripts/ecosystem.ts";
 import { ICON_NAMES } from "@half-built/astro/scripts/core/icons.ts";
 
@@ -856,7 +857,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     );
   }, 30_000);
 
-  it("the copyable css block declares exactly the twelve override properties", async () => {
+  it("the copyable css block declares exactly the override properties", async () => {
     const p = await open();
 
     /* Same two-type-worlds note as palette-editor.ts's copy handler:
@@ -870,24 +871,7 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(text).toMatch(/^:root \{$/m);
     const names = [...text.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((m) => m[1]);
 
-    expect(new Set(names)).toEqual(
-      new Set([
-        "--brand-1-300",
-        "--brand-1-500",
-        "--brand-1-vivid",
-        "--brand-1-600",
-        "--brand-1-700",
-        "--brand-2-300",
-        "--brand-2-500",
-        "--brand-2-700",
-        "--code-bg",
-        "--code-line",
-        "--code-fg",
-        "--code-token-comment",
-      ]),
-    );
-
-    expect(names).toHaveLength(12);
+    expect(names).toEqual(RAMP_ORDER);
   }, 30_000);
 
   it("applying a preset recolors a highlighted keyword span and the code block's ground", async () => {
@@ -7044,6 +7028,198 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(got.code.length).toBeGreaterThan(0);
         expect(copied).toBe(got.code);
         expect(copied).not.toBe(got.install);
+      }, 30_000);
+
+      /* The code box's own light and dark (owner, 2026-12-03): one
+         press flips every block, every color reads, a stored choice
+         paints before any script, and the site theme stays out of it. */
+      const codeBoxes = (p: Page) =>
+        p.evaluate(() =>
+          [...document.querySelectorAll(".code-island-bar")].map((bar) => {
+            const pre = bar.nextElementSibling;
+            const toggle = bar.querySelector(".code-theme");
+
+            const shown = (sel: string) =>
+              toggle?.querySelector(sel)?.getBoundingClientRect().width ?? 0;
+
+            return {
+              bar: getComputedStyle(bar).backgroundColor,
+              pre: pre ? getComputedStyle(pre).backgroundColor : "",
+              label: toggle?.getAttribute("aria-label"),
+              moon: shown(".mode-toggle-moon") > 0,
+              sun: shown(".mode-toggle-sun") > 0,
+            };
+          }),
+        );
+
+      const pressCodeToggle = async (p: Page): Promise<void> => {
+        await p.$eval(".code-island-bar .code-theme", (b) => {
+          b.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await p.click(".code-island-bar .code-theme");
+      };
+
+      it("the code toggle flips every code block between dark and light", async () => {
+        const p = await open();
+        const dark = await codeBoxes(p);
+
+        expect(dark.length).toBeGreaterThan(1);
+
+        for (const box of dark) {
+          expect(box).toEqual({
+            bar: "rgb(27, 20, 12)",
+            pre: "rgb(27, 20, 12)",
+            label: "Switch code to light",
+            moon: true,
+            sun: false,
+          });
+        }
+
+        await pressCodeToggle(p);
+
+        for (const box of await codeBoxes(p)) {
+          expect(box).toEqual({
+            bar: "rgb(255, 255, 255)",
+            pre: "rgb(255, 255, 255)",
+            label: "Switch code to dark",
+            moon: false,
+            sun: true,
+          });
+        }
+
+        await pressCodeToggle(p);
+        expect(await codeBoxes(p)).toEqual(dark);
+      }, 30_000);
+
+      it("every color in the code box reads on its ground, dark and light, on both site themes", async () => {
+        const p = await open();
+
+        const read = () =>
+          p.evaluate(() => {
+            const out: { what: string; ink: string; ground: string }[] = [];
+
+            for (const bar of document.querySelectorAll(".code-island-bar")) {
+              const pre = bar.nextElementSibling;
+              if (!pre) continue;
+              const ground = getComputedStyle(pre).backgroundColor;
+              const barGround = getComputedStyle(bar).backgroundColor;
+
+              out.push({
+                what: `label ${bar.textContent.trim().slice(0, 20)}`,
+                ink: getComputedStyle(bar).color,
+                ground: barGround,
+              });
+
+              for (const span of pre.querySelectorAll("span")) {
+                if (!span.textContent.trim() || span.children.length) continue;
+
+                out.push({
+                  what: span.textContent.trim().slice(0, 20),
+                  ink: getComputedStyle(span).color,
+                  ground,
+                });
+              }
+            }
+
+            return out;
+          });
+
+        for (const theme of ["light", "dark"] as const) {
+          await p.evaluate((t: string) => {
+            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            else delete document.documentElement.dataset.theme;
+          }, theme);
+
+          for (const box of ["dark", "light"] as const) {
+            await p.evaluate((b: string) => {
+              if (b === "light") {
+                document.documentElement.dataset.codeTheme = "light";
+              } else {
+                delete document.documentElement.dataset.codeTheme;
+              }
+            }, box);
+
+            const colors = await read();
+            expect(colors.length).toBeGreaterThan(20);
+
+            const failing = colors
+              .map((c) => ({ ...c, ratio: contrastRatio(c.ink, c.ground) }))
+              .filter((c) => c.ratio < 4.5)
+              .map((c) => `${c.what}: ${c.ratio.toFixed(2)}`);
+
+            expect(failing, `${theme} site, ${box} code`).toEqual([]);
+          }
+        }
+      }, 30_000);
+
+      it("a stored light code choice paints from the head stamp, before any module script runs", async () => {
+        if (!browser) throw new Error("no browser (beforeAll failed)");
+        const p = await desktopPage(browser);
+        page = p;
+        let blocked = 0;
+
+        await isolate(p, "fixture", (req) => {
+          if (
+            req.resourceType() !== "script" ||
+            !req.url().includes("/_astro/")
+          ) {
+            return false;
+          }
+
+          blocked += 1;
+          void req.abort();
+          return true;
+        });
+
+        /* Registered after isolate's clear, so it runs after it. */
+        await p.evaluateOnNewDocument((k: string) => {
+          localStorage.setItem(k, "light");
+        }, CODE_THEME_STORAGE_KEY);
+
+        await p.goto(`${ORIGIN}/`, { waitUntil: "networkidle0" });
+
+        expect(blocked, "no module script was blocked").toBeGreaterThan(0);
+
+        expect(
+          await p.evaluate(() => ({
+            stamp: document.documentElement.dataset.codeTheme,
+            ground: getComputedStyle(
+              document.querySelector("pre.astro-code") ?? document.body,
+            ).backgroundColor,
+          })),
+        ).toEqual({ stamp: "light", ground: "rgb(255, 255, 255)" });
+      }, 30_000);
+
+      it("the code toggle and the site theme toggle leave each other alone", async () => {
+        const p = await open();
+
+        await pressCodeToggle(p);
+        await p.click(".site-header .theme-toggle");
+
+        const state = await p.evaluate(
+          (themeKey: string, codeKey: string) => ({
+            theme: document.documentElement.dataset.theme,
+            code: document.documentElement.dataset.codeTheme,
+            storedTheme: localStorage.getItem(themeKey),
+            storedCode: localStorage.getItem(codeKey),
+          }),
+          THEME_STORAGE_KEY,
+          CODE_THEME_STORAGE_KEY,
+        );
+
+        expect(state.code).toBe("light");
+        expect(state.storedCode).toBe("light");
+
+        expect(state.storedTheme).toBe(
+          state.theme === "dark" ? "dark" : "light",
+        );
+
+        await pressCodeToggle(p);
+
+        expect(
+          await p.evaluate(() => document.documentElement.dataset.theme),
+        ).toBe(state.theme);
       }, 30_000);
 
       it("the Icons grid draws every registry glyph and follows the theme", async () => {

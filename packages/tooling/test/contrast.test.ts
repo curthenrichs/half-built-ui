@@ -67,6 +67,14 @@ describe("grounds", () => {
     expect(primitives).toContain(`--ink-800: ${CODE_LINE}`);
     expect(primitives).toContain(`--parchment: ${CODE_FG}`);
     expect(primitives).toContain(`--umber-500: ${CODE_COMMENT}`);
+
+    /* the light code box's comment ink, the anchor's shipped value */
+    expect(light).toMatch(/--code-light-comment:\s*var\(--umber-700\)/);
+    expect(dark).toMatch(/--code-light-comment:\s*var\(--umber-700\)/);
+
+    expect(primitives).toContain(
+      `--umber-700: ${derivePalette(SHIPPED_B1, SHIPPED_B2)["--code-light-comment"]}`,
+    );
   });
 
   it("the anchor's brand stops match the installed package's primitives", () => {

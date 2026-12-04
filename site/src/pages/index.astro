@@ -22,7 +22,11 @@ import PostCard from "@half-built/astro/components/PostCard.astro";
 import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
 import Pagination from "@half-built/astro/components/Pagination.astro";
 import Icon from "@half-built/astro/components/Icon.astro";
-import { ICON_NAMES } from "@half-built/astro/scripts/core/icons.ts";
+import {
+  ICON_MOON,
+  ICON_NAMES,
+  ICON_SUN,
+} from "@half-built/astro/scripts/core/icons.ts";
 import YouTubeEmbed from "@half-built/astro/content/YouTubeEmbed.astro";
 import {
   GENAI_BADGE,
@@ -260,6 +264,46 @@ const tokenEntries = [
     role: "--code-token-comment",
     token: "--code-token-comment",
     note: "Comments in code",
+  },
+  {
+    role: "--code-light-bg",
+    token: "--code-light-bg",
+    note: "The light code block's ground",
+  },
+  {
+    role: "--code-light-fg",
+    token: "--code-light-fg",
+    note: "Plain text in the light code block",
+  },
+  {
+    role: "--code-light-line",
+    token: "--code-light-line",
+    note: "The light code block's rules",
+  },
+  {
+    role: "--code-light-ink",
+    token: "--code-light-ink",
+    note: "The light code block's label and buttons",
+  },
+  {
+    role: "--code-light-keyword",
+    token: "--code-light-keyword",
+    note: "Keywords in the light code block",
+  },
+  {
+    role: "--code-light-function",
+    token: "--code-light-function",
+    note: "Function names in the light code block",
+  },
+  {
+    role: "--code-light-string",
+    token: "--code-light-string",
+    note: "Strings and constants in the light code block",
+  },
+  {
+    role: "--code-light-comment",
+    token: "--code-light-comment",
+    note: "Comments in the light code block",
   },
   {
     role: "--veil",
@@ -592,8 +636,8 @@ const npmPackages = [
                 Each value is tuned to pass WCAG AA against its background.
               </p>
               <p>
-                The palette editor sets twelve of the tokens. Eight are brand
-                colors and four are code viewer colors. Syntax highlighting
+                The palette editor sets fifteen of the tokens. Ten are brand
+                colors and five are code viewer colors. Syntax highlighting
                 reads the same variables, so code blocks change with the
                 palette. The editor prints every theme value as a block that can
                 be pasted into a stylesheet.
@@ -1034,6 +1078,29 @@ const npmPackages = [
                       A disclosure summary without the browser's marker, for one
                       that draws its own. Used for the inline Toc, the footer's
                       collapsible groups, and the palette knob.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <span class="button-row" aria-hidden="true">
+                        <span class="mode-toggle">
+                          <span class="mode-toggle-moon" set:html={ICON_MOON} />
+                        </span>
+                        <span class="mode-toggle">
+                          <span class="mode-toggle-sun" set:html={ICON_SUN} />
+                        </span>
+                      </span>
+                    </td>
+                    <td>
+                      <code>.mode-toggle</code>
+                      <code>.mode-toggle-moon</code>
+                      <code>.mode-toggle-sun</code>
+                    </td>
+                    <td>
+                      The sun and moon that flip a two-mode choice. The theme
+                      toggle and the code block's toggle wear it. The moon fills
+                      with the second accent and the sun's disc with the first.
+                      Each toggle shows the glyph of its current mode.
                     </td>
                   </tr>
                   <tr>
@@ -1753,8 +1820,10 @@ const npmPackages = [
           <div class="prose">
             <h4 id="code-block">Code block</h4>
             <p>
-              The bar above a code block names the file and the language. Its
-              button copies the code.
+              The bar above a code block names the file and the language. COPY
+              copies the code. The sun and moon button switches every code block
+              on the page between dark and light, and the site remembers the
+              choice.
             </p>
             <CodeBlock filename="example.py">
               <Code

@@ -8,24 +8,13 @@
    fireEvent-style dispatch, one describe block. */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mountPaletteEditor } from "../src/scripts/palette-editor";
-import { derivePalette, overrideBlock } from "@half-built/tooling/palette";
+import {
+  derivePalette,
+  overrideBlock,
+  RAMP_ORDER,
+} from "@half-built/tooling/palette";
 
 const KEY = "test-palette-key";
-
-const RAMP_KEYS = [
-  "--brand-1-300",
-  "--brand-1-500",
-  "--brand-1-vivid",
-  "--brand-1-600",
-  "--brand-1-700",
-  "--brand-2-300",
-  "--brand-2-500",
-  "--brand-2-700",
-  "--code-bg",
-  "--code-line",
-  "--code-fg",
-  "--code-token-comment",
-] as const;
 
 const AMBER_B1 = "#ffaa3c";
 const AMBER_B2 = "#3cc7dd";
@@ -85,7 +74,7 @@ function fireInput(el: HTMLInputElement, value: string): void {
 function computedProps(): Record<string, string> {
   const out: Record<string, string> = {};
 
-  for (const key of RAMP_KEYS) {
+  for (const key of RAMP_ORDER) {
     out[key] = document.documentElement.style.getPropertyValue(key).trim();
   }
 
@@ -173,7 +162,7 @@ describe("palette editor", () => {
 
     expect(stored).toEqual({ b1: "#2f9e44", b2: "#0ca678", ramp: derived });
 
-    for (const key of RAMP_KEYS) {
+    for (const key of RAMP_ORDER) {
       expect(stored?.ramp[key], key).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
@@ -210,7 +199,7 @@ describe("palette editor", () => {
 
     document.querySelector<HTMLButtonElement>("[data-palette-reset]")?.click();
 
-    for (const key of RAMP_KEYS) {
+    for (const key of RAMP_ORDER) {
       expect(document.documentElement.style.getPropertyValue(key)).toBe("");
     }
 
@@ -419,7 +408,7 @@ describe("palette editor", () => {
   it("a fresh mount with no storage renders the amber default but sets no override properties", () => {
     mountPaletteEditor(document, { storageKey: KEY });
 
-    for (const key of RAMP_KEYS) {
+    for (const key of RAMP_ORDER) {
       expect(document.documentElement.style.getPropertyValue(key)).toBe("");
     }
 

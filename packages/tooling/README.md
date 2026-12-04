@@ -344,10 +344,13 @@ const css = overrideBlock(derivePalette("#3cc74a", "#3a7bd5"));
 ```
 
 - `derivePalette(base1, base2)`: the full override for two accent
-  bases, a `PaletteOverride` of twelve properties: both brand ramps
-  (`--brand-1-300`, `-500`, `-vivid`, `-600`, `-700`; `--brand-2-300`,
-  `-500`, `-700`) plus the code island's chrome (`--code-bg`,
-  `--code-line`, `--code-fg`, `--code-token-comment`). Each stop is
+  bases, a `PaletteOverride` of fifteen properties: both brand ramps
+  (`--brand-1-300`, `-500`, `-vivid`, `-600`, `-700`, `-vivid-ink`,
+  `-800`; `--brand-2-300`, `-500`, `-700`) plus the code island's
+  chrome (`--code-bg`, `--code-line`, `--code-fg`,
+  `--code-token-comment`, `--code-light-comment`). The light code
+  block's kin step deeper on white: strings at least 1.0 of contrast
+  past the 700, function names at least 1.0 past the strings. Each stop is
   walked in OKLCH until it clears its WCAG gate against the ground it
   renders on. The light text stops (the 700s) must hold 4.5:1 on the
   paper and on the accent's strongest tint, `TINT_MAX` of the base
@@ -363,7 +366,7 @@ const css = overrideBlock(derivePalette("#3cc74a", "#3a7bd5"));
 - `contrastRatio(a, b)`: the WCAG 2.x ratio between two CSS colors,
   through culori's `wcagContrast`; throws on a string culori cannot
   parse.
-- `RAMP_ORDER`: the twelve keys in print order. `SHIPPED_B1`
+- `RAMP_ORDER`: the fifteen keys in print order. `SHIPPED_B1`
   (`#ffaa3c`) and `SHIPPED_B2` (`#3cc7dd`): the default bases.
 - The grounds the gates are measured against: `LIGHT_PAPER`
   (`#ffffff`), `DARK_GROUND` (`#111111`), and `CODE_GROUND`
