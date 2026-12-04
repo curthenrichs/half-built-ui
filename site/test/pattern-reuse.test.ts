@@ -49,7 +49,12 @@ describe("pattern reuse", () => {
       ),
     ).map(rel);
 
-    expect(wrapping).toEqual(["packages/css/src/patterns.css"]);
+    /* print.css wraps table cells anywhere so a wide table fits the
+       paper; it cannot wear the class on markup it does not own. */
+    expect(wrapping).toEqual([
+      "packages/css/src/patterns.css",
+      "packages/css/src/print.css",
+    ]);
   });
 
   it("only .list-plain and .summary-plain drop list markers", () => {

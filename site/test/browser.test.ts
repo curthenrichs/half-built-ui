@@ -7222,6 +7222,213 @@ describe.skipIf(!enabled)("browser suite", () => {
         ).toBe(state.theme);
       }, 30_000);
 
+      /* Print (owner rules 2026-12-03). The screen never changes: every
+         element's computed style is the same with the print rules there
+         and with print.css's whole layer removed. In print mode each
+         rule takes effect. */
+      const screenLook = (p: Page) =>
+        p.evaluate(() =>
+          [...document.querySelectorAll("body *")].map((el) => {
+            const s = getComputedStyle(el);
+            const after = getComputedStyle(el, "::after").content;
+
+            return [
+              el.tagName,
+              el.className,
+              s.display,
+              s.visibility,
+              s.color,
+              s.backgroundColor,
+              s.fontSize,
+              s.overflowX,
+              s.breakInside,
+              s.printColorAdjust,
+              after,
+            ].join("|");
+          }),
+        );
+
+      const dropPrintRules = (p: Page) =>
+        p.evaluate(() => {
+          let dropped = 0;
+
+          const walk = (list: CSSRuleList): void => {
+            for (let i = list.length - 1; i >= 0; i--) {
+              const rule = list[i];
+
+              if (
+                (rule instanceof CSSLayerBlockRule && rule.name === "print") ||
+                (rule instanceof CSSMediaRule &&
+                  /\bprint\b/.test(rule.media.mediaText))
+              ) {
+                const parent = rule.parentRule ?? rule.parentStyleSheet;
+                if (parent && "deleteRule" in parent) parent.deleteRule(i);
+                dropped += 1;
+              } else if ("cssRules" in rule) {
+                walk((rule as CSSGroupingRule).cssRules);
+              }
+            }
+          };
+
+          for (const sheet of document.styleSheets) walk(sheet.cssRules);
+          return dropped;
+        });
+
+      it("printing leaves the screen untouched, light and dark", async () => {
+        const p = await open();
+
+        for (const theme of ["light", "dark"] as const) {
+          await p.reload({ waitUntil: "networkidle0" });
+          await stopMotion(p);
+
+          await p.evaluate((t: string) => {
+            if (t === "dark") document.documentElement.dataset.theme = "dark";
+            else delete document.documentElement.dataset.theme;
+          }, theme);
+
+          const withPrint = await screenLook(p);
+
+          expect(await dropPrintRules(p), "print rules found").toBeGreaterThan(
+            0,
+          );
+
+          const withoutPrint = await screenLook(p);
+
+          expect(withoutPrint.length).toBe(withPrint.length);
+
+          const changed = withPrint.filter((row, i) => row !== withoutPrint[i]);
+          expect(changed, `${theme} theme`).toEqual([]);
+        }
+      }, 60_000);
+
+      it("in print the page is light, its controls and navigation hidden, its code light", async () => {
+        const p = await open();
+
+        await p.evaluate(() => {
+          document.documentElement.dataset.theme = "dark";
+        });
+
+        await p.emulateMediaType("print");
+
+        const got = await p.evaluate(() => {
+          const shown = (sel: string) =>
+            [...document.querySelectorAll(sel)].some(
+              (el) => getComputedStyle(el).display !== "none",
+            );
+
+          const body = getComputedStyle(document.body);
+          const pre = document.querySelector("pre.astro-code");
+
+          return {
+            ink: body.color,
+            ground: getComputedStyle(document.documentElement)
+              .getPropertyValue("--surface")
+              .trim(),
+            hidden: [
+              "a.scroll-top",
+              ".consent-banner",
+              ".theme-toggle",
+              ".menu-toggle",
+              ".code-island-tools",
+              ".site-knob",
+              ".toc-panel",
+              ".toc-inline-nav",
+              ".footer-sitemap",
+            ].filter(shown),
+            copyright: shown(".site-info"),
+            code: pre ? getComputedStyle(pre).backgroundColor : "",
+          };
+        });
+
+        await p.emulateMediaType(undefined);
+
+        expect(got).toEqual({
+          ink: "rgb(64, 64, 64)",
+          ground: "#ffffff",
+          hidden: [],
+          copyright: true,
+          code: "rgb(255, 255, 255)",
+        });
+      }, 30_000);
+
+      it("in print tables fit, a marked one prints smaller, boxes stay whole and marks keep their color", async () => {
+        const p = await open();
+        await p.emulateMediaType("print");
+
+        const got = await p.evaluate(() => {
+          const wide = document.querySelector(".print-compact");
+          const table = wide?.querySelector("table");
+
+          const plain = document.querySelector(
+            ".table-scroll:not(.print-compact) table",
+          );
+
+          return {
+            overflow: wide ? getComputedStyle(wide).overflowX : "",
+            wideSize: table ? getComputedStyle(table).fontSize : "",
+            fits:
+              !!table && !!wide && table.scrollWidth <= wide.clientWidth + 1,
+            plainSize: plain ? getComputedStyle(plain).fontSize : "",
+            whole: [
+              "pre.astro-code",
+              "figure",
+              "blockquote",
+              ".rule-box",
+              ".author-box",
+            ].map((sel) => {
+              const el = document.querySelector(sel);
+              return el ? getComputedStyle(el).breakInside : "missing";
+            }),
+            marks: [".chip", ".draft-stamp", ".meter-fill"].map((sel) => {
+              const el = document.querySelector(sel);
+              return el ? getComputedStyle(el).printColorAdjust : "missing";
+            }),
+          };
+        });
+
+        await p.emulateMediaType(undefined);
+
+        expect(got).toEqual({
+          overflow: "visible",
+          wideSize: "9.33333px",
+          fits: true,
+          plainSize: "12px",
+          whole: Array(5).fill("avoid"),
+          marks: Array(3).fill("exact"),
+        });
+      }, 30_000);
+
+      it("in print a link to another site shows its address, other links none", async () => {
+        const p = await open();
+        await p.emulateMediaType("print");
+
+        const after = (sel: string) =>
+          p.$eval(sel, (a) => getComputedStyle(a, "::after").content);
+
+        const external = await p.$eval("main a[data-print-href]", (a) => ({
+          content: getComputedStyle(a, "::after").content,
+          address: a.getAttribute("data-print-href") ?? "",
+        }));
+
+        const same = await after('main a[href^="/"]:not([href^="//"])');
+        const page = await after('main a[href^="#"]');
+
+        await p.emulateMediaType(undefined);
+
+        expect(external.address).toMatch(/^[a-z0-9.-]+\.[a-z]+(\/|$)/);
+
+        /* Chrome reports the attr() call or the text it resolves to. */
+        expect(
+          [external.address, "data-print-href"].some((s) =>
+            external.content.includes(s),
+          ),
+          external.content,
+        ).toBe(true);
+
+        expect(same).toBe("none");
+        expect(page).toBe("none");
+      }, 30_000);
+
       it("the Icons grid draws every registry glyph and follows the theme", async () => {
         const p = await open();
 

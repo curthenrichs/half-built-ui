@@ -222,6 +222,7 @@ const { title = SITE_NAME } = Astro.props;
       import { mountRangeFill } from "@half-built/astro/scripts/range-fill.ts";
       import { mountYouTubeEmbeds } from "@half-built/astro/scripts/youtube-embed.ts";
       import { mountCodeIslands } from "@half-built/astro/scripts/code-island.ts";
+      import { mountPrintLinks } from "@half-built/astro/scripts/print-links.ts";
       import { mountLightbox } from "@half-built/astro/scripts/lightbox.ts";
       import { mountPopouts } from "@half-built/astro/scripts/popout.ts";
       import { mountPlateFrames } from "@half-built/astro/scripts/plate-frame.ts";
@@ -237,6 +238,7 @@ const { title = SITE_NAME } = Astro.props;
       mountRangeFill(document);
       mountYouTubeEmbeds(document);
       mountCodeIslands(document, { codeTheme: { storageKey: "my-code-theme" } });
+      mountPrintLinks(document);
       mountLightbox(document);
       mountPopouts(document);
       mountPlateFrames(document);
@@ -1314,6 +1316,7 @@ returns nothing, and `mountPlateFrames` takes no options.
 | `mountLinkTips` | `scripts/link-tip.ts` | `selector` (`'a[href^="http"], a[data-tooltip]'`), `edge` (`12`, px from the viewport edges) | One measured tooltip for matching links, showing `data-tooltip` or else the href. Containers steer it with `data-tip-place="below"` and `data-tip-align="end"`. On a touch device it attaches nothing. A document-wide singleton. |
 | `mountPlateFrames` | `scripts/plate-frame.ts` | none | See [Plate frame](#plate-frame). |
 | `mountPopouts` | `scripts/popout.ts` | `selector` (`".popout-trigger"`), `edge` (`30`, px from the viewport edges for the anchored note), `closeLabel` (`"Close"`) | Opens `Popout` notes. A document-wide singleton. See [Popout](#popout). |
+| `mountPrintLinks` | `scripts/print-links.ts` | `selector` (`'a[href^="http"]'`), `skipWithin` (`".site-header, .site-footer"`) | For print only: gives a link to another site `data-print-href`, its address trimmed to the domain and path, which `print.css` in `@half-built/css` prints after the link; marks same-site links, links whose text already is their address, and links inside `skipWithin` `data-print-skip`, which print none. Changes nothing on screen. |
 | `mountRangeFill` | `scripts/range-fill.ts` | `selector` (`"input.field-range"`) | Keeps `--range-fill` at the slider value's share of `min..max`, for engines with no native fill. |
 | `mountScrollTop` | `scripts/scroll-top.ts` | `buttonId` (`"scroll-to-top"`), `watchId` (`"masthead"`) | Shows `Shell`'s scroll-to-top button once the watched element leaves the viewport. |
 | `mountSiteHeader` | `scripts/site-header.ts` | `dateId` (`"header-date"`), `menuButton` (`".menu-toggle"`), `menuId` (`"primary-menu"`), `searchButton` (`".navigation-search-icon"`), `searchWrap` (`".navigation-search-wrap"`), `searchField` (`".search-field"`), `formatDate` (`formatHeaderDate`) | Mounted by `SiteHeader`. Refreshes the date box, toggles the phone menu, and drives the search flyout. |
@@ -1619,6 +1622,9 @@ The island modules also export their pure helpers and types:
   `CODE_THEME`, the code toggle's `ModeSpec`.
 - `scripts/core/mode-toggle.ts`: `readMode`, `currentMode`, `applyMode`,
   `safeStorage`, and the `ModeSpec` and `ModeToggleOptions` types.
+- `scripts/print-links.ts`: `printAddress(url)` (the domain without
+  `www.` and the path without its trailing slash) and the
+  `PrintLinksOptions` type.
 - `scripts/subscribe.ts`: `EMAIL` (the address pattern), `MSG` (the
   default status lines and `failedAt`), `formMessages(form)` (a form's
   own `data-messages` lines), `failedMessage(form, messages)` (the

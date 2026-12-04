@@ -164,6 +164,7 @@ const {
   <Fragment slot="scripts">
     <script>
       import { mountCodeIslands } from "@half-built/astro/scripts/code-island.ts";
+      import { mountPrintLinks } from "@half-built/astro/scripts/print-links.ts";
       import { mountLightbox } from "@half-built/astro/scripts/lightbox.ts";
       import { mountPopouts } from "@half-built/astro/scripts/popout.ts";
       import { mountPlateFrames } from "@half-built/astro/scripts/plate-frame.ts";
@@ -197,6 +198,7 @@ const {
       mountConsentSettings(document);
       mountRangeFill(document);
       mountYouTubeEmbeds(document);
+      mountPrintLinks(document);
       mountCodeIslands(document, {
         codeTheme: { storageKey: CODE_THEME_STORAGE_KEY },
       });

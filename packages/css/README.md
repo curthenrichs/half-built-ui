@@ -12,6 +12,7 @@ design system.
   Toc panel height, the second accent, keyboard focus, native
   controls, themes, tokens and the type scale, stacking, prose width
 - [Bottom-docked controls](#bottom-docked-controls)
+- [Print](#print): how a page prints, and the two classes for it
 - [Theming](#theming): the palette override
 - [Version notes](#version-notes)
 - [Provenance](#provenance)
@@ -135,7 +136,7 @@ stays a literal in that component on purpose.
 
 `layers.css` declares the cascade once: `@layer tokens, base, patterns,
 components, components.plate, components.lightbox, components.player,
-site;`. Later layers win, and a consumer's unlayered styles (an Astro
+print, site;`. Later layers win, and a consumer's unlayered styles (an Astro
 component's own scoped `<style>` block, for instance) always win over
 every layer, since unlayered rules outrank all layered ones. `site` is
 the extension point: a consumer's own layer, declared last, for local
@@ -147,6 +148,7 @@ overrides.
 | base | `global.css`, importing `base/reset.css`, `base/shell.css`, `base/link-tip.css`, `base/scroll-top.css` | Element defaults, a11y utilities, the page shell, and the two chrome pieces that pair CSS with a script |
 | patterns | `patterns.css` | The visual grammar (below) |
 | components | `prose.css`, `code.css`, `popout.css`, `toc.css`, plus each modal island's own sublayer | Layout and behavior unique to one component or content domain |
+| print | `print.css`, imported by `global.css` | How a page prints, all inside `@media print` (see [Print](#print)) |
 
 The plate-modal family sits in three sublayers of `components`:
 `components.plate, components.lightbox, components.player`, in that
@@ -727,6 +729,48 @@ above it: `a.scroll-top` adds it to its offset and `html` uses it as
 `scroll-padding-bottom`, and a consumer's own bottom-docked control
 does the same, `bottom: calc(<its offset> + var(--consent-h, 0px))`.
 
+## Print
+
+`print.css` holds every print rule, inside `@media print`, so nothing
+about the screen changes. Its `print` layer sits after the package's
+components and before a consumer's `site` layer: it outranks the
+package's screen styles, and a consumer can still override it. The
+rules that hide things carry `!important`, since Astro's scoped
+component styles are unlayered and would otherwise win.
+
+When a page prints:
+
+- It is always light: the dark theme applies on screen only.
+- Controls are hidden: the scroll-to-top button, the consent banner,
+  the header's theme toggle, menu button and search, and the code bar's
+  COPY and theme toggle. So is navigation: the `Toc` in either form and
+  the footer's link groups. The footer keeps its copyright line.
+- Code prints in the light code block.
+- A wide table drops its scroll box, fits the page, wraps its cells
+  (even ones the screen keeps on one line) and steps down to 9pt.
+- Small boxes (code blocks, figures, quotes, tables' rows, `.rule-box`,
+  the author box, `MediaText`, plate frames and gallery tiles) move to
+  the next page whole rather than split.
+- Chips, the draft stamp and meter fills keep their color with
+  background graphics off (`print-color-adjust: exact`).
+- A link to another site prints its address after its text. Mount
+  `scripts/print-links` from `@half-built/astro` and the address is
+  trimmed to the domain and path, and links whose text already is their
+  address print none; without it, the full `href` prints. Same-site
+  links print none.
+
+Two classes are for a consumer's own markup:
+
+- `.print-hidden`: anything that should not print, such as a floating
+  control of your own or a sidebar you do not want on paper. A sidebar
+  prints by default.
+- `.print-compact`: on a table, or the `.table-scroll` box around it,
+  for one too wide to read at 9pt; it prints at 7pt.
+
+Print keeps the phone layout: paper is about 720px wide, under the
+phone breakpoint, and one column suits it. Headings at a page's end
+and single lines at a page's top or bottom are left to the browser.
+
 ## Theming
 
 A palette override is fifteen custom properties: the two brand
@@ -847,6 +891,11 @@ is in the repository's git log.
   block keeps its amber defaults under it. `.code-copy`'s look moved to
   `.code-tool`, and `ThemeToggle`'s glyph spans are now
   `.mode-toggle-moon` and `.mode-toggle-sun`.
+- 0.24.0: print styles (`print.css`, a new `print` layer in
+  `layers.css` between the package's components and `site`). The dark
+  theme's roles now apply on screen only. Mark your own floating
+  controls `.print-hidden`, and mount `print-links` from
+  `@half-built/astro` for trimmed link addresses.
 
 ## Provenance
 

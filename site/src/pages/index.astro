@@ -810,6 +810,8 @@ const npmPackages = [
             <p>
               Every table in the system uses this boxed style. Wide tables
               scroll inside their own box, so the page never scrolls sideways.
+              In print a table fits the page and wraps. The wide one below
+              carries <code>print-compact</code>, so it prints in smaller type.
             </p>
             {/* Scroll boxes are named sections, so tab stops with a
               landmark name: a region that scrolls sideways and a
@@ -844,7 +846,7 @@ const npmPackages = [
               </table>
             </section>
             <section
-              class="table-scroll"
+              class="table-scroll print-compact"
               tabindex="0"
               aria-label="Wide sample table"
             >

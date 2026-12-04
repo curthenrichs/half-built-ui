@@ -67,7 +67,8 @@
           "scrollbar-gutter": ["/^.+$/"],
           "scrollbar-width": ["/^.+$/"],
           "forced-color-adjust": ["/^.+$/"],
-          "mask": ["/^.+$/"]
+          "mask": ["/^.+$/"],
+          "print-color-adjust": ["/^.+$/"]
         },
         "ignoreFunctions": ["color-mix"],
         "ignoreUnits": ["dvh", "svh", "lvh"]
