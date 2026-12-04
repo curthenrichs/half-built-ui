@@ -41,12 +41,13 @@ local working files, gitignored and never committed.
   (activate per clone: `git config core.hooksPath .githooks`; escape:
   `ALLOW_MAIN_PUSH=1`).
 - Releases: merge to main, bump the fixed version across all three
-  packages, tag `vX.Y.Z`, push the tag. `release.yml` calls `ci.yml`
-  (the full gates, browser suite included), verifies the tag equals
-  the version and the commit is on main, then publishes via npm
-  trusted publishing (OIDC, no tokens, provenance automatic); a rerun
-  skips versions already on npm from the same commit. No changesets,
-  no version bots, no Dependabot; consumers bump their exact pins by
+  packages, tag `vX.Y.Z`, push the tag. Wait for CI on main to pass
+  before tagging: `release.yml` does not rerun it. It verifies the tag
+  equals the version, the commit is on main, and CI passed there for
+  that commit (`scripts/ci-passed.mjs`), then publishes via npm trusted
+  publishing (OIDC, no tokens, provenance automatic); a rerun skips
+  versions already on npm from the same commit. No changesets, no
+  version bots, no Dependabot; consumers bump their exact pins by
   hand.
 - Consumers never patch `node_modules`: a defect found downstream is
   fixed here, released as a patch, and the consumer bumps its pin.
@@ -56,8 +57,8 @@ local working files, gitignored and never committed.
   check` on the site) on branch pushes (no `pull_request` trigger),
   plus the browser suites in current Chromium, Firefox, and WebKit and
   the floor job (`site/floor`, the demo in Chromium 99, Firefox 98, and
-  WebKit 15.4); a tag push fires only `release.yml`, which calls CI
-  itself, so a release waits on all of them.
+  WebKit 15.4); a tag push fires only `release.yml`, which requires
+  main's CI run for that commit, so a release waits on all of them.
 
 ## House style
 

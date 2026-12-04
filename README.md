@@ -49,10 +49,12 @@ if only one package changed.
 
 The first publish is run by hand, because it sets up npm's trusted
 publishing for this repository. Every release after that happens by
-pushing the tag. The `release` workflow runs the full CI, browser
-suite included, then checks that the tag equals every package's
-version and that the tagged commit is on `main`, and only then
-publishes over OIDC, with no npm token stored anywhere. CI also
+pushing the tag. The `release` workflow checks that the tag equals every package's
+version, that the tagged commit is on `main`, and that CI passed on
+`main` for that commit, and only then publishes over OIDC, with no npm
+token stored anywhere. It does not run CI again, so push the tag once
+CI on `main` is green; a release that came too early stops, and its
+verify job can be rerun when CI finishes. CI also
 packs the three tarballs and installs them in a clean consumer holding
 only what they declare; `bash scripts/pack-smoke.sh` runs the same
 check locally. Only
@@ -64,8 +66,8 @@ before tagging. It also covers the three `@half-built` pins in
 `site/package.json` and the lockfile, refreshed with `npm install`
 after editing, since a test pins the site to the package version.
 
-A tag that fails verify (wrong version, or not on main) or fails the
-pack smoke is deleted locally and on the remote before the fix is
+A tag that fails verify (wrong version, not on main, or CI failed for
+its commit) is deleted locally and on the remote before the fix is
 pushed. Otherwise the fix's branch CI compares against the
 still-present tag. Once the fix lands, the tag is pushed again. Once
 any package of a version is on npm, never move that version's tag: fix

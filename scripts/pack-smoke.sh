@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs the three packages and proves they install and run for a
 # consumer holding only what they declare: no workspace, no repo
-# node_modules. The release runs it before publishing; run it from the
+# node_modules. CI runs it on every push; run it from the
 # repo root before a tag to find out early. npm installs required peers
 # on its own; optional peers the smoke exercises are added at their
 # declared ranges.

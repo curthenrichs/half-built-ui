@@ -242,8 +242,8 @@ function branchBody(run: string, ifLineMarker: string): string {
 describe("ci workflow", () => {
   const ci = workflow("ci.yml");
 
-  it("runs on branch pushes and when called, never on pull_request", () => {
-    expect(Object.keys(ci.on).sort()).toEqual(["push", "workflow_call"]);
+  it("runs on branch pushes alone, never on pull_request", () => {
+    expect(ci.on).toEqual({ push: { branches: ["**"] } });
   });
 
   it("grants the token read-only contents and nothing else", () => {
@@ -271,7 +271,7 @@ describe("ci workflow", () => {
 
 describe("release workflow", () => {
   const release = workflow("release.yml");
-  const { ci, verify, publish } = release.jobs;
+  const { verify, publish } = release.jobs;
 
   it("runs on v* tags and never cancels a release in progress", () => {
     expect(release.on).toEqual({ push: { tags: ["v*"] } });
@@ -300,10 +300,10 @@ describe("release workflow", () => {
     }
   });
 
-  it("chains ci, then verify, then publish", () => {
-    expect(ci.uses).toBe("./.github/workflows/ci.yml");
-    expect(ci.permissions).toEqual({ contents: "read" });
-    expect(verify.needs).toBe("ci");
+  it("chains verify, then publish, and reruns none of CI", () => {
+    expect(Object.keys(release.jobs)).toEqual(["verify", "publish"]);
+    expect(verify.permissions).toEqual({ contents: "read", actions: "read" });
+    expect(verify.needs).toBeUndefined();
     expect(publish.needs).toBe("verify");
     expect(verify["timeout-minutes"]).toBe(5);
     expect(publish["timeout-minutes"]).toBe(10);
@@ -329,6 +329,16 @@ describe("release workflow", () => {
     expect(branchBody(run, "--is-ancestor")).toContain("exit 1");
   });
 
+  it("requires CI's passing run on main for the checked-out commit", () => {
+    const step = verify.steps?.at(-1);
+
+    expect(step?.run).toBe(
+      'node scripts/ci-passed.mjs "$(git rev-parse HEAD)"',
+    );
+
+    expect(step?.env).toEqual({ GITHUB_TOKEN: "${{ github.token }}" });
+  });
+
   it("publishes with pinned npm, no install scripts, resuming past published versions", () => {
     const run = runText(publish);
     expect(run).toContain("npm install -g npm@11");
@@ -346,7 +356,7 @@ describe("release workflow", () => {
     for (const line of publishes) expect(line).toContain("--ignore-scripts");
   });
 
-  it("smoke-tests the packed tarballs in CI, which every release calls", () => {
+  it("smoke-tests the packed tarballs in CI, which every release requires", () => {
     /* Record indexing types every key as present; a missing job is
        undefined at runtime, which is what the first assertion checks. */
     const jobs: Partial<Record<string, Job>> = workflow("ci.yml").jobs;
