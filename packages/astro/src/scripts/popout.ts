@@ -328,7 +328,9 @@ export const mountPopouts: Island<PopoutOptions> = (
   /* Anchored only: the box sits last in <body>, so native Tab order
      would carry focus to the footer or out of the page. Shift+Tab off
      the first stop goes back to the trigger; Tab off the last stop
-     goes to whatever follows the trigger. */
+     goes to whatever follows the trigger. Tab between stops is moved
+     here too: Safari's own Tab passes over links, so it would leave the
+     box, and close it, with the note's links never reached. */
   const onSurfaceKey = (ev: KeyboardEvent): void => {
     if (ev.key !== "Tab" || !current || mode !== "anchored") return;
     const stops = [...surface.querySelectorAll<HTMLElement>(FOCUSABLE)];
@@ -365,6 +367,20 @@ export const mountPopouts: Island<PopoutOptions> = (
       }
 
       trigger.focus();
+      return;
+    }
+
+    if (ev.shiftKey) return;
+
+    const at = active instanceof HTMLElement ? stops.indexOf(active) : -1;
+
+    for (const stop of stops.slice(at + 1)) {
+      stop.focus();
+
+      if (doc.activeElement === stop) {
+        ev.preventDefault();
+        return;
+      }
     }
   };
 
