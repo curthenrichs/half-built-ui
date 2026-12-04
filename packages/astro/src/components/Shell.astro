@@ -28,7 +28,10 @@ const {
   codeThemeStorageKey,
 } = Astro.props;
 
-const consentKey = consentStorageKey;
+/* define:vars names, null where the consumer left a stamp out. */
+const themeKey = themeStorageKey;
+const consentKey = consentStorageKey ?? null;
+const codeThemeKey = codeThemeStorageKey ?? null;
 ---
 
 <!doctype html>
@@ -36,80 +39,70 @@ const consentKey = consentStorageKey;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    {/* Theme stamp, inline and first so the dark ground paints on the
-        first frame: a stored choice wins (scripts/theme-toggle.ts writes
-        it), otherwise the system preference. Light is the absence of the
-        attribute. Kept tiny and dependency-free on purpose.
-        The storage key rides define:vars from the required themeStorageKey
-        prop, so the shell bakes in no brand of its own; the
-        caller (the consumer's layout) supplies its own key. */}
-    <script is:inline define:vars={{ themeKey: themeStorageKey }}>
+    {/* The pre-paint stamps, one inline script first in the head so
+        the first frame is already right. Kept tiny, dependency-free and
+        ES5, because an inline head script cannot import; the stamp tests
+        run this text against the islands' own readers. It reads storage
+        only and never writes. The keys ride define:vars from the
+        consumer's props, so the shell bakes in no brand of its own; a
+        null key skips that stamp.
+        - Theme: a stored choice wins (scripts/theme-toggle.ts writes it),
+          otherwise the system preference. Light is the attribute's
+          absence.
+        - Consent (consentStorageKey): repeats readConsent and
+          effectiveConsent from scripts/consent.ts, so YouTube spots
+          render in the right state with no flash.
+        - Code theme (codeThemeStorageKey): a stored light choice for code
+          boxes, so they never flash dark. Dark is the attribute's
+          absence. */}
+    <script
+      is:inline
+      define:vars={{ themeKey, consentKey, consentVersion, codeThemeKey }}
+    >
       (function () {
-        var t = null;
-        try {
-          t = localStorage.getItem(themeKey);
-        } catch (e) {
-          /* no storage */
+        var root = document.documentElement;
+        function read(key) {
+          try {
+            return localStorage.getItem(key);
+          } catch (e) {
+            return null;
+          }
         }
+
+        var t = read(themeKey);
         if (
           t === "dark" ||
           (t === null && matchMedia("(prefers-color-scheme: dark)").matches)
         ) {
-          document.documentElement.dataset.theme = "dark";
+          root.dataset.theme = "dark";
+        }
+
+        if (consentKey) {
+          var state = "essential";
+          var rec = null;
+          try {
+            rec = JSON.parse(read(consentKey));
+          } catch (e) {
+            rec = null;
+          }
+          var gpc = navigator.globalPrivacyControl === true;
+          if (
+            rec &&
+            (rec.choice === "all" || rec.choice === "essential") &&
+            rec.version === consentVersion &&
+            typeof rec.date === "string" &&
+            (!gpc || rec.gpc === true)
+          ) {
+            state = rec.choice;
+          }
+          root.dataset.consentState = state;
+        }
+
+        if (codeThemeKey && read(codeThemeKey) === "light") {
+          root.dataset.codeTheme = "light";
         }
       })();
     </script>
-    {/* Consent stamp, the same shape as the theme stamp: before paint,
-        so YouTube spots render in the right state with no flash. It
-        repeats readConsent and effectiveConsent from scripts/consent.ts
-        in ES5, because an inline head script cannot import; the consent
-        stamp test runs this text against effectiveConsent to keep the
-        two in step. It reads storage only and never writes. */}
-    {consentStorageKey && <script
-      is:inline
-      define:vars={{ consentKey, consentVersion }}
-    >
-      (function () {
-        var state = "essential";
-        var rec = null;
-        try {
-          rec = JSON.parse(localStorage.getItem(consentKey));
-        } catch (e) {
-          rec = null;
-        }
-        var gpc = navigator.globalPrivacyControl === true;
-        if (
-          rec &&
-          (rec.choice === "all" || rec.choice === "essential") &&
-          rec.version === consentVersion &&
-          typeof rec.date === "string" &&
-          (!gpc || rec.gpc === true)
-        ) {
-          state = rec.choice;
-        }
-        document.documentElement.dataset.consentState = state;
-      })();
-    </script>}
-    {/* Code theme stamp, the same shape: a stored light choice for code
-        boxes goes on before paint, so they never flash dark. Dark is the
-        attribute's absence. The code theme stamp test runs this text
-        against the toggle's own reader. */}
-    {codeThemeStorageKey && <script
-      is:inline
-      define:vars={{ codeThemeKey: codeThemeStorageKey }}
-    >
-      (function () {
-        var c = null;
-        try {
-          c = localStorage.getItem(codeThemeKey);
-        } catch (e) {
-          /* no storage */
-        }
-        if (c === "light") {
-          document.documentElement.dataset.codeTheme = "light";
-        }
-      })();
-    </script>}
     <slot name="head" />
   </head>
   <body>

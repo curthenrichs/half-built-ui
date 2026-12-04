@@ -1,6 +1,6 @@
 {
   "name": "@half-built/css",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "description": "Design tokens, base, patterns, and prose CSS for the half-built design system.",
   "license": "MIT",
   "repository": {
