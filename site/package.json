@@ -8,7 +8,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "test:browser": "vitest run --config vitest.browser.config.ts test/browser.test.ts test/html.test.ts test/engines.test.ts test/demo-coverage.test.ts test/a11y-tree.test.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts test/browser.test.ts test/html.test.ts test/engines.test.ts test/demo-coverage.test.ts test/a11y-tree.test.ts test/component-props-build.test.ts",
     "test:sr": "playwright test --config sr/playwright.config.ts",
     "test:sr:diag": "playwright test --config sr/diag.config.ts",
     "sr:fixtures": "node sr/fixtures/server.ts",
@@ -21,6 +21,7 @@
     "astro": "^5.18.2"
   },
   "devDependencies": {
+    "@astrojs/compiler": "^2.13.1",
     "@csstools/postcss-global-data": "^4.0.0",
     "@guidepup/guidepup": "0.40.0",
     "@guidepup/playwright": "0.21.0",

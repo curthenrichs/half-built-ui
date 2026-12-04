@@ -6865,14 +6865,14 @@ describe.skipIf(!enabled)("browser suite", () => {
 
         expect(w.role).toBe("list");
         expect(w.marker).toBe("none");
-        expect(w.chips).toHaveLength(2);
+        expect(w.chips).toHaveLength(3);
 
         for (const c of w.chips) {
           expect(c.display).not.toBe("none");
           expect(c.width).toBe(28);
         }
 
-        expect(w.numbers).toEqual(["walkthrough-step 1", "walkthrough-step 1"]);
+        expect(w.numbers).toEqual(Array(3).fill("walkthrough-step 1"));
       });
 
       /* Safari with VoiceOver stops announcing a list as one once its

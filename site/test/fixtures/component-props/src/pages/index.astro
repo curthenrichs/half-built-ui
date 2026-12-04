@@ -1,0 +1,280 @@
+---
+/* Every component prop the demo leaves unset, set here once. A string
+   prop carries its own marker ("zz ..."), so component-props.test.ts can
+   look for each in the built page. Not a page of the site: the test
+   builds it on its own. */
+import AuthorBox from "@half-built/astro/components/AuthorBox.astro";
+import CategoryCard from "@half-built/astro/components/CategoryCard.astro";
+import ConsentBanner from "@half-built/astro/components/ConsentBanner.astro";
+import ConsentSettings from "@half-built/astro/components/ConsentSettings.astro";
+import CornerBadges from "@half-built/astro/components/CornerBadges.astro";
+import Field from "@half-built/astro/components/Field.astro";
+import Footer from "@half-built/astro/components/Footer.astro";
+import Icon from "@half-built/astro/components/Icon.astro";
+import LightboxLink from "@half-built/astro/components/LightboxLink.astro";
+import LinkListWidget from "@half-built/astro/components/LinkListWidget.astro";
+import Meter from "@half-built/astro/components/Meter.astro";
+import Pagination from "@half-built/astro/components/Pagination.astro";
+import PlateFrame from "@half-built/astro/components/PlateFrame.astro";
+import Popout from "@half-built/astro/components/Popout.astro";
+import PostCard from "@half-built/astro/components/PostCard.astro";
+import PostNavigation from "@half-built/astro/components/PostNavigation.astro";
+import SiteHeader from "@half-built/astro/components/Masthead.astro";
+import Shell from "@half-built/astro/components/Shell.astro";
+import SmartImage from "@half-built/astro/components/SmartImage.astro";
+import StatLedger from "@half-built/astro/components/StatLedger.astro";
+import Subscribe from "@half-built/astro/components/Subscribe.astro";
+import ThemeToggle from "@half-built/astro/components/ThemeToggle.astro";
+import Toc from "@half-built/astro/components/Toc.astro";
+import TwoColumn from "@half-built/astro/components/TwoColumn.astro";
+import Widget from "@half-built/astro/components/Widget.astro";
+import BlogImage from "@half-built/astro/components/content/BlogImage.astro";
+import Button from "@half-built/astro/components/content/Button.astro";
+import Callout from "@half-built/astro/components/content/Callout.astro";
+import CodeBlock from "@half-built/astro/components/content/CodeBlock.astro";
+import EditorNote from "@half-built/astro/components/content/EditorNote.astro";
+import Gallery from "@half-built/astro/components/content/Gallery.astro";
+import GalleryImage from "@half-built/astro/components/content/GalleryImage.astro";
+import Group from "@half-built/astro/components/content/Group.astro";
+import MediaText from "@half-built/astro/components/content/MediaText.astro";
+import Palette from "@half-built/astro/components/content/Palette.astro";
+import PostLink from "@half-built/astro/components/content/PostLink.astro";
+import Quote from "@half-built/astro/components/content/Quote.astro";
+import Spacer from "@half-built/astro/components/content/Spacer.astro";
+import Step from "@half-built/astro/components/content/Step.astro";
+import Walkthrough from "@half-built/astro/components/content/Walkthrough.astro";
+import WhenPublished from "@half-built/astro/components/content/WhenPublished.astro";
+import YouTubeEmbed from "@half-built/astro/components/content/YouTubeEmbed.astro";
+import { GENAI_BADGE } from "@half-built/astro/scripts/core/badges.ts";
+import wide from "../../../../../src/assets/placeholder-wide.svg";
+
+const posts = [
+  {
+    data: {
+      slug: "draft",
+      date: new Date("2026-01-01T00:00:00Z"),
+      draft: true,
+    },
+  },
+];
+---
+
+<Shell
+  lang="fr"
+  skipLabel="zz Shell skipLabel"
+  scrollTopLabel="zz Shell scrollTopLabel"
+  themeStorageKey="zz-theme"
+  consentStorageKey="zz-consent"
+  consentVersion={7}
+>
+  <Fragment slot="head"><title>Component props</title></Fragment>
+  <SiteHeader
+    slot="header"
+    siteName="Sample"
+    tagline="Sample"
+    nav={[]}
+    socials={[]}
+    dateStr="1, Jan 2026"
+    isHome
+    searchParam="zz-search-param"
+    searchLabels={{
+      prompt: "zz SiteHeader prompt",
+      placeholder: "zz SiteHeader placeholder",
+      submit: "zz SiteHeader submit",
+    }}
+  />
+
+  <TwoColumn class="zz-class-TwoColumn" mainTag="main">
+    <AuthorBox name="Sam" url="#" bio="Bio" label="zz AuthorBox label" />
+    <CategoryCard
+      name="Sample"
+      href="#"
+      image={wide}
+      class="zz-class-CategoryCard"
+    />
+    <CornerBadges badges={[GENAI_BADGE]} class="zz-class-CornerBadges" />
+    <Icon name="play" class="zz-class-Icon" />
+    <LightboxLink
+      href="/zz-LightboxLink-href.webp"
+      original="/zz-LightboxLink-original.png"
+      w={321}
+      h={123}
+      class="zz-class-LightboxLink"
+    >
+      <img src={wide.src} alt="" />
+    </LightboxLink>
+    <LinkListWidget title="Sample" items={[]} class="zz-class-LinkListWidget" />
+    <Meter value={1} max={2} label="Sample" class="zz-class-Meter" />
+    <Pagination
+      current={2}
+      total={3}
+      class="zz-class-Pagination"
+      labels={{
+        heading: "zz Pagination heading",
+        prev: "zz Pagination prev",
+        next: "zz Pagination next",
+      }}
+    />
+    <PlateFrame
+      label="zz PlateFrame label"
+      enlargeLabel="zz PlateFrame enlargeLabel"
+      class="zz-class-PlateFrame"
+      cornerClass="zz-class-PlateFrame-corner"
+    >
+      <img src={wide.src} alt="" />
+    </PlateFrame>
+    <Popout label="Sample" trigger="zz Popout trigger" class="zz-class-Popout"
+      >Note</Popout
+    >
+    <PostCard
+      href="#"
+      title="Sample"
+      excerpt="Sample"
+      author="Sam"
+      dateStr="1, Jan 2026"
+      minutes={3}
+      hero={wide}
+      categories={[]}
+      class="zz-class-PostCard"
+      minReadLabel="zz PostCard minReadLabel"
+    />
+    <PostNavigation
+      prev={{ href: "#", title: "Older" }}
+      next={{ href: "#", title: "Newer" }}
+      class="zz-class-PostNavigation"
+      labels={{
+        heading: "zz PostNavigation heading",
+        next: "zz PostNavigation next",
+        prev: "zz PostNavigation prev",
+        nav: "zz PostNavigation nav",
+      }}
+    />
+    <SmartImage
+      src={wide}
+      alt="zz SmartImage alt"
+      class="zz-class-SmartImage"
+      loading="eager"
+      fetchpriority="high"
+    />
+    <SmartImage src={wide} alt="zz SmartImage lazy" loading="lazy" />
+    <StatLedger items={[]} class="zz-class-StatLedger" />
+    <Subscribe
+      variant="sidebar"
+      action="https://example.com/subscribe"
+      class="zz-class-Subscribe"
+      placeholder="zz Subscribe placeholder"
+      buttonLabel="zz Subscribe buttonLabel"
+    />
+    <Subscribe variant="post" action="https://example.com/subscribe" />
+    <ThemeToggle placement="band" label="zz ThemeToggle label" />
+    <Toc items={[{ id: "a", text: "A", children: [] }]} label="zz Toc label" />
+    <Widget title="Sample" class="zz-class-Widget">Body</Widget>
+
+    <Field
+      label="A"
+      name="a"
+      type="text"
+      id="zz-Field-id"
+      class="zz-class-Field"
+    />
+    <Field label="B" name="b" type="search" />
+    <Field label="C" name="c" type="url" />
+    <Field label="D" name="d" type="tel" />
+    <Field label="E" name="e" type="password" />
+
+    <BlogImage src={wide} alt="" frameless class="zz-class-BlogImage" />
+    <Button size="md" type="submit">zz Button</Button>
+    <Button type="button">Plain</Button>
+    <Callout class="zz-class-Callout">Body</Callout>
+    <CodeBlock class="zz-class-CodeBlock"
+      ><pre><code>a</code></pre></CodeBlock
+    >
+    <EditorNote shown class="zz-class-EditorNote">Body</EditorNote>
+    <Gallery class="zz-class-Gallery">
+      <GalleryImage
+        src={wide}
+        badges={[GENAI_BADGE]}
+        class="zz-class-GalleryImage"
+      />
+    </Gallery>
+    <Group class="zz-class-Group">Body</Group>
+    <MediaText
+      src={wide}
+      mediaSide="left"
+      badges={[GENAI_BADGE]}
+      class="zz-class-MediaText"
+      >Body</MediaText
+    >
+    <Palette entries={[]} class="zz-class-Palette" />
+    <p id="draft-link">
+      <PostLink slug="draft" posts={posts} showDrafts class="zz-class-PostLink"
+        >zz PostLink</PostLink
+      >
+    </p>
+    <WhenPublished slug="draft" posts={posts} showDrafts
+      ><p>zz WhenPublished</p></WhenPublished
+    >
+    <Quote class="zz-class-Quote">Body</Quote>
+    <Spacer class="zz-class-Spacer" />
+    <Walkthrough class="zz-class-Walkthrough">
+      <Step
+        images={[
+          { src: wide, alt: "zz Step one" },
+          { src: wide, alt: "zz Step two" },
+        ]}
+        class="zz-class-Step"
+        >Body</Step
+      >
+    </Walkthrough>
+    <YouTubeEmbed
+      id="j5a0jTc9S10"
+      title="Sample"
+      house={wide}
+      houseLead="zz YouTubeEmbed houseLead"
+      changeLead="zz YouTubeEmbed changeLead"
+      consentLabel="zz YouTubeEmbed consentLabel"
+      changeTail="zz YouTubeEmbed changeTail"
+      watchLabel="zz YouTubeEmbed watchLabel"
+      enlargeLabel="zz YouTubeEmbed enlargeLabel"
+      class="zz-class-YouTubeEmbed"
+    />
+    <ConsentSettings
+      storageKey="zz-consent"
+      version={7}
+      legend="zz ConsentSettings legend"
+      onLabel="zz ConsentSettings onLabel"
+      offLabel="zz ConsentSettings offLabel"
+      saveLabel="zz ConsentSettings saveLabel"
+      savedLine="zz ConsentSettings savedLine"
+      gpcLine="zz ConsentSettings gpcLine"
+      noScriptLine="zz ConsentSettings noScriptLine"
+    />
+  </TwoColumn>
+
+  <Footer
+    slot="footer"
+    legalHolder="Sample"
+    sitemap={[]}
+    ecosystem={[]}
+    ecosystemSelf="ui"
+    ecosystemTitle="zz Footer ecosystemTitle"
+  />
+  <ConsentBanner
+    slot="footer"
+    storageKey="zz-consent"
+    version={7}
+    cookiesHref="/zz-ConsentBanner-cookiesHref/"
+    title="zz ConsentBanner title"
+    body="zz ConsentBanner body"
+    linkLabel="zz ConsentBanner linkLabel"
+    essentialLabel="zz ConsentBanner essentialLabel"
+    allLabel="zz ConsentBanner allLabel"
+    essentialDone="zz ConsentBanner essentialDone"
+    allDone="zz ConsentBanner allDone"
+    changeLead="zz ConsentBanner changeLead"
+    changeLabel="zz ConsentBanner changeLabel"
+    changeTail="zz ConsentBanner changeTail"
+    hideLabel="zz ConsentBanner hideLabel"
+    skipLabel="zz ConsentBanner skipLabel"
+  />
+</Shell>

@@ -1733,6 +1733,12 @@ const npmPackages = [
                 This fallback stands in while the draft is unpublished.
               </p>
             </WhenPublished>
+            <WhenPublished slug="sample-draft" posts={samplePosts} showDrafts>
+              <p>
+                This passage renders while its post is a draft, because
+                <code>showDrafts</code> is set.
+              </p>
+            </WhenPublished>
           </div>
 
           <div class="prose">
@@ -1791,6 +1797,19 @@ const npmPackages = [
                 alt="Placeholder step photo, two"
                 >Second step. The step number is on a chip in the corner of the
                 image.</Step
+              >
+              <Step
+                images={[
+                  {
+                    src: placeholderSquare,
+                    alt: "Placeholder step photo, three",
+                  },
+                  {
+                    src: placeholderSquare,
+                    alt: "Placeholder step photo, four",
+                  },
+                ]}
+                >Third step. The images prop sets a row of photos.</Step
               >
             </Walkthrough>
           </div>
@@ -2024,6 +2043,12 @@ const npmPackages = [
             <BlogImage
               src={placeholderWide}
               alt="Wide placeholder image"
+              caption="A frameless figure, without the border."
+              frameless
+            />
+            <BlogImage
+              src={placeholderWide}
+              alt="Wide placeholder image"
               caption="A caption longer than one line. In the lightbox it makes the dialog scroll a little, and the image stays centered in its plate whether or not a scrollbar takes up width."
             />
             <figure class="demo-img-loading-figure">
@@ -2093,7 +2118,8 @@ const npmPackages = [
               banner and a link to the video on YouTube. After that it shows the
               video's thumbnail, and the player loads when its play button is
               pressed. The aspect prop sets the box's shape before anything
-              loads. Several spots go in a Gallery.
+              loads. The house prop replaces the stand-in image, as on the first
+              video in the Gallery below.
             </p>
           </div>
           <div id="youtube-embed-demo" class="prose">
@@ -2136,7 +2162,8 @@ const npmPackages = [
               <GalleryImage
                 src={placeholderSquare}
                 alt="Placeholder geometric figure, three"
-                caption="Image three"
+                caption="Image three, with a badge"
+                badges={[GENAI_BADGE]}
               />
             </Gallery>
             <Gallery
@@ -2146,6 +2173,7 @@ const npmPackages = [
               <YouTubeEmbed
                 id="j5a0jTc9S10"
                 title="Sample video, one"
+                house={placeholderWide}
                 cookiesHref="/cookies/"
               />
               <YouTubeEmbed
@@ -2167,7 +2195,11 @@ const npmPackages = [
               MediaText puts an image beside text. The image goes on the left or
               the right.
             </p>
-            <MediaText src={placeholderWide} alt="Wide placeholder image">
+            <MediaText
+              src={placeholderWide}
+              alt="Wide placeholder image"
+              badges={[GENAI_BADGE]}
+            >
               <p>
                 This is the caption slot. It holds a short paragraph rather than
                 a single line. On a phone the image stacks above the prose,
