@@ -12,6 +12,7 @@
    copy. */
 import { existsSync } from "node:fs";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "puppeteer-core";
 
 const CHROME_CANDIDATES = [
@@ -124,14 +125,24 @@ export async function startPreview(
     );
   }
 
-  /* stderr inherited so a failed spawn (missing dist, bad flag) is
-     loud instead of a silent 30 s timeout. detached on POSIX so the
-     shell wrapper gets its own process group we can kill whole. */
-  const server = spawn("npx", ["astro", "preview", "--port", String(port)], {
-    shell: true,
-    stdio: ["ignore", "ignore", "inherit"],
-    detached: process.platform !== "win32",
-  });
+  /* Started through the guard, which stops the server when this process
+     dies without stopping it (an interrupted run). stdin is the pipe the
+     guard watches; stderr is inherited so a failed spawn (missing dist,
+     bad flag) is loud instead of a silent 30 s timeout. detached: on
+     POSIX the guard leads a process group we can kill whole; on Windows
+     a child that is not detached dies with its parent, before it could
+     stop the server. */
+  const guard = fileURLToPath(new URL("./preview-guard.mjs", import.meta.url));
+
+  const server = spawn(
+    process.execPath,
+    [guard, "npx", "astro", "preview", "--port", String(port)],
+    {
+      stdio: ["pipe", "ignore", "inherit"],
+      detached: true,
+      windowsHide: true,
+    },
+  );
 
   try {
     await waitForServer(port, readyPath, server);
@@ -146,7 +157,7 @@ export async function startPreview(
   return server;
 }
 
-/* shell: true wraps the server in a shell; kill the whole tree. Safe
+/* The server runs under the guard and a shell; kill the whole tree. Safe
    to call when the spawn itself failed, so no orphan keeps the port. */
 export function stopPreview(server: ChildProcess | undefined): void {
   if (server?.pid == null) return;

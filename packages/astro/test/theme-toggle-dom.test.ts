@@ -106,6 +106,75 @@ describe("theme toggle", () => {
     expect(btn.getAttribute("aria-label")).toBe("Switch to dark mode");
   });
 
+  /* Another tab flipped it, or this page came back from the
+     back/forward cache after a later page did. */
+  describe("a theme chosen on another page", () => {
+    const storageEvent = (key: string | null) =>
+      new StorageEvent("storage", { key });
+
+    const restored = (persisted: boolean) =>
+      Object.assign(new Event("pageshow"), { persisted });
+
+    const label = () =>
+      document.querySelector(".theme-toggle")?.getAttribute("aria-label");
+
+    function mounted(key: string | undefined = KEY) {
+      const storage = fakeStorage();
+
+      const handle = mountThemeToggle(document, { storage, storageKey: key });
+      storage.setItem(KEY, "dark");
+      return { storage, handle };
+    }
+
+    it.each([
+      ["a storage event", () => storageEvent(KEY)],
+      ["a restored page", () => restored(true)],
+    ])("is taken up on %s, button included", (_, event) => {
+      const { storage, handle } = mounted();
+      window.dispatchEvent(event());
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(label()).toBe("Switch to light mode");
+
+      storage.setItem(KEY, "light");
+      window.dispatchEvent(event());
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+      expect(label()).toBe("Switch to dark mode");
+      handle.destroy();
+    });
+
+    it.each([
+      ["another key's event", () => storageEvent("other")],
+      ["an ordinary page load", () => restored(false)],
+    ])("is left alone on %s", (_, event) => {
+      const { handle } = mounted();
+      window.dispatchEvent(event());
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+      handle.destroy();
+    });
+
+    it("keeps the page's theme when the stored choice is gone", () => {
+      const { storage, handle } = mounted();
+      window.dispatchEvent(storageEvent(KEY));
+      storage.clear();
+      window.dispatchEvent(storageEvent(null));
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      handle.destroy();
+    });
+
+    it("is not followed without a storage key, or after destroy", () => {
+      const { handle } = mounted("");
+      window.dispatchEvent(storageEvent(KEY));
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+      handle.destroy();
+
+      const second = mounted();
+      second.handle.destroy();
+      window.dispatchEvent(storageEvent(KEY));
+      window.dispatchEvent(restored(true));
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    });
+  });
+
   it("carries an action label and no aria-pressed, in both themes", () => {
     mountThemeToggle(document, { storage: fakeStorage(), storageKey: KEY });
     const btn = document.querySelector<HTMLButtonElement>(".theme-toggle");

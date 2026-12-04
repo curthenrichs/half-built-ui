@@ -12,6 +12,7 @@ design system.
   Toc panel height, the second accent, keyboard focus, native
   controls, themes, tokens and the type scale, stacking, prose width
 - [Bottom-docked controls](#bottom-docked-controls)
+- [Print](#print): how a page prints, and the two classes for it
 - [Theming](#theming): the palette override
 - [Version notes](#version-notes)
 - [Provenance](#provenance)
@@ -135,7 +136,7 @@ stays a literal in that component on purpose.
 
 `layers.css` declares the cascade once: `@layer tokens, base, patterns,
 components, components.plate, components.lightbox, components.player,
-site;`. Later layers win, and a consumer's unlayered styles (an Astro
+print, site;`. Later layers win, and a consumer's unlayered styles (an Astro
 component's own scoped `<style>` block, for instance) always win over
 every layer, since unlayered rules outrank all layered ones. `site` is
 the extension point: a consumer's own layer, declared last, for local
@@ -147,6 +148,7 @@ overrides.
 | base | `global.css`, importing `base/reset.css`, `base/shell.css`, `base/link-tip.css`, `base/scroll-top.css` | Element defaults, a11y utilities, the page shell, and the two chrome pieces that pair CSS with a script |
 | patterns | `patterns.css` | The visual grammar (below) |
 | components | `prose.css`, `code.css`, `popout.css`, `toc.css`, plus each modal island's own sublayer | Layout and behavior unique to one component or content domain |
+| print | `print.css`, imported by `global.css` | How a page prints, all inside `@media print` (see [Print](#print)) |
 
 The plate-modal family sits in three sublayers of `components`:
 `components.plate, components.lightbox, components.player`, in that
@@ -221,6 +223,12 @@ in scoped styles.
   Safari with VoiceOver stops announcing a list that has no markers,
   except inside a `<nav>`. Inside `.prose` the prose list rules leave it
   alone.
+- `.mode-toggle`: the sun and moon box that flips a two-mode choice
+  (`ThemeToggle` for the site theme, the code bar's toggle for the code
+  box). Its `.mode-toggle-moon` and `.mode-toggle-sun` spans keep their
+  `currentColor` stroke and take a fill, the moon in the second accent
+  and the sun's disc in the first. Which glyph shows is each toggle's
+  own rule: it shows its current mode.
 - `.wrap-anywhere`: a long unbroken word (a handle, a URL, a big
   number) breaks at the box's edge instead of widening it, with the
   fallback the oldest supported WebKit needs (`AuthorBox`, `PostCard`'s
@@ -422,7 +430,7 @@ Do not add one or alias it to `.screen-reader-text`; use
 
 `base/reset.css` also sets the element defaults: `box-sizing:
 border-box` everywhere, smooth scrolling, the body in `--font-body` at
-1rem on `--surface`, a 360px minimum page width (below it the page
+1rem on `--surface`, long words that break rather than overflow, a 320px minimum page width (below it the page
 scrolls sideways as one piece rather than clipping), links in `--ink`,
 thin scrollbars on boxes that scroll inside the page (`--ink-muted` on
 `--band`, code blocks in their own colors; the page's scrollbar and a
@@ -460,12 +468,27 @@ reduced-motion rule that turns off all animation and transition.
   `--stroke` outline on every content image by default.
 
 `code.css` styles Shiki output and the code island inside the same
-wrapper: `.prose pre.astro-code` is the dark code block, `.prose
-:not(pre) > code` inline code, and `.code-island-bar` and `.code-copy`
-the label bar and copy button that `scripts/code-island` adds above
-each block. The block's colors are the `--code-*` roles; the
-`@half-built/astro/shiki/code-vars` transformer rewrites Shiki's baked
-hex to those roles, so a palette override reaches highlighted code.
+wrapper: `.prose pre.astro-code` is the code block, `.prose
+:not(pre) > code` inline code, and `.code-island-bar` the label bar
+that `scripts/code-island` adds above each block. The bar's buttons,
+COPY and the sun and moon toggle, share `.code-tool` (a 1px box in the
+bar's ink) inside `.code-island-tools`. The block's colors are the
+`--code-*` roles; the `@half-built/astro/shiki/code-vars` transformer
+rewrites Shiki's baked hex to those roles, so a palette override
+reaches highlighted code.
+
+The code block is dark by default and light by the reader's choice,
+independent of the site theme. While `data-code-theme="light"` is on
+`<html>`, `code.css` points every `--code-*` role and the bar's ink at
+the light set, `--code-light-*`, defined the same in both themes: a
+white ground, the dark block's ground as its text and its text as its
+line, keywords in `--brand-1-700`, strings in `--brand-1-vivid-ink`,
+function names in `--brand-1-800`, and comments in
+`--code-light-comment`. Keywords, strings and function names step
+deeper on white, at least 1.0 of contrast apart. `Shell`'s
+`codeThemeStorageKey` stamps a stored choice before paint, and the code
+bar's toggle (`mountCodeIslands`, `codeTheme`) flips every block at
+once. Highlighted code follows only through the code-vars transformer.
 
 ### Toc panel height
 
@@ -706,10 +729,52 @@ above it: `a.scroll-top` adds it to its offset and `html` uses it as
 `scroll-padding-bottom`, and a consumer's own bottom-docked control
 does the same, `bottom: calc(<its offset> + var(--consent-h, 0px))`.
 
+## Print
+
+`print.css` holds every print rule, inside `@media print`, so nothing
+about the screen changes. Its `print` layer sits after the package's
+components and before a consumer's `site` layer: it outranks the
+package's screen styles, and a consumer can still override it. The
+rules that hide things carry `!important`, since Astro's scoped
+component styles are unlayered and would otherwise win.
+
+When a page prints:
+
+- It is always light: the dark theme applies on screen only.
+- Controls are hidden: the scroll-to-top button, the consent banner,
+  the header's theme toggle, menu button and search, and the code bar's
+  COPY and theme toggle. So is navigation: the `Toc` in either form and
+  the footer's link groups. The footer keeps its copyright line.
+- Code prints in the light code block.
+- A wide table drops its scroll box, fits the page, wraps its cells
+  (even ones the screen keeps on one line) and steps down to 9pt.
+- Small boxes (code blocks, figures, quotes, tables' rows, `.rule-box`,
+  the author box, `MediaText`, plate frames and gallery tiles) move to
+  the next page whole rather than split.
+- Chips, the draft stamp and meter fills keep their color with
+  background graphics off (`print-color-adjust: exact`).
+- A link to another site prints its address after its text. Mount
+  `scripts/print-links` from `@half-built/astro` and the address is
+  trimmed to the domain and path, and links whose text already is their
+  address print none; without it, the full `href` prints. Same-site
+  links print none.
+
+Two classes are for a consumer's own markup:
+
+- `.print-hidden`: anything that should not print, such as a floating
+  control of your own or a sidebar you do not want on paper. A sidebar
+  prints by default.
+- `.print-compact`: on a table, or the `.table-scroll` box around it,
+  for one too wide to read at 9pt; it prints at 7pt.
+
+Print keeps the phone layout: paper is about 720px wide, under the
+phone breakpoint, and one column suits it. Headings at a page's end
+and single lines at a page's top or bottom are left to the browser.
+
 ## Theming
 
-A palette override is twelve custom properties: the two brand
-families and the code block's chrome. Set them on `:root` in your
+A palette override is fifteen custom properties: the two brand
+families and the code block's chrome, dark and light. Set them on `:root` in your
 `site` layer and every role that reads them follows, in both themes.
 
 | Variable | Default | What reads it |
@@ -718,7 +783,9 @@ families and the code block's chrome. Set them on `:root` in your
 | `--brand-1-500` | `#ffaa3c` | Base: `--accent-1` lines and fills, dark-theme accent text, code keywords, the subscribe panel. |
 | `--brand-1-vivid` | `#e07c14` | Code strings (`--code-token-string`). |
 | `--brand-1-600` | `#d1820f` | Light-theme `--track-x` (a chart line). |
-| `--brand-1-700` | `#995a00` | Light-theme `--accent-1-ink` (accent text on paper and its tints) and `--focus-ring`. |
+| `--brand-1-700` | `#995a00` | Light-theme `--accent-1-ink` (accent text on paper and its tints) and `--focus-ring`; the light code block's keywords and bar ink. |
+| `--brand-1-vivid-ink` | `#904c00` | The light code block's strings. |
+| `--brand-1-800` | `#6c4a00` | The light code block's function names. |
 | `--brand-2-300` | `#8ee6f2` | Dark-theme `--accent-2-ink` and `--track-y`. |
 | `--brand-2-500` | `#3cc7dd` | Base: `--accent-2` lines and fills, `::selection`, the dark-theme focus ring. |
 | `--brand-2-700` | `#067687` | Light-theme `--accent-2-ink` and `--track-y`. |
@@ -726,8 +793,9 @@ families and the code block's chrome. Set them on `:root` in your
 | `--code-line` | `#3b2e1e` | The code block's rules (the island bar's divider). |
 | `--code-fg` | `#e8d9c3` | Plain code text. |
 | `--code-token-comment` | `#8e7e67` | Code comments. |
+| `--code-light-comment` | `#81715a` | The light code block's comments. |
 
-The first eight are primitives; the last four are roles, set directly
+The first ten are primitives; the last five are roles, set directly
 because the code block's chrome follows accent 1's hue under an
 override (its neutrals are low-chroma ambers by default). The code
 token roles reach highlighted code only through the
@@ -745,6 +813,8 @@ editor output for the bases `#3cc74a` and `#3a7bd5`:
   --brand-1-vivid: #009f26;
   --brand-1-600: #07ab2b;
   --brand-1-700: #00811d;
+  --brand-1-vivid-ink: #007219;
+  --brand-1-800: #006615;
   --brand-2-300: #3c7dd7;
   --brand-2-500: #3a7bd5;
   --brand-2-700: #296ac3;
@@ -752,6 +822,7 @@ editor output for the bases `#3cc74a` and `#3a7bd5`:
   --code-line: #263526;
   --code-fg: #cee2ce;
   --code-token-comment: #738772;
+  --code-light-comment: #677b66;
 }
 ```
 
@@ -773,6 +844,10 @@ WCAG gate against the ground it renders on:
   `--code-bg`.
 - `--code-bg` and `--code-line` are the default code chrome moved to
   accent 1's hue, lightness and chroma held.
+- The light code block's kin are text on white: `--brand-1-vivid-ink`
+  (strings) at least 1.0 past the 700 and 6:1, `--brand-1-800`
+  (function names) at least 1.0 past the strings and 7:1, and
+  `--code-light-comment` 4.5:1.
 
 The shipped defaults clear all of these. They are targets the
 derivation satisfies, not a floor the system enforces on your behalf:
@@ -791,7 +866,7 @@ same gate on the dark ground.
 
 The reference site at `ui.half-built-robots.com` generates the block
 for you: give its palette editor two base colors and it prints the
-twelve lines in the shape above. A build can run the same derivation
+fifteen lines in the shape above. A build can run the same derivation
 itself through `@half-built/tooling/palette` (`derivePalette` and
 `overrideBlock`; see that package's README).
 
@@ -810,6 +885,17 @@ is in the repository's git log.
 - 0.19.0: the tooling preset limits `z-index` to `auto` or a
   `var(--z-*)` token (see Stacking). A breaking lint change, not
   autofixable.
+- 0.24.0: the code block gains a light mode and the code bar a sun and
+  moon toggle; the palette override grows to fifteen lines (the light
+  code kin). An older twelve-line override still works; the light code
+  block keeps its amber defaults under it. `.code-copy`'s look moved to
+  `.code-tool`, and `ThemeToggle`'s glyph spans are now
+  `.mode-toggle-moon` and `.mode-toggle-sun`.
+- 0.24.0: print styles (`print.css`, a new `print` layer in
+  `layers.css` between the package's components and `site`). The dark
+  theme's roles now apply on screen only. Mark your own floating
+  controls `.print-hidden`, and mount `print-links` from
+  `@half-built/astro` for trimmed link addresses.
 
 ## Provenance
 

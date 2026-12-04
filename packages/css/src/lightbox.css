@@ -255,8 +255,10 @@
       max-width: none;
     }
 
+    /* Wraps when the reader's text is too large for one line. */
     .lb-foot {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       gap: 14px;
       border-top: var(--hairline-width) solid var(--hairline);

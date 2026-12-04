@@ -11,6 +11,11 @@ interface Props {
      consent runs. consentVersion matches the banner's version prop. */
   consentStorageKey?: string;
   consentVersion?: number;
+  /* Optional: the key the code bar's sun and moon toggle stores under
+     (mountCodeIslands' codeTheme.storageKey). Set it and a stored light
+     choice is stamped before paint; leave it out and code boxes start
+     dark on every page. */
+  codeThemeStorageKey?: string;
 }
 
 const {
@@ -20,6 +25,7 @@ const {
   themeStorageKey,
   consentStorageKey,
   consentVersion = 1,
+  codeThemeStorageKey,
 } = Astro.props;
 
 const consentKey = consentStorageKey;
@@ -82,6 +88,26 @@ const consentKey = consentStorageKey;
           state = rec.choice;
         }
         document.documentElement.dataset.consentState = state;
+      })();
+    </script>}
+    {/* Code theme stamp, the same shape: a stored light choice for code
+        boxes goes on before paint, so they never flash dark. Dark is the
+        attribute's absence. The code theme stamp test runs this text
+        against the toggle's own reader. */}
+    {codeThemeStorageKey && <script
+      is:inline
+      define:vars={{ codeThemeKey: codeThemeStorageKey }}
+    >
+      (function () {
+        var c = null;
+        try {
+          c = localStorage.getItem(codeThemeKey);
+        } catch (e) {
+          /* no storage */
+        }
+        if (c === "light") {
+          document.documentElement.dataset.codeTheme = "light";
+        }
       })();
     </script>}
     <slot name="head" />

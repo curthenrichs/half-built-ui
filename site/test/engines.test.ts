@@ -3,7 +3,8 @@
    engines, so this catches engine differences, not age: the stylelint
    preset's browser-floor lint is what holds the floor. A second block
    holds the page's image requests open to check the image loading
-   state each engine paints, page and lightbox. Gated behind
+   state each engine paints, page and lightbox, and a third drives the
+   overlays and controls in each. Gated behind
    BROWSER_TESTS=1 like browser.test.ts, and run through the site
    workspace's test:browser script for the same reason (startPreview
    spawns astro preview in the working directory). It needs no Chrome
@@ -13,6 +14,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { THEME_STORAGE_KEY } from "../src/lib/theme-key";
+import { CONSENT_STORAGE_KEY } from "../src/lib/consent-key";
 import { chromium, firefox, webkit } from "playwright";
 import type {
   Browser,
@@ -56,6 +59,18 @@ const ECOSYSTEM_FIXTURE = readFileSync(
   "utf-8",
 );
 
+/* The footer's ecosystem island fetches a live endpoint; the fixture
+   keeps the run offline and deterministic. */
+const routeEcosystem = (page: Page | BrowserContext): Promise<unknown> =>
+  page.route("**/ecosystem.json", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: ECOSYSTEM_FIXTURE,
+    }),
+  );
+
 describe.skipIf(!enabled)("engine smoke", () => {
   let server: ChildProcess | undefined;
 
@@ -97,16 +112,7 @@ describe.skipIf(!enabled)("engine smoke", () => {
             if (msg.type() === "error") errors.push(msg.text());
           });
 
-          /* The footer's ecosystem island fetches a live endpoint; the
-           fixture keeps the run offline and deterministic. */
-          await page.route("**/ecosystem.json", (route) =>
-            route.fulfill({
-              status: 200,
-              contentType: "application/json",
-              headers: { "access-control-allow-origin": "*" },
-              body: ECOSYSTEM_FIXTURE,
-            }),
-          );
+          await routeEcosystem(page);
 
           await page.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle" });
 
@@ -153,14 +159,7 @@ describe.skipIf(!enabled)("engine smoke", () => {
       try {
         const page = await context.newPage();
 
-        await page.route("**/ecosystem.json", (route) =>
-          route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            headers: { "access-control-allow-origin": "*" },
-            body: ECOSYSTEM_FIXTURE,
-          }),
-        );
+        await routeEcosystem(page);
 
         await page.goto(`${ORIGIN}/`, { waitUntil: "networkidle" });
 
@@ -328,14 +327,7 @@ describe.skipIf(!enabled)("engine smoke", () => {
 
       const page = await context.newPage();
 
-      await page.route("**/ecosystem.json", (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          headers: { "access-control-allow-origin": "*" },
-          body: ECOSYSTEM_FIXTURE,
-        }),
-      );
+      await routeEcosystem(page);
 
       const release = await holdImages(page);
       await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded" });
@@ -483,4 +475,597 @@ describe.skipIf(!enabled)("engine smoke", () => {
       }
     }, 30_000);
   });
+
+  /* browser.test.ts holds these flows in detail in Chrome; here each
+     one runs once in every engine, for what engines do differently:
+     focus, dialogs, resize, storage and smooth scrolling. */
+  describe.each(ENGINES)("%s interactions", (name, engine) => {
+    let browser: Browser | undefined;
+
+    beforeAll(async () => {
+      browser = await engine.launch();
+    }, 60_000);
+
+    afterAll(async () => {
+      await browser?.close();
+    });
+
+    interface Open {
+      path?: string;
+      width?: number;
+      height?: number;
+      /* Leaves the consent question unanswered, so its banner shows. */
+      unanswered?: boolean;
+      reducedMotion?: "reduce" | "no-preference";
+    }
+
+    async function drive(
+      o: Open,
+      act: (page: Page) => Promise<void>,
+    ): Promise<void> {
+      if (!browser) throw new Error(`no ${name} (beforeAll failed)`);
+
+      const context = await browser.newContext({
+        viewport: { width: o.width ?? 1440, height: o.height ?? 900 },
+        colorScheme: "light",
+        reducedMotion: o.reducedMotion ?? "reduce",
+      });
+
+      try {
+        const page = await context.newPage();
+        const errors: string[] = [];
+
+        page.on("pageerror", (err) => errors.push(err.message));
+        await routeEcosystem(page);
+
+        if (!o.unanswered) {
+          await page.addInitScript((key: string) => {
+            if (localStorage.getItem(key) !== null) return;
+
+            localStorage.setItem(
+              key,
+              JSON.stringify({ choice: "essential", version: 1, date: "x" }),
+            );
+          }, CONSENT_STORAGE_KEY);
+        }
+
+        await page.goto(`${ORIGIN}${o.path ?? "/"}`, {
+          waitUntil: "networkidle",
+        });
+
+        await act(page);
+        expect(errors).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    }
+
+    const focused = (page: Page, sel: string): Promise<boolean> =>
+      page.evaluate(
+        (s: string) => document.activeElement === document.querySelector(s),
+        sel,
+      );
+
+    const focusIn = (page: Page, sel: string): Promise<boolean> =>
+      page.evaluate(
+        (s: string) =>
+          document.querySelector(s)?.contains(document.activeElement) ?? false,
+        sel,
+      );
+
+    /* Tabs to sel. Safari's Tab passes over links unless a setting says
+       otherwise, so a link WebKit does not reach is focused directly. */
+    async function tabTo(page: Page, sel: string, most: number): Promise<void> {
+      for (let i = 0; i < most; i++) {
+        await page.keyboard.press("Tab");
+        if (await focused(page, sel)) return;
+      }
+
+      if (name === "webkit" && sel.endsWith("a")) {
+        await page.locator(sel).first().focus();
+      }
+
+      expect(await focused(page, sel), `Tab reaches ${sel}`).toBe(true);
+    }
+
+    /* Opens from the keyboard, stays in the dialog through a round of
+       Tabs, and closes on Escape back onto the opener. */
+    async function keyboardModal(page: Page, opener: string): Promise<void> {
+      const el = page.locator(opener).first();
+
+      await el.scrollIntoViewIfNeeded();
+      await el.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("dialog[open]");
+      expect(await focusIn(page, "dialog[open]")).toBe(true);
+
+      const strays: string[] = [];
+
+      for (let i = 0; i < 12; i++) {
+        await page.keyboard.press("Tab");
+
+        const stray = await page.evaluate(() => {
+          const a = document.activeElement;
+
+          /* The body, or the html element in Firefox, is the browser's
+             own controls between two rounds. */
+          if (!a || a === document.body || a === document.documentElement) {
+            return "";
+          }
+
+          if (document.querySelector("dialog[open]")?.contains(a)) return "";
+          return a.outerHTML.slice(0, 80);
+        });
+
+        if (stray) strays.push(stray);
+      }
+
+      expect(strays, "Tab left the modal").toEqual([]);
+
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("dialog[open]", { state: "detached" });
+      await expect.poll(() => focused(page, opener)).toBe(true);
+    }
+
+    it(`${name}: the lightbox holds focus and Escape hands it back`, async () => {
+      await drive({}, (page) =>
+        keyboardModal(page, "a.lightbox-link[data-lb-original]"),
+      );
+    }, 30_000);
+
+    it(`${name}: the plate frame's modal holds focus and Escape puts the sample back`, async () => {
+      await drive({}, async (page) => {
+        const sample =
+          "#components .plate-frame [data-plate-frame-content] img";
+
+        expect(await page.locator(sample).count()).toBeGreaterThan(0);
+        await keyboardModal(page, "#components .plate-frame-corner");
+        expect(await page.locator(sample).count()).toBeGreaterThan(0);
+        expect(await page.locator(".plate-frame.is-popped").count()).toBe(0);
+      });
+    }, 30_000);
+
+    it(`${name}: a popout opens on its trigger, reaches its link, and Escape returns`, async () => {
+      await drive({}, async (page) => {
+        const trigger = page.locator("#demo-popout-2");
+
+        await trigger.evaluate((t) => {
+          t.scrollIntoView({ block: "center", behavior: "instant" });
+        });
+
+        await trigger.click();
+        const box = page.locator("dialog.popout[open]");
+        await box.waitFor();
+
+        const gap = async (): Promise<number> => {
+          const b = await box.boundingBox();
+          const t = await trigger.boundingBox();
+          if (!b || !t) throw new Error("no box");
+          return b.y - (t.y + t.height);
+        };
+
+        const first = await gap();
+        expect(first).toBeGreaterThan(0);
+
+        await page.evaluate(() => {
+          window.scrollBy({ top: 40, behavior: "instant" });
+        });
+
+        await expect
+          .poll(async () => Math.abs((await gap()) - first))
+          .toBeLessThanOrEqual(1);
+
+        await page.keyboard.press("Escape");
+        await expect.poll(() => box.count()).toBe(0);
+        await expect.poll(() => focused(page, "#demo-popout-2")).toBe(true);
+
+        await page.locator("#demo-popout-1").focus();
+        await page.keyboard.press("Enter");
+        await box.waitFor();
+
+        /* The popout moves Tab through its own stops, so its link is
+           reached in WebKit too, with no help. */
+        const link = "dialog.popout .popout-body a";
+
+        for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+        expect(await focused(page, link), "Tab reaches the link").toBe(true);
+
+        /* Off the last stop the box closes and focus moves on past the
+           trigger, not to the top of the page. */
+        await page.keyboard.press("Tab");
+        await expect.poll(() => box.count()).toBe(0);
+
+        expect(
+          await page.evaluate(() => {
+            const t = document.getElementById("demo-popout-1");
+            const a = document.activeElement;
+
+            return (
+              !!t &&
+              !!a &&
+              !!(
+                t.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING
+              )
+            );
+          }),
+          "focus moves on past the trigger",
+        ).toBe(true);
+
+        await page.locator("#demo-popout-1").focus();
+        await page.keyboard.press("Enter");
+        await box.waitFor();
+        await page.keyboard.press("Tab");
+        await page.keyboard.press("Escape");
+        await expect.poll(() => box.count()).toBe(0);
+        await expect.poll(() => focused(page, "#demo-popout-1")).toBe(true);
+      });
+    }, 30_000);
+
+    it(`${name}: at phone width the popout is a sheet and its backdrop closes it`, async () => {
+      await drive({ width: WIDTH, height: 844 }, async (page) => {
+        await page.locator("#demo-popout-1").click();
+        const box = page.locator("dialog.popout[open]");
+        await box.waitFor();
+
+        expect(
+          await box.evaluate((s) => {
+            const r = s.getBoundingClientRect();
+
+            return {
+              modal: s.matches(":modal"),
+              bottomGap: Math.round(window.innerHeight - r.bottom),
+              /* The body's width: the locked page keeps a classic
+                 scrollbar's gutter, which the sheet stops at. */
+              fullWidth:
+                Math.round(r.width) ===
+                Math.round(document.body.getBoundingClientRect().width),
+              locked:
+                document.documentElement.classList.contains("popout-open"),
+            };
+          }),
+        ).toEqual({ modal: true, bottomGap: 0, fullWidth: true, locked: true });
+
+        await page.mouse.click(20, 20);
+        await expect.poll(() => box.count()).toBe(0);
+
+        expect(
+          await page.evaluate(() =>
+            document.documentElement.classList.contains("popout-open"),
+          ),
+        ).toBe(false);
+      });
+    }, 30_000);
+
+    it(`${name}: the mobile menu opens from the keyboard and Escape returns to its button`, async () => {
+      await drive({ width: WIDTH, height: 844 }, async (page) => {
+        await page.locator(".menu-toggle").focus();
+        await page.keyboard.press("Enter");
+
+        expect(
+          await page.locator(".menu-toggle").getAttribute("aria-expanded"),
+        ).toBe("true");
+
+        await page.locator("#primary-menu.open").waitFor();
+        await tabTo(page, "#primary-menu a", 1);
+        await page.keyboard.press("Escape");
+        expect(await page.locator("#primary-menu.open").count()).toBe(0);
+        expect(await focused(page, ".menu-toggle")).toBe(true);
+      });
+    }, 30_000);
+
+    it(`${name}: the search flyout opens into its field, closes on Escape, and submits`, async () => {
+      await drive({}, async (page) => {
+        const icon = ".navigation-search-icon";
+
+        await page.locator(icon).focus();
+        await page.keyboard.press("Enter");
+
+        await expect
+          .poll(() => focused(page, ".site-header .search-field"))
+          .toBe(true);
+
+        await page.keyboard.press("Escape");
+        expect(await focused(page, icon)).toBe(true);
+
+        await page.keyboard.press("Enter");
+
+        await expect
+          .poll(() => focused(page, ".site-header .search-field"))
+          .toBe(true);
+
+        await page.keyboard.type("keys");
+        await page.keyboard.press("Enter");
+        await page.waitForURL("**/search/?s=keys");
+      });
+    }, 30_000);
+
+    it(`${name}: a toc link lands on its section and marks it`, async () => {
+      await drive({}, async (page) => {
+        for (const id of ["components", "getting-started"]) {
+          await page
+            .locator(`[data-toc] a[href="#${id}"]:visible`)
+            .first()
+            .click();
+
+          await page.waitForURL(`**/#${id}`);
+
+          await page.waitForFunction(
+            (hash: string) =>
+              document
+                .querySelector('[data-toc] a[aria-current="true"]')
+                ?.getAttribute("href") === hash,
+            `#${id}`,
+          );
+
+          const top = await page
+            .locator(`[id="${id}"]`)
+            .evaluate((el) => el.getBoundingClientRect().top);
+
+          expect(top).toBeGreaterThanOrEqual(-1);
+          expect(top).toBeLessThanOrEqual(80);
+        }
+      });
+    }, 30_000);
+
+    it(`${name}: the theme toggle flips the page, stores it, and the next load keeps it`, async () => {
+      await drive({}, async (page) => {
+        const theme = () =>
+          page.evaluate(
+            () => document.documentElement.dataset.theme ?? "light",
+          );
+
+        const ground = () =>
+          page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+        expect(await theme()).toBe("light");
+        const before = await ground();
+
+        await page.locator(".site-knob > summary").click();
+        await page.locator(".site-knob .theme-toggle").click();
+        expect(await theme()).toBe("dark");
+        await expect.poll(ground).not.toBe(before);
+
+        expect(
+          await page.evaluate(
+            (k: string) => localStorage.getItem(k),
+            THEME_STORAGE_KEY,
+          ),
+        ).toBe("dark");
+
+        await page.reload({ waitUntil: "networkidle" });
+        expect(await theme()).toBe("dark");
+      });
+    }, 30_000);
+
+    it(`${name}: the palette knob opens from the keyboard and Escape closes it onto itself`, async () => {
+      await drive({}, async (page) => {
+        const knob = ".site-knob > summary";
+
+        await page.locator(knob).focus();
+        await page.keyboard.press("Enter");
+        await page.locator(".site-knob[open]").waitFor();
+        await page.keyboard.press("Tab");
+        expect(await focusIn(page, ".site-toolbar-body")).toBe(true);
+        await page.keyboard.press("Escape");
+
+        await expect
+          .poll(() => page.locator(".site-knob[open]").count())
+          .toBe(0);
+
+        expect(await focused(page, knob)).toBe(true);
+      });
+    }, 30_000);
+
+    /* Motion on: the banner's exit is an animation the script waits for. */
+    it(`${name}: the consent banner answers from the keyboard and stays answered`, async () => {
+      await drive(
+        { unanswered: true, reducedMotion: "no-preference" },
+        async (page) => {
+          const banner = page.locator("[data-consent-banner]");
+
+          await expect.poll(() => banner.isVisible()).toBe(true);
+          const skip = 'a[href="#consent-banner"]';
+
+          if (name === "webkit") await page.locator(skip).focus();
+          else await tabTo(page, skip, 1);
+
+          await page.keyboard.press("Enter");
+
+          await expect.poll(() => focused(page, "#consent-banner")).toBe(true);
+
+          await tabTo(page, 'button[data-consent="essential"]', 2);
+
+          await page.keyboard.press("Enter");
+          await page.keyboard.press("Escape");
+          await expect.poll(() => banner.isVisible()).toBe(false);
+          expect(await focused(page, "#primary-content")).toBe(true);
+
+          expect(
+            await page.evaluate(
+              (k: string) =>
+                (
+                  JSON.parse(localStorage.getItem(k) ?? "{}") as {
+                    choice?: string;
+                  }
+                ).choice,
+              CONSENT_STORAGE_KEY,
+            ),
+          ).toBe("essential");
+
+          await page.reload({ waitUntil: "networkidle" });
+          expect(await banner.isVisible()).toBe(false);
+        },
+      );
+    }, 30_000);
+
+    it(`${name}: the cookie settings save a new choice`, async () => {
+      await drive({ path: "/cookies/" }, async (page) => {
+        await page
+          .locator('[data-consent-settings] input[value="all"]')
+          .check();
+
+        await page
+          .locator('[data-consent-settings] button[type="submit"]')
+          .click();
+
+        await expect
+          .poll(() =>
+            page.evaluate(() => document.documentElement.dataset.consentState),
+          )
+          .toBe("all");
+
+        expect(
+          (await page.locator("[data-consent-saved]").textContent())?.trim(),
+        ).toBe("Your cookie settings were saved.");
+      });
+    }, 30_000);
+
+    it(`${name}: the code toggle flips every code box and the choice survives a reload`, async () => {
+      await drive({}, async (page) => {
+        const grounds = () =>
+          page.evaluate(() =>
+            [...document.querySelectorAll("pre.astro-code")].map(
+              (pre) => getComputedStyle(pre).backgroundColor,
+            ),
+          );
+
+        const toggle = page.locator(".code-island-bar .code-theme").first();
+        await toggle.scrollIntoViewIfNeeded();
+        expect(new Set(await grounds())).toEqual(new Set(["rgb(27, 20, 12)"]));
+
+        await toggle.click();
+
+        expect(new Set(await grounds())).toEqual(
+          new Set(["rgb(255, 255, 255)"]),
+        );
+
+        await page.reload({ waitUntil: "networkidle" });
+
+        expect(new Set(await grounds())).toEqual(
+          new Set(["rgb(255, 255, 255)"]),
+        );
+
+        expect(await toggle.getAttribute("aria-label")).toBe(
+          "Switch code to dark",
+        );
+      });
+    }, 30_000);
+
+    /* A modal the window resizes ends at the size a fresh page opens it
+       at: the measuring leans on ResizeObserver timing and on classic
+       scrollbars, which the engines do not share. */
+    const MODALS = {
+      "a gallery plate": ".gallery-plates a.lightbox-link",
+      "a plate frame": "#components .plate-frame-corner",
+      "the path player": ".demo-path-player",
+    };
+
+    const sizes = (page: Page) =>
+      page.locator(".pm-dialog[open]").evaluate((d) =>
+        [".pm-plate", ".lb-viewbox", "[data-plate-frame-content]"].map(
+          (sel) => {
+            const r = d.querySelector(sel)?.getBoundingClientRect();
+            return r ? [Math.round(r.width), Math.round(r.height)] : null;
+          },
+        ),
+      );
+
+    const settled = () => new Promise((r) => setTimeout(r, 400));
+
+    async function openModal(page: Page, sel: string): Promise<void> {
+      await page.locator(sel).first().click();
+      await page.locator(".pm-dialog[open]").waitFor();
+      await settled();
+    }
+
+    it.each(Object.entries(MODALS))(
+      `${name}: %s fits a resized window like a fresh one`,
+      async (_, sel) => {
+        let want: unknown;
+
+        await drive({ width: 1024, height: 768 }, async (page) => {
+          await openModal(page, sel);
+          want = await sizes(page);
+        });
+
+        await drive({ width: 2384, height: 1649 }, async (page) => {
+          await openModal(page, sel);
+          expect(await sizes(page)).not.toEqual(want);
+          await page.setViewportSize({ width: 1024, height: 768 });
+
+          /* WebKit on Linux can deliver the resize event a second or two
+             late on a busy machine; the modal fits once it arrives. */
+          await expect
+            .poll(() => sizes(page), { timeout: 10_000 })
+            .toEqual(want);
+
+          expect(
+            await page.evaluate(() => {
+              const r = document
+                .querySelector(".pm-dialog[open] .pm-plate")
+                ?.getBoundingClientRect();
+
+              return !!r && r.left >= 0 && r.right <= window.innerWidth;
+            }),
+          ).toBe(true);
+        });
+      },
+      40_000,
+    );
+  });
+
+  /* Chromium alone: Playwright's Firefox and WebKit run without the
+     back/forward cache, and so does its headless shell, so this is the
+     full browser with the flag that turns the cache off removed. */
+  it("a page restored by Back takes up the theme and the consent answer given since", async () => {
+    const browser = await chromium.launch({
+      channel: "chromium",
+      ignoreDefaultArgs: ["--disable-back-forward-cache"],
+    });
+
+    try {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        colorScheme: "light",
+      });
+
+      const page = await context.newPage();
+
+      await routeEcosystem(context);
+
+      await page.goto(`${ORIGIN}/privacy/`, { waitUntil: "networkidle" });
+
+      await page.evaluate(() => {
+        window.addEventListener("pageshow", (e) => {
+          document.documentElement.dataset.restored = String(e.persisted);
+        });
+
+        location.href = "/terms/";
+      });
+
+      await page.waitForURL("**/terms/");
+      await page.waitForLoadState("networkidle");
+      await page.locator('button[data-consent="essential"]').click();
+      await page.locator(".theme-toggle:visible").first().click();
+      await page.goBack({ waitUntil: "commit" });
+
+      const state = () =>
+        page.evaluate(() => ({
+          path: location.pathname,
+          restored: document.documentElement.dataset.restored,
+          theme: document.documentElement.dataset.theme,
+          banner: document.querySelector<HTMLElement>("[data-consent-banner]")
+            ?.hidden,
+        }));
+
+      await expect.poll(state, { timeout: 5000 }).toEqual({
+        path: "/privacy/",
+        restored: "true",
+        theme: "dark",
+        banner: true,
+      });
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
 });

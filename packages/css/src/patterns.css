@@ -319,6 +319,29 @@
     display: none;
   }
 
+  /* Mode toggle: the sun and moon box that flips a two-mode choice, the
+     site theme (ThemeToggle) and the code box (the code island's bar).
+     The glyphs keep their currentColor stroke and take a fill: the moon
+     in the second accent, the sun's disc in the first (owner call
+     2026-08-26). Each toggle shows the glyph of its current mode, so
+     which one shows is the toggle's own rule. */
+  .mode-toggle {
+    font-size: 16px;
+  }
+
+  .mode-toggle > span {
+    display: block;
+    line-height: 0;
+  }
+
+  .mode-toggle-moon path {
+    fill: var(--accent-2);
+  }
+
+  .mode-toggle-sun circle {
+    fill: var(--accent-1);
+  }
+
   /* List plain: a <ul> or <ol> without markers, indent or margin, for a
      list that lays out its own items (header links, card meta, a grid of
      tiles). Safari with VoiceOver stops announcing a list that has lost

@@ -5,7 +5,9 @@
    quiet underlined summary is .demo-quiet-summary there. A long word
    wraps with .wrap-anywhere, which carries the floor engine's fallback
    (owner, 2026-11-30: shared pattern, not copies). A list without
-   bullets or indent is .list-plain (owner, 2026-12-02). A browser test stops
+   bullets or indent is .list-plain (owner, 2026-12-02). The sun and moon
+   box's look is .mode-toggle, shared by the site theme toggle and the
+   code box toggle (owner, 2026-12-03). A browser test stops
    motion with the test kit's stopMotion, never a style of its own. */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -47,7 +49,12 @@ describe("pattern reuse", () => {
       ),
     ).map(rel);
 
-    expect(wrapping).toEqual(["packages/css/src/patterns.css"]);
+    /* print.css wraps table cells anywhere so a wide table fits the
+       paper; it cannot wear the class on markup it does not own. */
+    expect(wrapping).toEqual([
+      "packages/css/src/patterns.css",
+      "packages/css/src/print.css",
+    ]);
   });
 
   it("only .list-plain and .summary-plain drop list markers", () => {
@@ -61,6 +68,14 @@ describe("pattern reuse", () => {
       "packages/css/src/patterns.css .summary-plain",
       "packages/css/src/patterns.css .list-plain",
     ]);
+  });
+
+  it("only .mode-toggle fills the sun and moon glyphs", () => {
+    const filling = SOURCES.filter((f) =>
+      /(moon|sun)[^{]*\{[^}]*\bfill:/.test(readFileSync(f, "utf-8")),
+    ).map(rel);
+
+    expect(filling).toEqual(["packages/css/src/patterns.css"]);
   });
 
   it("only the test kit writes the browser tests' motion stop", () => {

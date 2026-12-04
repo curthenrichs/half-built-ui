@@ -263,6 +263,32 @@ export function createPathPlayer<S>(
     captionToggle.setAttribute("aria-expanded", String(shown));
   };
 
+  /* The square gets the height the rest of the plate leaves, so the
+     rest is measured, whatever the caption's length (path-player.css
+     holds a stand-in until then). A phone's caption is left out: it is
+     hidden until asked for, and opening it scrolls the plate rather
+     than shrinking the square. */
+  const fitViewbox = (): void => {
+    const shown = !caption.hidden;
+
+    if (phone()) caption.hidden = true;
+
+    const style = doc.defaultView?.getComputedStyle(pm.plate);
+
+    const inner =
+      pm.plate.clientHeight -
+      parseFloat(style?.paddingTop ?? "0") -
+      parseFloat(style?.paddingBottom ?? "0");
+
+    const chrome = Math.ceil(inner - viewbox.offsetHeight);
+
+    caption.hidden = !shown;
+
+    if (chrome > 0) {
+      viewbox.style.setProperty("--pp-chrome", `${String(chrome)}px`);
+    }
+  };
+
   captionToggle.addEventListener("click", () => {
     setCaptionShown(caption.hidden);
   });
@@ -272,6 +298,7 @@ export function createPathPlayer<S>(
      landscape no longer shows (final review 2026-08-26). */
   phoneQuery()?.addEventListener?.("change", (ev) => {
     setCaptionShown(!ev.matches);
+    fitViewbox();
   });
 
   /* pp-plate scopes the player's narrow-viewport flex reflow without
@@ -288,6 +315,8 @@ export function createPathPlayer<S>(
   /* All tracks, their gaps, and the axis: the canvas's CSS height. */
   const timelineHeight =
     config.tracks.reduce((h, tr) => h + tr.height + TRACK_GAP, 0) + AXIS_H;
+
+  tracksCanvas.style.height = `${String(timelineHeight)}px`;
 
   let staticTracks: HTMLCanvasElement | null = null;
 
@@ -345,7 +374,6 @@ export function createPathPlayer<S>(
   function layoutTracks(): void {
     const scale = dpr();
     const w = timeline.clientWidth || 600;
-    tracksCanvas.style.height = `${timelineHeight}px`;
     tracksCanvas.width = Math.floor(w * scale);
     tracksCanvas.height = Math.floor(timelineHeight * scale);
     staticTracks = paintStatic(w, scale);
@@ -357,6 +385,7 @@ export function createPathPlayer<S>(
      scrollbar) leaves it stale until the next close/open round trip
      unless it re-lays here. */
   const onResize = (): void => {
+    fitViewbox();
     layoutTracks();
     drawFrame();
   };
@@ -510,6 +539,7 @@ export function createPathPlayer<S>(
       loop.stop();
       pm.open(opener);
       setCaptionShown(!phone());
+      fitViewbox();
       layoutTracks();
       readout.textContent = formatReadout(state.t, config.duration);
       config.sink.resume?.();

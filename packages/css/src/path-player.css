@@ -18,14 +18,16 @@
   /* Square (owner call 2026-08-25), as large as the plate modal's
      available space (plate-modal.css) allows, up to 640px. --pp-chrome
      is the rest of the plate's content under the square (track strip,
-     caption, transport). */
+     caption, transport); the player measures it and sets it here, so
+     these values only stand in until then. A window too short for the
+     rest keeps a small square and scrolls. */
   .pp-viewbox {
     --pp-chrome: 200px;
 
     position: relative;
     width: min(
       var(--pm-stage-w),
-      calc(var(--pm-stage-h) - var(--pp-chrome)),
+      max(120px, var(--pm-stage-h) - var(--pp-chrome)),
       640px
     );
     margin-inline: auto;
@@ -132,7 +134,10 @@
     .pp-viewbox {
       --pp-chrome: 264px;
 
-      width: min(var(--pm-stage-w), calc(var(--pm-stage-h) - var(--pp-chrome)));
+      width: min(
+        var(--pm-stage-w),
+        max(120px, var(--pm-stage-h) - var(--pp-chrome))
+      );
     }
 
     /* Narrow plates: the straddling transport and readout would collide

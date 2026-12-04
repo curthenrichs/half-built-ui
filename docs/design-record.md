@@ -145,6 +145,34 @@ container units, which are newer than the browser floor.
   `colophon`, `screen-reader-text`.
 - `themeStorageKey` has no default. Leaving it out means the theme
   choice isn't remembered.
+- The code block has its own light and dark (owner, 2026-12-03, from
+  the print review). Dark stays the default; a sun and moon button in
+  each code bar flips every block, independent of the site theme, and
+  the choice is stored like the theme's under a consumer key
+  (`codeThemeStorageKey`, `codeTheme.storageKey`). The light colors are
+  the dark block's own family on white (the owner picked them from
+  captures over options with cyan or violet), derived from accent 1
+  with no palette editor controls. On white, AA leaves colored text a
+  narrow range, so keywords, strings and function names step deeper,
+  at least 1.0 of contrast apart; the owner saw that keywords and
+  strings still read close and accepted it. The code bar's toggle
+  wears COPY's style (`.code-tool`), and both toggles share the
+  `.mode-toggle` look and one behavior (`core/mode-toggle.ts`).
+- Print (owner, 2026-12-03, finding by finding from printed captures).
+  The screen never changes: every print rule is in `print.css` inside
+  `@media print`, and the site's suite compares every element's
+  computed style with and without that layer. Printing is always light
+  (the dark theme is screen-only). Controls and navigation are hidden
+  (header buttons, footer links, the Toc, the consent banner, floating
+  controls via `.print-hidden`); the header and the footer's copyright
+  line print; the sidebar prints unless a consumer tags it. Code prints
+  in the light code block. Tables fit and wrap at 9pt; `.print-compact`
+  takes a marked one to 7pt. A landscape page for wide tables was built
+  and dropped: Chrome lays the content out at the first page's width,
+  so it gained no room. Small boxes stay whole; headings at a page's
+  end and orphaned lines are left as a limit of print. Marks keep their
+  color. Links to other sites print their address, same-site links do
+  not. Print keeps the phone layout.
 - Reduced motion: `base/reset.css` sets `animation: none !important` and
   `transition: none !important` on everything under
   `prefers-reduced-motion: reduce`. That overrides any consumer's own

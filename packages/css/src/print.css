@@ -1,0 +1,118 @@
+/* Layer: print. How a page prints (owner rules 2026-12-03). Every rule
+   is inside @media print, so the screen never changes; test/print.test.ts
+   holds that, and the site's browser suite proves it on the built pages.
+   The layer sits after the package's components and before a
+   consumer's site layer, so it outranks the package's screen styles and
+   a consumer can still override it. Astro's scoped component styles are
+   unlayered and win over every layer, which is why the hiding rules
+   carry !important. Printing is always light: theme-dark.css applies on
+   screen only. See the css README, Print. */
+@layer print {
+  @media print {
+    /* Controls do nothing on paper: the scroll-to-top button, the
+       consent banner, the header's buttons, the code bar's COPY and
+       theme toggle, and anything a consumer marks .print-hidden (its
+       own floating controls, a sidebar it does not want printed). */
+    a.scroll-top,
+    .consent-banner,
+    .theme-toggle,
+    .menu-toggle,
+    .navigation-search-wrap,
+    .code-island-tools,
+    .print-hidden {
+      display: none !important;
+    }
+
+    /* Navigation is for the screen: the Toc in either form, and the
+       footer's link groups. The footer keeps its copyright line, which
+       says whose work the page is. */
+    .toc-panel,
+    .toc-inline-nav,
+    .footer-sitemap {
+      display: none !important;
+    }
+
+    /* The code block prints light: the same swap code.css makes for the
+       reader's light choice (test/print.test.ts keeps the two equal). */
+    :is(.code-island-bar, pre.astro-code) {
+      --code-bg: var(--code-light-bg);
+      --code-fg: var(--code-light-fg);
+      --code-line: var(--code-light-line);
+      --code-token-keyword: var(--code-light-keyword);
+      --code-token-function: var(--code-light-function);
+      --code-token-string: var(--code-light-string);
+      --code-token-comment: var(--code-light-comment);
+
+      color: var(--code-light-ink);
+    }
+
+    /* Paper cannot scroll: a wide table drops its scroll box and fits
+       the page, its cells wrapping, its type a step down. */
+    .table-scroll {
+      overflow: visible;
+    }
+
+    .prose table {
+      width: 100%;
+      font-size: 9pt;
+    }
+
+    /* Cells wrap even where the screen keeps them on one line (a
+       consumer's nowrap included): on paper nothing can scroll. */
+    .prose :is(th, td) {
+      overflow-wrap: anywhere;
+      white-space: normal !important;
+    }
+
+    /* A table an author marks .print-compact (on the table or its scroll
+       box) prints a step smaller still, for one too wide to read at 9pt.
+       A landscape page was tried and dropped (owner, 2026-12-03): Chrome
+       lays the content out at the first page's width, so it gained no
+       room. */
+    .prose :is(table.print-compact, .print-compact table) {
+      font-size: 7pt;
+    }
+
+    /* Small boxes move to the next page whole rather than split. One
+       taller than a page still splits. */
+    pre.astro-code,
+    figure,
+    blockquote,
+    tr,
+    .rule-box,
+    .author-box,
+    .media-text,
+    .plate-frame,
+    .gallery-plate {
+      break-inside: avoid;
+    }
+
+    /* Small marks keep their color even with background graphics off:
+       badges and chips, the draft stamp, and the meter's fill. */
+    .chip,
+    .draft-stamp,
+    .meter,
+    .meter-fill {
+      print-color-adjust: exact;
+    }
+
+    /* A link to another site prints its address after its text, trimmed
+       to the domain and path by scripts/print-links in @half-built/astro;
+       without that script, the full href. A same-site link, a link whose
+       text already is its address, and links in the header and footer
+       print none. */
+    a[href^="http"]::after {
+      content: " (" attr(href) ")";
+      font-size: 0.85em;
+    }
+
+    a[data-print-href]::after {
+      content: " (" attr(data-print-href) ")";
+    }
+
+    a[data-print-skip]::after,
+    :is(.site-header, .site-footer) a::after {
+      content: none;
+    }
+  }
+}

@@ -117,6 +117,12 @@ const ALLOWLIST: Row[] = [
       "older Safari draws focus rings square instead of following the border radius",
   },
   {
+    key: "property:print-color-adjust",
+    verdict: "degrades",
+    reason:
+      "with background graphics off, chips and meter fills print without their color; the meter's caption still carries its reading",
+  },
+  {
     key: "property:overscroll-behavior",
     verdict: "degrades",
     reason: "a scrolled panel chains its scroll to the page underneath",

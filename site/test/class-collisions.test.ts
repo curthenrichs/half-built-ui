@@ -53,10 +53,13 @@ function scopedClasses(astro: string): Set<string> {
   return selectorClasses(blocks.join("\n"));
 }
 
+/* print.css is left out: it names components' own classes on purpose,
+   to hide them or keep them whole on paper, inside @media print, and
+   defines no pattern a component could collide with. */
 const globalClasses = new Set(
-  walk(CSS_SRC, ".css").flatMap((f) => [
-    ...selectorClasses(readFileSync(f, "utf-8")),
-  ]),
+  walk(CSS_SRC, ".css")
+    .filter((f) => !f.endsWith("print.css"))
+    .flatMap((f) => [...selectorClasses(readFileSync(f, "utf-8"))]),
 );
 
 const components = walk(COMPONENTS, ".astro");
@@ -69,6 +72,10 @@ const components = walk(COMPONENTS, ".astro");
 const DELIBERATE: Record<string, Record<string, string>> = {
   "PostCard.astro": {
     "draft-stamp": "sizes and stacks the shared stamp for a card",
+  },
+  "ThemeToggle.astro": {
+    "mode-toggle-moon": "shows the glyph of the current theme",
+    "mode-toggle-sun": "shows the glyph of the current theme",
   },
   "SiteHeader.astro": {
     "screen-reader-text": "only excludes it, in .menu-toggle span:not(...)",

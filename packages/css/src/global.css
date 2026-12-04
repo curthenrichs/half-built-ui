@@ -2,9 +2,11 @@
    base/ in the order they had in this file (same-layer ties resolve by
    source order). reset: element defaults and a11y utilities. shell: the
    page grid. link-tip and scroll-top: site chrome with JS halves,
-   kept in base so the patterns layer outranks them.
+   kept in base so the patterns layer outranks them. print.css is its
+   own layer, all inside @media print.
    See the @half-built/css README, Architecture. */
 @import "./base/reset.css";
 @import "./base/shell.css";
 @import "./base/link-tip.css";
 @import "./base/scroll-top.css";
+@import "./print.css";

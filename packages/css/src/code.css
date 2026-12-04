@@ -43,7 +43,9 @@
     border-top: 0;
   }
 
-  .code-copy {
+  /* The code bar's buttons, COPY and the sun and moon toggle: a 1px
+     box in the bar's own ink, no fill. */
+  .code-tool {
     border: 1px solid currentColor;
     background: none;
     color: inherit;
@@ -55,7 +57,54 @@
     cursor: pointer;
   }
 
-  .code-copy:hover {
+  .code-tool:hover {
     outline: var(--stroke) solid currentColor;
+  }
+
+  /* COPY and the sun and moon toggle, together at the bar's end. The
+     toggle stretches to COPY's height and centers its glyph, sized to
+     the bar's type (1em). */
+  .code-island-tools {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .code-theme {
+    display: flex;
+    align-items: center;
+  }
+
+  /* The toggle shows the glyph of the code box's current mode, as the
+     site toggle shows the theme's: the moon on the dark box, the sun on
+     the light one. */
+  .code-theme .mode-toggle-sun {
+    display: none;
+  }
+
+  :root[data-code-theme="light"] .code-theme .mode-toggle-moon {
+    display: none;
+  }
+
+  :root[data-code-theme="light"] .code-theme .mode-toggle-sun {
+    display: block;
+  }
+
+  /* The light code box: the reader's choice through the bar's sun and
+     moon toggle, stamped on <html> (Shell's codeThemeStorageKey) and
+     independent of the site theme. Every code role, and the bar's
+     amber ink, points at the light set in the theme files; Shiki's
+     tokens follow because the code-vars transformer writes them as
+     these variables. */
+  :root[data-code-theme="light"] :is(.code-island-bar, pre.astro-code) {
+    --code-bg: var(--code-light-bg);
+    --code-fg: var(--code-light-fg);
+    --code-line: var(--code-light-line);
+    --code-token-keyword: var(--code-light-keyword);
+    --code-token-function: var(--code-light-function);
+    --code-token-string: var(--code-light-string);
+    --code-token-comment: var(--code-light-comment);
+
+    color: var(--code-light-ink);
   }
 }

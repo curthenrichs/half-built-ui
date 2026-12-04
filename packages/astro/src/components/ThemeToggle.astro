@@ -18,48 +18,30 @@ const {
   type="button"
   class:list={[
     "theme-toggle",
+    "mode-toggle",
     "icon-box",
     placement === "phone" && "theme-toggle-phone",
     className,
   ]}
   aria-label={label}
 >
-  <span class="theme-toggle-moon"><Fragment set:html={ICON_MOON} /></span>
-  <span class="theme-toggle-sun"><Fragment set:html={ICON_SUN} /></span>
+  <span class="mode-toggle-moon"><Fragment set:html={ICON_MOON} /></span>
+  <span class="mode-toggle-sun"><Fragment set:html={ICON_SUN} /></span>
 </button>
 
 <style>
-  .theme-toggle {
-    font-size: 16px;
-  }
-
-  .theme-toggle span {
-    display: block;
-    line-height: 0;
-  }
-
-  /* The glyphs keep their currentColor stroke and take a fill: the moon
-     in the second accent, the sun's disc in the first (owner call
-     2026-08-26). :global because the svg arrives through set:html. */
-  .theme-toggle-moon :global(path) {
-    fill: var(--accent-2);
-  }
-
-  .theme-toggle-sun :global(circle) {
-    fill: var(--accent-1);
-  }
-
-  /* Show the glyph of the current theme. Both selectors carry the
-     parent class so they outrank the span rule above. */
-  .theme-toggle .theme-toggle-moon {
+  /* The look is the .mode-toggle pattern. This shows the glyph of the
+     current theme; both selectors carry the parent class so they outrank
+     the pattern's span rule. */
+  .theme-toggle .mode-toggle-moon {
     display: none;
   }
 
-  :global(:root[data-theme="dark"]) .theme-toggle .theme-toggle-moon {
+  :global(:root[data-theme="dark"]) .theme-toggle .mode-toggle-moon {
     display: block;
   }
 
-  :global(:root[data-theme="dark"]) .theme-toggle .theme-toggle-sun {
+  :global(:root[data-theme="dark"]) .theme-toggle .mode-toggle-sun {
     display: none;
   }
 

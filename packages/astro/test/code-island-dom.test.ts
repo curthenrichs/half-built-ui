@@ -47,7 +47,7 @@ describe("code island decorator (DOM runtime)", () => {
     mountCodeIslands(document);
 
     const labels = [
-      ...document.querySelectorAll(".code-island-bar span:first-child"),
+      ...document.querySelectorAll(".code-island-bar > span:first-child"),
     ].map((s) => s.textContent);
 
     expect(labels[0]).toBe("demo.py · python");
@@ -165,5 +165,114 @@ describe("code island decorator (DOM runtime)", () => {
     expect(btn.textContent).toBe("GOT IT");
     vi.advanceTimersByTime(1500);
     expect(btn.textContent).toBe("GET");
+  });
+});
+
+describe("code island theme toggle", () => {
+  const KEY = "test-code-theme";
+  let handle: { destroy(): void } | undefined;
+
+  beforeEach(() => {
+    document.body.innerHTML = PAGE;
+    delete document.documentElement.dataset.codeTheme;
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    handle?.destroy();
+    handle = undefined;
+  });
+
+  const toggles = () => [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      ".code-island-bar .code-theme",
+    ),
+  ];
+
+  it("each bar holds the toggle beside COPY, grouped at the end, both in COPY's style", () => {
+    handle = mountCodeIslands(document, { codeTheme: { storageKey: KEY } });
+
+    for (const bar of document.querySelectorAll(".code-island-bar")) {
+      const tools = bar.querySelector(":scope > .code-island-tools");
+      expect(tools, "a tools group").not.toBeNull();
+
+      expect([...(tools?.children ?? [])].map((c) => c.className)).toEqual([
+        "code-tool code-copy",
+        "code-tool code-theme mode-toggle",
+      ]);
+
+      const toggle = tools?.querySelector(".code-theme");
+      expect(toggle?.getAttribute("type")).toBe("button");
+      expect(toggle?.querySelector(".mode-toggle-moon svg")).not.toBeNull();
+      expect(toggle?.querySelector(".mode-toggle-sun svg")).not.toBeNull();
+    }
+  });
+
+  it("a press flips every code box, relabels every toggle, and stores the choice", () => {
+    handle = mountCodeIslands(document, { codeTheme: { storageKey: KEY } });
+
+    expect(toggles().map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Switch code to light",
+      "Switch code to light",
+    ]);
+
+    toggles()[1]?.click();
+
+    expect(document.documentElement.dataset.codeTheme).toBe("light");
+    expect(localStorage.getItem(KEY)).toBe("light");
+
+    expect(toggles().map((t) => t.getAttribute("aria-label"))).toEqual([
+      "Switch code to dark",
+      "Switch code to dark",
+    ]);
+
+    toggles()[0]?.click();
+
+    expect(document.documentElement.hasAttribute("data-code-theme")).toBe(
+      false,
+    );
+
+    expect(localStorage.getItem(KEY)).toBe("dark");
+  });
+
+  it("leaves the site theme alone", () => {
+    document.documentElement.dataset.theme = "dark";
+    handle = mountCodeIslands(document, { codeTheme: { storageKey: KEY } });
+    toggles()[0]?.click();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(document.documentElement.dataset.codeTheme).toBe("light");
+    delete document.documentElement.dataset.theme;
+  });
+
+  it("takes custom labels", () => {
+    handle = mountCodeIslands(document, {
+      codeTheme: {
+        storageKey: KEY,
+        labels: { dark: "Code: light", light: "Code: dark" },
+      },
+    });
+
+    expect(toggles()[0]?.getAttribute("aria-label")).toBe("Code: light");
+  });
+
+  it("still flips for the page without a storage key", () => {
+    handle = mountCodeIslands(document);
+    toggles()[0]?.click();
+    expect(document.documentElement.dataset.codeTheme).toBe("light");
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("destroy removes the toggles and stops following other tabs", () => {
+    handle = mountCodeIslands(document, { codeTheme: { storageKey: KEY } });
+    handle.destroy();
+    handle = undefined;
+
+    expect(toggles()).toHaveLength(0);
+    localStorage.setItem(KEY, "light");
+    window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
+
+    expect(document.documentElement.hasAttribute("data-code-theme")).toBe(
+      false,
+    );
   });
 });

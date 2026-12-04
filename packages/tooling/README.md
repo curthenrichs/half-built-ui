@@ -53,6 +53,7 @@ load anywhere.
 | `@half-built/tooling/prettier` | Prettier config object |
 | `@half-built/tooling/htmlvalidate` | html-validate config (JSON); copy it, see html-validate |
 | `@half-built/tooling/test-kit/browser-server.ts` | Preview server and headless Chrome helpers |
+| `@half-built/tooling/test-kit/fresh-dist.ts` | Fails a suite that would read an old build |
 | `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
 | `@half-built/tooling/palette` | The palette derivation and contrast math |
 | `@half-built/tooling/browser-floor` | The browser support floor (JSON) |
@@ -265,9 +266,10 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
   its own Docker image, which has no Chrome) passes
   `requireChrome: false`. If the wait fails (a 404, a crashed server,
   or a timeout) it stops the server it just spawned before rethrowing,
-  so a failed run never leaks a process holding the port.
-- `stopPreview(server)`: kills the server and, on POSIX, its whole
-  detached process group; safe to call on a server that never started.
+  so a failed run never leaks a process holding the port. The server
+  also stops when the process that started it is killed
+  (`preview-guard.mjs`).
+- `stopPreview(server)`: kills the server's whole process tree; safe to call on a server that never started.
 - `launchChrome(opts?)`: launches headless Chrome with a stated desktop
   pointer (`hover`, fine `pointer`) so hover-gated code does not
   silently decline to mount on a CI runner with no input devices.
@@ -296,6 +298,13 @@ import {
   desktopPage,
 } from "@half-built/tooling/test-kit/browser-server.ts";
 ```
+
+From `@half-built/tooling/test-kit/fresh-dist.ts`:
+
+- `assertFreshDist(dist, sources)`: throws, naming the file, when
+  anything in `sources` (files or directories, `node_modules` and
+  `.astro` skipped) changed after the newest file in `dist`, or when
+  there is no `dist`. Call it from a Vitest `globalSetup`.
 
 From `@half-built/tooling/test-kit/helpers.ts`:
 
@@ -335,10 +344,13 @@ const css = overrideBlock(derivePalette("#3cc74a", "#3a7bd5"));
 ```
 
 - `derivePalette(base1, base2)`: the full override for two accent
-  bases, a `PaletteOverride` of twelve properties: both brand ramps
-  (`--brand-1-300`, `-500`, `-vivid`, `-600`, `-700`; `--brand-2-300`,
-  `-500`, `-700`) plus the code island's chrome (`--code-bg`,
-  `--code-line`, `--code-fg`, `--code-token-comment`). Each stop is
+  bases, a `PaletteOverride` of fifteen properties: both brand ramps
+  (`--brand-1-300`, `-500`, `-vivid`, `-600`, `-700`, `-vivid-ink`,
+  `-800`; `--brand-2-300`, `-500`, `-700`) plus the code island's
+  chrome (`--code-bg`, `--code-line`, `--code-fg`,
+  `--code-token-comment`, `--code-light-comment`). The light code
+  block's kin step deeper on white: strings at least 1.0 of contrast
+  past the 700, function names at least 1.0 past the strings. Each stop is
   walked in OKLCH until it clears its WCAG gate against the ground it
   renders on. The light text stops (the 700s) must hold 4.5:1 on the
   paper and on the accent's strongest tint, `TINT_MAX` of the base
@@ -354,7 +366,7 @@ const css = overrideBlock(derivePalette("#3cc74a", "#3a7bd5"));
 - `contrastRatio(a, b)`: the WCAG 2.x ratio between two CSS colors,
   through culori's `wcagContrast`; throws on a string culori cannot
   parse.
-- `RAMP_ORDER`: the twelve keys in print order. `SHIPPED_B1`
+- `RAMP_ORDER`: the fifteen keys in print order. `SHIPPED_B1`
   (`#ffaa3c`) and `SHIPPED_B2` (`#3cc7dd`): the default bases.
 - The grounds the gates are measured against: `LIGHT_PAPER`
   (`#ffffff`), `DARK_GROUND` (`#111111`), and `CODE_GROUND`

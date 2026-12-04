@@ -4,8 +4,8 @@
    `npm run build:site`), so plain `npm test` stays offline and needs
    no build. */
 import { describe, it, expect } from "vitest";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HtmlValidate, type ConfigData } from "html-validate";
 
@@ -127,5 +127,63 @@ describe.skipIf(!enabled)("built html", () => {
 
       expect(existsSync(join(DIST, original)), original).toBe(true);
     }
+  });
+
+  /* A link within the site names a built page or file, and its
+     fragment an id there. The demos' placeholder links go nowhere on
+     purpose and are spelled "#" or "#/...". */
+  it("every link within the site has a target", () => {
+    const ORIGIN = "https://site.invalid";
+    const idsIn = new Map<string, Set<string>>();
+
+    const ids = (file: string): Set<string> => {
+      const known = idsIn.get(file);
+      if (known) return known;
+
+      const found = new Set(
+        [...readFileSync(file, "utf-8").matchAll(/\sid="([^"]+)"/g)].map(
+          (m) => m[1],
+        ),
+      );
+
+      idsIn.set(file, found);
+
+      return found;
+    };
+
+    const broken: string[] = [];
+    let fragments = 0;
+
+    for (const file of htmlFiles(DIST)) {
+      const page = `/${relative(DIST, file).replaceAll("\\", "/")}`;
+
+      for (const [, href] of readFileSync(file, "utf-8").matchAll(
+        /<a\b[^>]*?\shref="([^"]*)"/g,
+      )) {
+        if (/^#(?:\/.*)?$/.test(href)) continue;
+
+        const url = new URL(href, `${ORIGIN}${page}`);
+        if (url.origin !== ORIGIN) continue;
+
+        const path = decodeURIComponent(url.pathname);
+
+        const target = [path, `${path}/index.html`]
+          .map((t) => join(DIST, t))
+          .find((t) => existsSync(t) && statSync(t).isFile());
+
+        if (target === undefined) {
+          broken.push(`${page}: ${href} (no such page)`);
+        } else if (url.hash !== "") {
+          fragments += 1;
+
+          if (!ids(target).has(decodeURIComponent(url.hash.slice(1)))) {
+            broken.push(`${page}: ${href} (no such id)`);
+          }
+        }
+      }
+    }
+
+    expect(fragments).toBeGreaterThan(0);
+    expect(broken).toEqual([]);
   });
 });

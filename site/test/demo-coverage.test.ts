@@ -1005,6 +1005,45 @@ describe.skipIf(!enabled)("demo coverage", () => {
      empty, so the live region was not in the accessibility tree when its
      text arrived. A status line stays rendered and only its margin
      collapses when empty. */
+  it.each([
+    ["/cookies/", "[data-consent-saved]"],
+    ["/", ".subscribe-status"],
+  ])(
+    "on %s the status line takes no room while empty, and only a gap above its message",
+    async (path, sel) => {
+      const p = await open();
+
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+
+      const margins = await p.$eval(sel, (el) => {
+        const read = () => {
+          const s = getComputedStyle(el);
+
+          return [s.marginTop, s.marginBottom];
+        };
+
+        /* A page may put the form in a prose column (the blog's
+           newsletter page does); the demo's sits outside one. */
+        if (!el.closest(".prose")) el.parentElement?.classList.add("prose");
+
+        const empty = read();
+        const height = el.getBoundingClientRect().height;
+
+        el.textContent = "Sample message.";
+
+        return { empty, height, message: read() };
+      });
+
+      await p.close();
+
+      expect(margins).toEqual({
+        empty: ["0px", "0px"],
+        height: 0,
+        message: ["10px", "0px"],
+      });
+    },
+  );
+
   it("status lines stay rendered while empty, so screen readers hear what arrives", async () => {
     if (!browser) throw new Error("no browser (beforeAll failed)");
 
@@ -1168,6 +1207,13 @@ describe.skipIf(!enabled)("demo coverage", () => {
     it(`at ${String(w)}x${String(h)} plate frame content and the video enlarge to fill the window at their own shape`, async () => {
       const p = await windowPage(w, h, phone);
       const seen: Record<string, unknown> = {};
+
+      /* A spot's corner box shows only once all cookies are allowed, so
+         the videos are enlarged in that state. The stamp alone, on the
+         page: no poster or player is fetched. */
+      await p.evaluate(() => {
+        document.documentElement.dataset.consentState = "all";
+      });
 
       for (const [name, frame] of [
         ["sample", ".demo-plate-frame"],
@@ -1505,6 +1551,291 @@ describe.skipIf(!enabled)("demo coverage", () => {
       expect(lb.imgW).toBeGreaterThan(4);
     });
   });
+
+  /* The house text carries the links, so no spot cuts it: a spot too
+     small for its words grows, its image or glyph stays whole, and a
+     gallery of spots keeps one size, fitted to the largest. Once all
+     cookies are allowed the video's shape is all that sizes a spot. */
+  it.each([1440, 1100, 900, 800, 769, 600, 390, 360, 320])(
+    "every YouTube spot fits its words and keeps its shape at %ipx",
+    async (width) => {
+      const p = await open();
+
+      await p.setViewport({ width, height: 900 });
+      await stopMotion(p);
+
+      const read = () =>
+        p.evaluate(() => {
+          const size = (el: Element) => {
+            const r = el.getBoundingClientRect();
+
+            return { w: r.width, h: r.height, top: r.top, bottom: r.bottom };
+          };
+
+          return [...document.querySelectorAll(".yt-frame")].map((frame) => {
+            const mark = frame.querySelector(".yt-house-art, .yt-house-glyph");
+            const text = frame.querySelector(".yt-house-text");
+            const spot = frame.closest("[data-yt-spot]");
+            if (!mark || !text || !spot) throw new Error("no house");
+
+            return {
+              box: size(frame),
+              mark: size(mark),
+              text: size(text),
+              tall: spot.classList.contains("yt-spot-tall"),
+              art: mark.matches(".yt-house-art"),
+              gallery: spot.closest(".gallery-plates") !== null,
+            };
+          });
+        });
+
+      const house = await read();
+
+      await p.evaluate(() => {
+        document.documentElement.dataset.consentState = "all";
+      });
+
+      const video = await read();
+      await p.close();
+
+      expect(house).toHaveLength(5);
+
+      for (const { box, mark, text, art } of house) {
+        expect(mark.top).toBeGreaterThanOrEqual(box.top);
+        expect(mark.bottom).toBeLessThanOrEqual(text.top + 1);
+        expect(text.bottom).toBeLessThanOrEqual(box.bottom);
+        expect(mark.h).toBeGreaterThanOrEqual(34);
+        if (art) expect(mark.w / mark.h).toBeCloseTo(1.6, 1);
+      }
+
+      const tiles = house.filter((s) => s.gallery).map((s) => s.box);
+
+      expect(tiles).toHaveLength(3);
+
+      for (const tile of tiles) {
+        expect(tile.w).toBeCloseTo(tiles[0].w, 0);
+        expect(tile.h).toBeCloseTo(tiles[0].h, 0);
+      }
+
+      for (const { box, tall } of video) {
+        expect(box.w / box.h).toBeCloseTo(tall ? 9 / 16 : 16 / 9, 1);
+      }
+    },
+  );
+
+  /* WCAG 1.4.10 reflow: a 320px window (a 1280px one at 400% zoom) loses
+     nothing sideways, with each overlay open too. */
+  describe.each([
+    ["a 320px window", 320, 640, ""],
+    [
+      "text spacing (WCAG 1.4.12)",
+      390,
+      844,
+      "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
+    ],
+    [
+      "200% text (WCAG 1.4.4)",
+      390,
+      844,
+      "html { font-size: 200% !important; }",
+    ],
+  ])("with %s", (_label, width, height, css) => {
+    const narrow = async (path: string): Promise<Page> => {
+      const p = await open(true);
+
+      await p.setViewport({ width, height, hasTouch: true });
+      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
+      await stopMotion(p);
+      if (css) await p.addStyleTag({ content: css });
+
+      return p;
+    };
+
+    /* Whatever crosses the window's sides outside a scrolling box, and
+       text cut off inside its own. */
+    const sideways = (
+      p: Page,
+    ): Promise<{ page: number; out: string[]; cut: string[] }> =>
+      p.evaluate(() => {
+        const width = document.documentElement.clientWidth;
+        const modal = document.querySelector("dialog:modal");
+
+        const boxed = (el: Element): boolean => {
+          for (let a = el.parentElement; a; a = a.parentElement) {
+            if (getComputedStyle(a).overflowX !== "visible") return true;
+          }
+
+          return false;
+        };
+
+        const out = [...(modal ?? document.body).querySelectorAll("*")]
+          .filter((el) => {
+            const r = el.getBoundingClientRect();
+
+            return (
+              r.width > 0 &&
+              (r.right > width + 1 || r.left < -1) &&
+              getComputedStyle(el).visibility !== "hidden" &&
+              !el.closest(".screen-reader-text, .skip-link") &&
+              !boxed(el)
+            );
+          })
+          .map((el) => `${el.tagName.toLowerCase()}.${el.className}`);
+
+        const cut = [...(modal ?? document.body).querySelectorAll("*")]
+          .filter((el) => {
+            const s = getComputedStyle(el);
+
+            return (
+              el.clientWidth > 0 &&
+              s.overflowX === "hidden" &&
+              s.visibility !== "hidden" &&
+              el.scrollWidth > el.clientWidth + 1 &&
+              [...el.childNodes].some(
+                (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
+              ) &&
+              !el.closest(".screen-reader-text, .skip-link")
+            );
+          })
+          .map((el) => `${el.className}: ${el.textContent.trim()}`);
+
+        return {
+          page: document.documentElement.scrollWidth - width,
+          out,
+          cut,
+        };
+      });
+
+    it.each([
+      "/",
+      "/privacy/",
+      "/cookies/",
+      "/accessibility/",
+      "/terms/",
+      "/search/",
+      "/2026/09/01/sample-published/",
+      "/no-such-page/",
+    ])("%s reflows", async (path) => {
+      const p = await narrow(path);
+      const got = await sideways(p);
+
+      await p.close();
+
+      expect(got.page).toBeLessThanOrEqual(0);
+      expect(got.out).toEqual([]);
+      expect(got.cut).toEqual([]);
+    });
+
+    it.each([
+      ["mobile menu", ".menu-toggle", "#primary-menu"],
+      ["search flyout", ".navigation-search-icon", ".navigation-search-form"],
+      ["palette", ".site-knob > summary", ".site-toolbar-body"],
+      ["toc", ".toc-inline > summary", ".toc-inline-body"],
+      ["popout", "[data-popout-label]", "dialog.popout[open]"],
+      ["plate modal", ".plate-frame-corner", "dialog[open] .pm-plate"],
+      ["path player", ".demo-path-player", "dialog[open] .pp-viewbox"],
+      ["lightbox", "a.lightbox-link", "dialog[open] .lb-viewbox"],
+    ])("the open %s fits", async (_, trigger, opened) => {
+      const p = await narrow("/");
+
+      await p.$eval(trigger, (el) => {
+        el.scrollIntoView({ block: "center" });
+        (el as HTMLElement).click();
+      });
+
+      await p.waitForSelector(opened, { visible: true, timeout: 5000 });
+      await new Promise((done) => setTimeout(done, 300));
+
+      const got = await sideways(p);
+
+      await p.close();
+
+      expect(got.page).toBeLessThanOrEqual(0);
+      expect(got.out).toEqual([]);
+      expect(got.cut).toEqual([]);
+    });
+
+    it("the consent banner fits", async () => {
+      const p = await narrow("/");
+
+      await p.evaluate(() => {
+        localStorage.clear();
+        document.querySelector<HTMLElement>("[data-consent-open]")?.click();
+      });
+
+      await p.waitForSelector("[data-consent-banner]", { visible: true });
+
+      const got = await sideways(p);
+
+      await p.close();
+
+      expect(got.page).toBeLessThanOrEqual(0);
+      expect(got.out).toEqual([]);
+      expect(got.cut).toEqual([]);
+    });
+  });
+
+  /* The square takes the height everything under it leaves, however
+     long the caption is, and the modal does not scroll for it. */
+  it.each([
+    [1440, 900],
+    [1024, 700],
+    [390, 844],
+    [320, 640],
+  ])(
+    "a long player caption fits the modal at %ix%i, and after a resize",
+    async (width, height) => {
+      const p = await open();
+
+      await p.setViewport({ width, height });
+      await p.click(".demo-path-player");
+      await p.waitForSelector("dialog[open] .pp-viewbox");
+
+      await p.evaluate(() => {
+        const caption = document.querySelector(".pp-caption");
+
+        if (!caption) throw new Error("no caption");
+
+        caption.textContent = "A sample caption that runs long. ".repeat(14);
+        document.querySelector<HTMLElement>("dialog[open] .pm-close")?.click();
+      });
+
+      await p.click(".demo-path-player");
+
+      const read = async () => {
+        await new Promise((done) => setTimeout(done, 400));
+
+        return p.evaluate(() => {
+          const dialog = document.querySelector("dialog[open]");
+          const box = dialog?.querySelector(".pp-viewbox");
+
+          if (!dialog || !box) throw new Error("not open");
+
+          const r = box.getBoundingClientRect();
+
+          return {
+            over: dialog.scrollHeight - dialog.clientHeight,
+            square: Math.abs(r.width - r.height) < 1.5,
+            width: r.width,
+          };
+        });
+      };
+
+      const opened = await read();
+
+      await p.setViewport({ width, height: height - 60 });
+
+      const resized = await read();
+
+      await p.close();
+
+      for (const got of [opened, resized]) {
+        expect(got.over).toBeLessThanOrEqual(0);
+        expect(got.square).toBe(true);
+        expect(got.width).toBeGreaterThan(100);
+      }
+    },
+  );
 
   it("at phone width the Patterns table scrolls instead of crushing its columns", async () => {
     const p = await open(true);

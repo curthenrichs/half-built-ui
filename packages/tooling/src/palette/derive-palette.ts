@@ -24,6 +24,8 @@ export interface PaletteOverride {
   "--brand-1-vivid": string;
   "--brand-1-600": string;
   "--brand-1-700": string;
+  "--brand-1-vivid-ink": string;
+  "--brand-1-800": string;
   "--brand-2-300": string;
   "--brand-2-500": string;
   "--brand-2-700": string;
@@ -31,6 +33,7 @@ export interface PaletteOverride {
   "--code-line": string;
   "--code-fg": string;
   "--code-token-comment": string;
+  "--code-light-comment": string;
 }
 
 export interface BaseReadout {
@@ -110,6 +113,8 @@ const SHIPPED_DEFAULTS: PaletteOverride = {
   "--brand-1-vivid": "#e07c14",
   "--brand-1-600": "#d1820f",
   "--brand-1-700": "#995a00",
+  "--brand-1-vivid-ink": "#904c00",
+  "--brand-1-800": "#6c4a00",
   "--brand-2-300": "#8ee6f2",
   "--brand-2-500": "#3cc7dd",
   "--brand-2-700": "#067687",
@@ -117,6 +122,7 @@ const SHIPPED_DEFAULTS: PaletteOverride = {
   "--code-line": CODE_LINE,
   "--code-fg": CODE_FG,
   "--code-token-comment": CODE_COMMENT,
+  "--code-light-comment": "#81715a",
 };
 
 /* Re-hue a reference value to the base's hue, exact OKLCH lightness
@@ -193,6 +199,38 @@ function deriveCodeKin(
   };
 }
 
+/* The light code box's kin, on paper: the dark box's kin taken down in
+   lightness, hue held, until they read on white. AA leaves colored text
+   on white a narrow range, so the kin keep apart by depth (owner call
+   2026-12-03): keywords are the 700; strings walk down from the vivid
+   kin to a full 1.0 of contrast past the keywords (6:1 at least);
+   function names walk down from the 700 to a full 1.0 past the strings
+   (7:1 at least). Each stops at the first value that clears, so none
+   sinks to the text's near-black. Comments walk down from the
+   hue-swapped comment ink to AA. The light box's other colors reuse
+   derived ones: its text is the dark box's ground, its line the dark
+   box's text. */
+function deriveLightCode(
+  b1: string,
+  vivid: string,
+  ink700: string,
+): Pick<
+  PaletteOverride,
+  "--brand-1-vivid-ink" | "--brand-1-800" | "--code-light-comment"
+> {
+  const onPaper = (min: number) => (c: string) =>
+    contrastRatio(c, LIGHT_PAPER) >= min;
+
+  const ratio = (c: string): number => contrastRatio(c, LIGHT_PAPER);
+  const strings = walk(vivid, -1, onPaper(Math.max(6, ratio(ink700) + 1)));
+
+  return {
+    "--brand-1-vivid-ink": strings,
+    "--brand-1-800": walk(ink700, -1, onPaper(Math.max(7, ratio(strings) + 1))),
+    "--code-light-comment": walk(hueSwap(CODE_COMMENT, b1), -1, onPaper(4.5)),
+  };
+}
+
 export function derivePalette(base1: string, base2: string): PaletteOverride {
   const b1 = normalize(base1);
   const b2 = normalize(base2);
@@ -202,12 +240,16 @@ export function derivePalette(base1: string, base2: string): PaletteOverride {
   }
 
   const chrome = deriveCodeChrome(b1);
+  const kin = deriveCodeKin(b1, chrome["--code-bg"]);
+  const ink700 = walk(b1, -1, textOnPaperAndTint(b1));
+
   return {
     ...chrome,
-    ...deriveCodeKin(b1, chrome["--code-bg"]),
+    ...kin,
+    ...deriveLightCode(b1, kin["--brand-1-vivid"], ink700),
     "--brand-1-500": b1,
     "--brand-1-600": walk(b1, -1, (c) => contrastRatio(c, LIGHT_PAPER) >= 3),
-    "--brand-1-700": walk(b1, -1, textOnPaperAndTint(b1)),
+    "--brand-1-700": ink700,
     "--brand-2-300": walk(b2, 1, (c) => contrastRatio(c, DARK_GROUND) >= 4.5),
     "--brand-2-500": b2,
     "--brand-2-700": walk(b2, -1, textOnPaperAndTint(b2)),
@@ -261,7 +303,8 @@ export function readBases(
 }
 
 /* Family 1 in lightness order (vivid sits between the 500 and the
-   600), then family 2, then the code island's chrome roles. Exported
+   600, vivid-ink between the 700 and the 800), then family 2, then the
+   code island's chrome roles, the light box's comment last. Exported
    as the one definition of the override surface; the editor applies
    and resets exactly these keys. */
 export const RAMP_ORDER: (keyof PaletteOverride)[] = [
@@ -270,6 +313,8 @@ export const RAMP_ORDER: (keyof PaletteOverride)[] = [
   "--brand-1-vivid",
   "--brand-1-600",
   "--brand-1-700",
+  "--brand-1-vivid-ink",
+  "--brand-1-800",
   "--brand-2-300",
   "--brand-2-500",
   "--brand-2-700",
@@ -277,6 +322,7 @@ export const RAMP_ORDER: (keyof PaletteOverride)[] = [
   "--code-line",
   "--code-fg",
   "--code-token-comment",
+  "--code-light-comment",
 ];
 
 export function overrideBlock(p: PaletteOverride): string {

@@ -354,7 +354,13 @@ for (const [name, engine, floor] of ENGINES) {
             .trim(),
         );
 
-        assert.equal(lift, `${Math.round(box.height)}px`);
+        /* The script measures with offsetHeight, a whole number, and the
+           box's height can be fractional, so the two can differ by a
+           pixel either way (Chromium 99 gave 166px for a 166.5px box). */
+        assert.ok(
+          /^\d+px$/.test(lift) && Math.abs(parseFloat(lift) - box.height) <= 1,
+          `--consent-h ${lift} carries the banner's height ${box.height}`,
+        );
 
         await page.click('button[data-consent="essential"]');
         await page.keyboard.press("Escape");

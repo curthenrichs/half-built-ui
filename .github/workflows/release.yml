@@ -13,17 +13,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The same gates CI runs on a branch push, browser suite and pack
-  # smoke included, read-only. Publishing waits on all of them.
-  ci:
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
+  # The push to main already ran CI, browser suite and pack smoke
+  # included, on the commit the tag names, so this asks for that run's
+  # result. actions: read is for that question alone.
   verify:
-    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -44,6 +42,11 @@ jobs:
             echo "::error::$GITHUB_SHA is not on main; releases publish from main only"
             exit 1
           fi
+      # The checked-out commit, not GITHUB_SHA, which can name an
+      # annotated tag.
+      - name: CI passed on main for this commit
+        run: node scripts/ci-passed.mjs "$(git rev-parse HEAD)"
+        env: { GITHUB_TOKEN: "${{ github.token }}" }
 
   # The only job that can mint an npm credential, so it runs nothing but
   # the publish: no dependency install (the packages ship src as-is and
