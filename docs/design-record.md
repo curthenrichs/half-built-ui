@@ -247,7 +247,12 @@ container units, which are newer than the browser floor.
   runs its pages in current Chromium, Firefox, and WebKit
   (`site/test/engines.test.ts`) and in the floor engines themselves
   (`site/floor`, old Playwright releases: Chromium 99, Firefox 98,
-  WebKit 15.4). See the tooling README, Browser support floor.
+  WebKit 15.4). See the tooling README, Browser support floor. The
+  floor suite is a kit in `@half-built/tooling` (`test-kit/floor.mjs`,
+  2026-12-04) that the demo and the blog both call: their two copies
+  had drifted apart, each with fixes the other lacked. It imports only
+  Node, because a floor folder installs nothing but the old releases,
+  and each site passes in its engines, axe and pages.
 
 ## Consent
 

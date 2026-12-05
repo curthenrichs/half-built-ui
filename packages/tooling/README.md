@@ -60,6 +60,7 @@ load anywhere.
 | `@half-built/tooling/test-kit/find-chrome.mjs` | `findChrome()` for plain Node scripts |
 | `@half-built/tooling/test-kit/fresh-dist.ts` | Fails a suite that would read an old build |
 | `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
+| `@half-built/tooling/test-kit/floor.mjs` | The browser-floor suite (import by path; see Browser support floor) |
 | `@half-built/tooling/test-kit/screen-readers/config.mjs` | Playwright config for NVDA and VoiceOver runs |
 | `@half-built/tooling/test-kit/screen-readers/consent-flows.mjs` | The consent flows as a screen reader hears them |
 | `@half-built/tooling/test-kit/screen-readers/phrases.mjs` | Helpers for what a screen reader said |
@@ -256,8 +257,8 @@ to your copy.
 ## Test kit
 
 `browser-server.ts`, `fresh-dist.ts` and `helpers.ts` are TypeScript
-source; import them from Vitest (see Requirements). `find-chrome.mjs`
-and the screen-reader kit are plain JavaScript.
+source; import them from Vitest (see Requirements). `find-chrome.mjs`,
+the screen-reader kit and the floor kit are plain JavaScript.
 
 From `@half-built/tooling/test-kit/browser-server.ts` (needs
 `puppeteer-core`):
@@ -583,6 +584,83 @@ in browsers two ways: every page in Playwright's current Chromium,
 Firefox, and WebKit, for engine differences, and the pages, the
 fallback grounds, and the image loading state in the floor engines
 themselves (Chromium 99, Firefox 98, WebKit 15.4).
+
+### The floor suite
+
+`test-kit/floor.mjs` runs a built site in the floor engines with
+`node --test`. Old Playwright releases bundle them: Chromium 99 from
+1.18, Firefox 98 and WebKit 15.4 from 1.21. Keep them in a folder of
+their own, so their browser downloads never reach the main install:
+
+```json
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "install-browsers": "node node_modules/playwright-chromium-99/cli.js install chromium && node node_modules/playwright/cli.js install firefox webkit",
+    "test": "node --test run.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.13.0",
+    "playwright": "npm:playwright@1.21.1",
+    "playwright-chromium-99": "npm:playwright@1.18.1"
+  }
+}
+```
+
+The kit imports only Node, so the folder's `run.mjs` imports it by
+path and passes in the engines and axe from its own install:
+
+```js
+import { createRequire } from "node:module";
+import { firefox, webkit } from "playwright";
+import { chromium } from "playwright-chromium-99";
+import { floorSuite } from "../../node_modules/@half-built/tooling/src/test-kit/floor.mjs";
+
+const require = createRequire(import.meta.url);
+
+floorSuite({
+  dist: new URL("../../dist/", import.meta.url),
+  engines: { chromium, firefox, webkit },
+  axe: require.resolve("axe-core/axe.min.js"),
+  pages: ["/", "/about/", "/404.html"],
+});
+```
+
+It serves `dist` on a free port (a directory serves its `index.html`, a
+missing path serves `404.html` with a 404) and, in each engine:
+
+- checks the engine is its `browser-floor` version and has no
+  `color-mix()`;
+- renders each of `pages` at 390px wide: a `header`, `main` and
+  `footer` with a box, the layered tokens applied, no sideways scroll
+  against the page's client width, and no page or console errors.
+
+Options add checks:
+
+- `ecosystem: { fixture, text }` serves `fixture` as the footer
+  island's `ecosystem.json` and waits on each page for the footer to
+  show `text`, which proves the page's scripts ran.
+- `fallbacks` (selectors) and `fallbackPages` (default `["/"]`): each
+  rendered box paints a ground and holds AA contrast, in both themes,
+  at rest and hovered, at 390px and 1280px.
+- `consentPath`: the consent banner docks to the viewport bottom,
+  carries its height in `--consent-h`, and closes after a choice.
+- `lightboxPath`: the first lightbox link in `main` opens an image and
+  Escape closes it.
+- `imageLoading: { path, target }`: with the images held, the `target`
+  frame shows the loading state (isolated, label centered, dots
+  stepping), clears once they load, and keeps all three dots under
+  reduced motion.
+
+In CI the old engines need the system libraries of the Ubuntu they were
+built for: run the job in `mcr.microsoft.com/playwright:v1.21.1-focal`
+with Node 22 from `actions/setup-node` (the image's Node 16 has no
+`node:test`), and set `HOME: /root` on the test step, since Firefox
+refuses to start as root in another user's home. The floor folder
+needs the kit and `browser-floor.json`, so a job that skips the main
+install carries `node_modules/@half-built/tooling/src` in its build
+artifact.
 
 ## Version notes
 
