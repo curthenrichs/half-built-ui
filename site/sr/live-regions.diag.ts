@@ -1,8 +1,9 @@
 /* The VoiceOver live-region diagnostic. The nightly
    runs once reported the cookies page's saved line unspoken (on the
    repeat save, and in some runs on both) while NVDA spoke it every
-   time; the cause was how the specs listened (see phrases.ts). This
-   measures which writes VoiceOver speaks and which it drops. It is
+   time; the cause was how the specs listened (see phrases.mjs in the
+   tooling kit). This measures which writes VoiceOver speaks and which
+   it drops. It is
    a measurement, not a gate: run it by hand with diag.config.ts, never
    from the nightly workflow.
 
@@ -35,7 +36,7 @@ import {
   pressAndHear,
   saveSpokenLog,
   type PressHeard,
-} from "./phrases";
+} from "@half-built/tooling/test-kit/screen-readers/phrases.mjs";
 
 const envNumber = (name: string, fallback: number): number => {
   const n = Number(process.env[name]);

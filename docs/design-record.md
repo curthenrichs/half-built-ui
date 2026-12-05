@@ -247,7 +247,12 @@ container units, which are newer than the browser floor.
   runs its pages in current Chromium, Firefox, and WebKit
   (`site/test/engines.test.ts`) and in the floor engines themselves
   (`site/floor`, old Playwright releases: Chromium 99, Firefox 98,
-  WebKit 15.4). See the tooling README, Browser support floor.
+  WebKit 15.4). See the tooling README, Browser support floor. The
+  floor suite is a kit in `@half-built/tooling` (`test-kit/floor.mjs`,
+  2026-12-04) that the demo and the blog both call: their two copies
+  had drifted apart, each with fixes the other lacked. It imports only
+  Node, because a floor folder installs nothing but the old releases,
+  and each site passes in its engines, axe and pages.
 
 ## Consent
 
@@ -290,6 +295,17 @@ click-to-load only" rule once the demo really embedded YouTube.
   unchanged. It stays experimental until it has a longer nightly record,
   and Guidepup's setup can still fail on a runner. VoiceOver failures mark only their own job; NVDA
   failures turn the run red. Neither gates a push or a release.
+- The screen-reader harness lives in `@half-built/tooling` (owner,
+  2026-12-04: "the nvda and voiceover work could live in
+  half-built/tooling that would be on brand"): the phrase helpers, the
+  Playwright config, the consent flows and the runner setup, so the
+  blog runs the same flows against its own pages without copying them.
+  The site runs the kit as a consumer would, so the nightly proves what
+  consumers get. It ships as plain `.mjs` with `.d.mts` types, not
+  TypeScript, because Playwright does not transform files under
+  `node_modules` and Node refuses to strip types there. Mac CI is
+  developed in this public repo, where runner minutes are free, and
+  then ported to the private blog.
 
 ## Consumers
 

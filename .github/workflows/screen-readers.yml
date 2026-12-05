@@ -1,7 +1,8 @@
 name: Screen readers
 
-# The consent flows under real screen readers (site/sr): NVDA with
-# Chromium on Windows, VoiceOver with WebKit on macOS, through Guidepup.
+# The consent flows under real screen readers (site/sr, on the
+# @half-built/tooling screen-reader kit): NVDA with Chromium on
+# Windows, VoiceOver with WebKit on macOS, through Guidepup.
 # Nightly and by hand only. Nothing calls this from ci.yml or
 # release.yml, and nothing depends on it: screen-reader runs on shared
 # runners flake, so a failure is a signal to read the spoken log, never
@@ -39,13 +40,10 @@ jobs:
             experimental: false
             os: windows-latest
             browser: chromium
-            setup-flags: --ci
           - reader: voiceover
             experimental: true
             os: macos-latest
             browser: webkit
-            # --macos-record films a failed setup into ./recordings.
-            setup-flags: --ci --macos-record
     defaults:
       run:
         shell: bash
@@ -59,39 +57,20 @@ jobs:
         env: { PUPPETEER_SKIP_DOWNLOAD: "1" }
       - run: npm run build:site
       - run: npx playwright install ${{ matrix.browser }}
-      # Guidepup's setup needs Error.isError (Node 24) to print why it
-      # failed; on 22 it crashes while printing. The flows run on 22.
+      # @half-built/tooling's runner setup: the pinned @guidepup/setup
+      # (one retry on the flaky macOS step, a recording of a failed
+      # VoiceOver setup in ./recordings), the reader install, and hot
+      # corners off on macOS. Setup runs on Node 24, where Guidepup can
+      # print why it failed (it needs Error.isError); the flows run on 22.
       - uses: actions/setup-node@v5
-        if: matrix.reader == 'voiceover'
         with:
           node-version: 24
-      # The @guidepup/setup CLI is the supported route (the old
-      # guidepup/setup-action is archived and points here). setup
-      # readies the OS for automation (on macOS, the VoiceOver
-      # preferences and permissions, the step known to flake on hosted
-      # runners, so it gets one retry); install fetches the reader
-      # assets for the pinned @guidepup/guidepup.
       - name: Set up the screen reader
-        run: |
-          npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }} ||
-            npx --yes @guidepup/setup@0.29.3 setup ${{ matrix.setup-flags }}
+        run: node node_modules/@half-built/tooling/src/test-kit/screen-readers/runner-setup.mjs ${{ matrix.reader }}
       - uses: actions/setup-node@v5
-        if: matrix.reader == 'voiceover'
         with:
           node-version: 22
-      - run: npx --yes @guidepup/setup@0.29.3 install ${{ matrix.reader }}
-      # macOS opens a Quick Note from the bottom-right hot corner, and it
-      # took VoiceOver's focus in the banner flow (2026-12-02).
-      - name: Turn hot corners off
-        if: matrix.reader == 'voiceover'
-        run: |
-          for c in tl tr bl br; do
-            defaults write com.apple.dock "wvous-$c-corner" -int 1
-            defaults write com.apple.dock "wvous-$c-modifier" -int 0
-          done
-          killall Dock
-          sleep 5
-      # Playwright retries a failed flow once (site/sr/playwright.config.ts).
+      # Playwright retries a failed flow once (the kit's config.mjs).
       - run: npm run test:sr --workspace site -- --project ${{ matrix.reader }}
       - uses: actions/upload-artifact@v4
         if: always()

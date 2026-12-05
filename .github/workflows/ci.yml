@@ -109,7 +109,8 @@ jobs:
         working-directory: site
         env: { BROWSER_TESTS: "1", HOME: /root }
 
-  # The demo in the browsers at the support floor (site/floor/run.mjs):
+  # The demo in the browsers at the support floor (site/floor/run.mjs,
+  # on @half-built/tooling's floor kit, imported from the checkout):
   # Chromium 99 from Playwright 1.18, Firefox 98 and WebKit 15.4 from
   # Playwright 1.21. Those builds need the system libraries of the
   # Ubuntu they were made for, so the job runs in Playwright 1.21's own
