@@ -242,6 +242,22 @@ export async function launchChrome(
   });
 }
 
+/* One throwaway page load, for a suite's beforeAll. A fresh Chrome
+   pays for its first render (fonts, compile caches, the preview's own
+   first responses) inside whichever test opens a page first, and on a
+   CI runner that has pushed a first test past vitest's 5s budget while
+   every later test took about one second (half-built-ui #569, twice in
+   one run). beforeAll's own budget absorbs it instead. */
+export async function warmUp(browser: Browser, url: string): Promise<void> {
+  const p = await browser.newPage();
+
+  try {
+    await p.goto(url, { waitUntil: "networkidle0" });
+  } finally {
+    await p.close();
+  }
+}
+
 /* Paints and scrolls settle at once: no transition or animation leaves
    a color or a box mid-flight when a test reads it, and no smooth
    scroll is still moving when a test measures a box and clicks it. A

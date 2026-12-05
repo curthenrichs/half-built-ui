@@ -25,6 +25,7 @@ import {
   startPreview,
   stopPreview,
   launchChrome,
+  warmUp,
   desktopPage,
   phonePage,
   stopMotion,
@@ -122,6 +123,7 @@ describe.skipIf(!enabled)("browser suite", () => {
   beforeAll(async () => {
     server = await startPreview(PORT, "/");
     browser = await launchChrome();
+    await warmUp(browser, `${ORIGIN}/`);
   }, 90_000);
 
   afterAll(async () => {

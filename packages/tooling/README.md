@@ -278,6 +278,10 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
   scrollbar takes width. Assert the scrollbar's width is above 0 in
   such a test, so a runner with overlay scrollbars fails it loudly
   instead of passing it.
+- `warmUp(browser, url)`: loads `url` once in a throwaway page. Call it
+  in `beforeAll` after `launchChrome`, so Chrome's first, slowest
+  render is paid inside the hook's budget instead of by whichever
+  test opens a page first.
 - `desktopPage(browser, width?, height?)`: opens a desktop-viewport
   page.
 - `phonePage(browser, width?, height?)`: opens a touch, phone-viewport
