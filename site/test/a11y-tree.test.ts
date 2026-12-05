@@ -16,6 +16,7 @@ import {
   startPreview,
   stopPreview,
   launchChrome,
+  warmUp,
   desktopPage,
   stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
@@ -134,6 +135,7 @@ describe.skipIf(!enabled)("accessibility tree", () => {
   beforeAll(async () => {
     server = await startPreview(PORT, "/");
     browser = await launchChrome();
+    await warmUp(browser, `${ORIGIN}/`);
   }, 90_000);
 
   afterAll(async () => {

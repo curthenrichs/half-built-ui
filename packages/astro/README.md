@@ -291,9 +291,9 @@ skip link, the content wrapper, and the scroll-to-top button.
 | `lang` | `string` | `"en"` | The `<html lang>`. |
 | `skipLabel` | `string` | `"Skip to content"` | The skip link's text. |
 | `scrollTopLabel` | `string` | `"Scroll to top"` | The scroll-to-top button's accessible name. |
-| `consentStorageKey` | `string` | none | The consent storage key. Set, an inline head script stamps `data-consent-state` on `<html>` before paint (see [Consent module](#consent-module)). Left out, nothing about consent runs. |
+| `consentStorageKey` | `string` | none | The consent storage key. Set, Shell's one pre-paint head script also stamps `data-consent-state` on `<html>` before paint (see [Consent module](#consent-module)). Left out, nothing about consent runs. |
 | `consentVersion` | `number` | `1` | Must match `ConsentBanner`'s `version`. |
-| `codeThemeStorageKey` | `string` | none | The code block's light or dark choice. Set, an inline head script stamps `data-code-theme="light"` on `<html>` before paint for a stored light choice. Left out, code blocks start dark on every page. The same key as `mountCodeIslands`' `codeTheme.storageKey`. |
+| `codeThemeStorageKey` | `string` | none | The code block's light or dark choice. Set, Shell's one pre-paint head script also stamps `data-code-theme="light"` on `<html>` before paint for a stored light choice. Left out, code blocks start dark on every page. The same key as `mountCodeIslands`' `codeTheme.storageKey`. |
 
 | Slot | Where it renders |
 |---|---|
