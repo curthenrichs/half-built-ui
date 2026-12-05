@@ -1,47 +1,14 @@
 /* One preview server and one headless Chrome for a consumer's browser
-   suites. Adapted from a single-repo test helper:
-   that helper imported its Chrome finder from a sibling script, which
-   existed because that repo keeps a repo-wide scripts/ directory shared
-   by more than one tool. The tooling package has no such directory of
-   its own to point at, so findChrome is inlined below instead of adding
-   a sixth file outside the brief's five; its CHROME_CANDIDATES search
-   order carried over from that helper, with the macOS paths added
-   afterward for consumers off Windows and Linux CI. Everything else
-   here is the original: one definition of spawn, wait, launch, and
-   kill, so a consumer's suites do not each carry their own drifted
-   copy. */
-import { existsSync } from "node:fs";
+   suites: one definition of spawn, wait, launch, and kill, so a
+   consumer's suites do not each carry their own drifted copy. The
+   Chrome finder lives in find-chrome.mjs, plain JavaScript so Node
+   scripts can import it too, and is re-exported here. */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { Browser, Page } from "puppeteer-core";
+import { findChrome } from "./find-chrome.mjs";
 
-const CHROME_CANDIDATES = [
-  /* CHROME_PATH wins when set, for environments this list cannot know. */
-  process.env.CHROME_PATH ?? "",
-  "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-  `${process.env.LOCALAPPDATA ?? ""}/Google/Chrome/Application/chrome.exe`,
-  /* ubuntu-latest CI runners ship Chrome here. */
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium-browser",
-  "/usr/bin/chromium",
-  /* macOS */
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-];
-
-/** Absolute path to a local Chrome; throws naming every path checked. */
-export function findChrome(): string {
-  const chrome = CHROME_CANDIDATES.find((p) => p && existsSync(p));
-
-  if (chrome == null || chrome === "") {
-    throw new Error(
-      `Chrome not found; checked: ${CHROME_CANDIDATES.filter(Boolean).join(", ")}`,
-    );
-  }
-
-  return chrome;
-}
+export { findChrome };
 
 /* astro preview binds "localhost" to whichever address the resolver
    hands it first, and Node's fetch may resolve it differently: in a

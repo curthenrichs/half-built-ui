@@ -57,6 +57,7 @@ load anywhere.
 | `@half-built/tooling/prettier` | Prettier config object |
 | `@half-built/tooling/htmlvalidate` | html-validate config (JSON); copy it, see html-validate |
 | `@half-built/tooling/test-kit/browser-server.ts` | Preview server and headless Chrome helpers |
+| `@half-built/tooling/test-kit/find-chrome.mjs` | `findChrome()` for plain Node scripts |
 | `@half-built/tooling/test-kit/fresh-dist.ts` | Fails a suite that would read an old build |
 | `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
 | `@half-built/tooling/test-kit/screen-readers/config.mjs` | Playwright config for NVDA and VoiceOver runs |
@@ -254,8 +255,9 @@ to your copy.
 
 ## Test kit
 
-Both modules are TypeScript source; import them from Vitest (see
-Requirements).
+`browser-server.ts`, `fresh-dist.ts` and `helpers.ts` are TypeScript
+source; import them from Vitest (see Requirements). `find-chrome.mjs`
+and the screen-reader kit are plain JavaScript.
 
 From `@half-built/tooling/test-kit/browser-server.ts` (needs
 `puppeteer-core`):
@@ -263,7 +265,11 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
 - `findChrome()`: returns the absolute path to a local Chrome or
   Chromium install; throws naming every path it checked. `CHROME_PATH`
   overrides the search when set. The built-in candidates cover Windows,
-  the ubuntu-latest CI runner, and macOS (Chrome and Chromium).
+  the ubuntu-latest CI runner, and macOS (Chrome and Chromium). It
+  also ships alone as plain JavaScript,
+  `@half-built/tooling/test-kit/find-chrome.mjs`, for a Node script
+  outside Vitest, since Node will not load the `.ts` modules from
+  `node_modules`.
 - `startPreview(port, readyPath, { requireChrome? })`: spawns `astro
   preview` on `port` and resolves once `readyPath` answers 200. It
   probes `localhost`, `127.0.0.1`, and `[::1]`, so it finds the server
