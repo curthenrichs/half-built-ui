@@ -36,25 +36,17 @@ if ! node_ok; then
   fi
 fi
 
-# The same @guidepup/setup the nightly workflow pins, read from it so
-# the two never drift.
-SETUP="$(grep -o '@guidepup/setup@[0-9.]*' .github/workflows/screen-readers.yml | head -1)"
-
-if [[ -z "$SETUP" ]]; then
-  echo "mac-setup.sh: no @guidepup/setup pin in screen-readers.yml." >&2
-  exit 1
-fi
-
 PUPPETEER_SKIP_DOWNLOAD=1 npm ci
 npm run build:site
 npx playwright install webkit
 
-# Without --ci, setup is interactive on a desktop: where macOS will not
-# let it write a permission itself, it says which System Settings switch
-# to turn on (VoiceOver's "Allow VoiceOver to be controlled with
-# AppleScript", and Accessibility and Automation for the terminal).
-npx --yes "$SETUP" setup
-npx --yes "$SETUP" install voiceover
+# The tooling kit's runner setup, with the same @guidepup/setup pin the
+# nightly workflow uses. --desktop runs it interactive: where macOS
+# will not let it write a permission itself, it says which System
+# Settings switch to turn on (VoiceOver's "Allow VoiceOver to be
+# controlled with AppleScript", and Accessibility and Automation for
+# the terminal).
+node node_modules/@half-built/tooling/src/test-kit/screen-readers/runner-setup.mjs voiceover --desktop
 
 cat <<'EOF'
 

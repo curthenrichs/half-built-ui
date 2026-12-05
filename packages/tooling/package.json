@@ -1,6 +1,6 @@
 {
   "name": "@half-built/tooling",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Lint presets, the test kit, and the palette math for half-built sites.",
   "license": "MIT",
   "repository": {
@@ -35,6 +35,8 @@
     "typescript-eslint": "^8.65.0"
   },
   "peerDependencies": {
+    "@guidepup/playwright": "^0.21.0",
+    "@playwright/test": "^1.65.1",
     "eslint": "^10.8.0",
     "html-validate": "^9.7.1",
     "prettier": "^3.9.6",
@@ -42,6 +44,12 @@
     "vitest": "^2.1.9"
   },
   "peerDependenciesMeta": {
+    "@guidepup/playwright": {
+      "optional": true
+    },
+    "@playwright/test": {
+      "optional": true
+    },
     "html-validate": {
       "optional": true
     },

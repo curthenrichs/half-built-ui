@@ -290,6 +290,17 @@ click-to-load only" rule once the demo really embedded YouTube.
   unchanged. It stays experimental until it has a longer nightly record,
   and Guidepup's setup can still fail on a runner. VoiceOver failures mark only their own job; NVDA
   failures turn the run red. Neither gates a push or a release.
+- The screen-reader harness lives in `@half-built/tooling` (owner,
+  2026-12-04: "the nvda and voiceover work could live in
+  half-built/tooling that would be on brand"): the phrase helpers, the
+  Playwright config, the consent flows and the runner setup, so the
+  blog runs the same flows against its own pages without copying them.
+  The site runs the kit as a consumer would, so the nightly proves what
+  consumers get. It ships as plain `.mjs` with `.d.mts` types, not
+  TypeScript, because Playwright does not transform files under
+  `node_modules` and Node refuses to strip types there. Mac CI is
+  developed in this public repo, where runner minutes are free, and
+  then ported to the private blog.
 
 ## Consumers
 

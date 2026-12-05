@@ -13,6 +13,7 @@ Lint presets, the test kit, and the palette math for half-built sites.
 - [html-validate](#html-validate): the local copy and the inline-style
   allowlist
 - [Test kit](#test-kit)
+- [Screen readers](#screen-readers)
 - [Palette](#palette)
 - [Browser support floor](#browser-support-floor)
 - [Version notes](#version-notes)
@@ -29,8 +30,11 @@ Node `^22.13.0 || >=24`. Required peers: `eslint`, `stylelint`,
 `prettier`. The ESLint preset's TypeScript tier also needs
 `typescript` and a `tsconfig.json` (see ESLint). Optional peers:
 `html-validate` (the html-validate preset) and `vitest` (the test
-kit). The test kit's browser helpers also need `puppeteer-core`,
-installed by the consumer and tested with 25.x. It is not declared as
+kit). The screen-reader kit needs `@playwright/test` and
+`@guidepup/playwright` (optional peers) and `@guidepup/guidepup`, which
+`@guidepup/playwright` asks for (see Screen readers). The test kit's
+browser helpers also need `puppeteer-core`, installed by the consumer
+and tested with 25.x. It is not declared as
 a peer: npm walks optional peers when it resolves, and html-validate's
 chain (vitest, @vitest/browser, webdriverio) caps puppeteer-core at
 24.x, so declaring 25.x made a fresh install fail with ERESOLVE.
@@ -55,6 +59,10 @@ load anywhere.
 | `@half-built/tooling/test-kit/browser-server.ts` | Preview server and headless Chrome helpers |
 | `@half-built/tooling/test-kit/fresh-dist.ts` | Fails a suite that would read an old build |
 | `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
+| `@half-built/tooling/test-kit/screen-readers/config.mjs` | Playwright config for NVDA and VoiceOver runs |
+| `@half-built/tooling/test-kit/screen-readers/consent-flows.mjs` | The consent flows as a screen reader hears them |
+| `@half-built/tooling/test-kit/screen-readers/phrases.mjs` | Helpers for what a screen reader said |
+| `@half-built/tooling/test-kit/screen-readers/runner-setup.mjs` | Readies a CI runner for a screen reader (a script) |
 | `@half-built/tooling/palette` | The palette derivation and contrast math |
 | `@half-built/tooling/browser-floor` | The browser support floor (JSON) |
 
@@ -332,6 +340,114 @@ From `@half-built/tooling/test-kit/helpers.ts`:
   and the style snapshot).
 - `RecordingContext`: the shape `recordingContext()` returns (`calls`,
   `ops`, `ctx`).
+
+## Screen readers
+
+The consent flows from `@half-built/astro` under real screen readers,
+through [Guidepup](https://www.guidepup.dev/): NVDA with Chromium on
+Windows and VoiceOver with WebKit on macOS. Each test drives the
+reader's own cursor and asserts on the phrases it spoke. The half-built
+ui site runs this kit nightly.
+
+The kit is plain `.mjs` with `.d.mts` types beside each module.
+Playwright does not transform TypeScript under `node_modules`, so,
+unlike the rest of the test kit, it loads in a Playwright run as it is.
+
+```sh
+npm i -D @playwright/test @guidepup/playwright @guidepup/guidepup
+```
+
+A config file, for example `sr/playwright.config.ts`:
+
+```ts
+import { defineScreenReaderConfig } from "@half-built/tooling/test-kit/screen-readers/config.mjs";
+
+export default defineScreenReaderConfig({ port: 4400 });
+```
+
+`defineScreenReaderConfig({ port, cwd?, command?, testDir?, testMatch?, outputDir? })`
+returns a Playwright config with an `nvda` project (Desktop Chrome) and
+a `voiceover` project (Desktop Safari), one worker, headed browsers,
+one retry, and the `github` reporter on GitHub Actions. It starts
+`command` (default `npx astro preview --port <port>`) in `cwd` (default
+`..`, the parent of the config's folder) and refuses to reuse a server
+already on the port. It collects `*.sr.ts` from `testDir` (default
+`.`), and results land in `outputDir` (default `./results`). Relative
+paths resolve from the config file's folder. Pick a port no other suite
+uses.
+
+A spec file, for example `sr/consent.sr.ts`:
+
+```ts
+import { consentFlows } from "@half-built/tooling/test-kit/screen-readers/consent-flows.mjs";
+
+consentFlows();
+```
+
+`consentFlows({ bannerPath?, cookiesPath?, copy? })` registers two
+tests. The banner test opens `bannerPath` (default `/`), starts on the
+"Skip to cookie choices" link, chooses All cookies, hears the
+confirmation and hides the banner. The cookies page test opens
+`cookiesPath` (default `/cookies/`), allows additional cookies and
+hears the saved line on two saves in a row. Each test writes its whole
+spoken-phrase log to `spoken-phrases.json` in its results folder, pass
+or fail. `copy` takes the labels a site passes to `ConsentBanner` and
+`ConsentSettings` where they differ from the defaults (`skipLabel`,
+`allLabel`, `allDone`, `hideLabel`, `onLabel`, `saveLabel`,
+`savedLine`). `CONSENT_COPY` holds the defaults.
+
+A run takes over the machine's screen reader, so it belongs on a CI
+runner. Ready the runner first:
+
+```sh
+node node_modules/@half-built/tooling/src/test-kit/screen-readers/runner-setup.mjs <nvda|voiceover>
+```
+
+It runs the pinned `@guidepup/setup` (`GUIDEPUP_SETUP`): `setup --ci`
+with one retry (`--macos-record` for VoiceOver, which films a failed
+setup into `./recordings`), then `install` for the reader, then on
+macOS turns hot corners off, since the bottom-right corner's Quick Note
+took VoiceOver's focus in the banner flow. Run it under Node 24 or
+later; on 22 Guidepup's setup crashes while printing why it failed.
+`--desktop` is for a session on your own machine: setup runs
+interactive, with no retry and no recording, and hot corners are left
+alone. A GitHub Actions job, after `npm ci` and the site build:
+
+```yaml
+- run: npx playwright install ${{ matrix.browser }}
+- uses: actions/setup-node@v5
+  with:
+    node-version: 24
+- run: node node_modules/@half-built/tooling/src/test-kit/screen-readers/runner-setup.mjs ${{ matrix.reader }}
+- run: npx playwright test --config sr/playwright.config.ts --project ${{ matrix.reader }}
+```
+
+The matrix pairs `nvda` with `windows-latest` and `chromium`, and
+`voiceover` with `macos-latest` and `webkit`. The ui repo's
+`.github/workflows/screen-readers.yml` is a full example.
+
+From `phrases.mjs`, for specs of your own:
+
+- `normalize(phrase)`, `says(phrase, ...parts)`, `countSaid(log, ...parts)`:
+  loose matching that ignores case, punctuation and apostrophes, where
+  a substring is enough.
+- `nextUntil(sr, parts, max?)`: steps the reader forward until it
+  speaks every part, or fails naming what it heard last.
+- `expectStartsOn(sr, parts, timeoutMs?)`: fails unless the reader
+  speaks the phrase without moving, naming what it heard and, on macOS,
+  the app in front.
+- `pressAndHear(sr, parts, timeoutMs?)` and `expectHeardOnPress(sr,
+  parts)`: press what the reader is on and listen for the phrase. On
+  macOS VoiceOver's last phrase is read live (`voiceOverPhrase()`),
+  because Guidepup's own VoiceOver log adds nothing between commands
+  and misses a live region that speaks late.
+- `waitHeard(sr, parts, { times?, timeoutMs?, since? })` and
+  `listen(read, parts, timeoutMs)`: poll for a phrase and report what
+  was heard, for counting misses instead of failing on the first.
+- `frontmostApp()`: the app in front on macOS, for naming a runner
+  dialog that took the reader.
+- `saveSpokenLog(sr, testInfo)`: writes the spoken-phrase log; call it
+  from `afterEach`.
 
 ## Palette
 

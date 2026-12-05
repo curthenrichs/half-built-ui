@@ -1,17 +1,22 @@
-/* What a screen reader said, for the specs in this folder. Wording
-   differs between reader versions, so phrases match loosely: case,
-   punctuation and apostrophes are ignored and a substring is enough. */
+/* What a screen reader said, for screen-reader specs run through
+   Guidepup. Wording differs between reader versions, so phrases match
+   loosely: case, punctuation and apostrophes are ignored and a
+   substring is enough.
+
+   Plain .mjs with types in phrases.d.mts, not TypeScript: Playwright
+   does not transform files under node_modules, and Node refuses to
+   strip types there, so a .ts kit would not load in a consumer. */
 import { execFile } from "node:child_process";
 import { writeFile } from "node:fs/promises";
+import process from "node:process";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import type { ScreenReaderPlaywright } from "@guidepup/playwright";
-import type { TestInfo } from "@playwright/test";
 
 const run = promisify(execFile);
 
 /* "You’ve allowed all cookies." and "youve, allowed all cookies" both
    become "youve allowed all cookies". */
-export function normalize(phrase: string): string {
+export function normalize(phrase) {
   return phrase
     .toLowerCase()
     .replace(/['‘’]/g, "")
@@ -19,19 +24,15 @@ export function normalize(phrase: string): string {
     .trim();
 }
 
-export const says = (phrase: string, ...parts: string[]): boolean =>
+export const says = (phrase, ...parts) =>
   parts.every((part) => normalize(phrase).includes(normalize(part)));
 
-export const countSaid = (log: string[], ...parts: string[]): number =>
+export const countSaid = (log, ...parts) =>
   log.filter((phrase) => says(phrase, ...parts)).length;
 
 /* Steps the reader's cursor forward until it speaks every part, or
    fails naming what it heard last. */
-export async function nextUntil(
-  sr: ScreenReaderPlaywright,
-  parts: string[],
-  max = 40,
-): Promise<void> {
+export async function nextUntil(sr, parts, max = 40) {
   for (let i = 0; i < max; i++) {
     await sr.next();
     if (says(await sr.lastSpokenPhrase(), ...parts)) return;
@@ -48,17 +49,17 @@ export async function nextUntil(
    timeout, so a caller can count misses instead of failing on the
    first. */
 export async function waitHeard(
-  sr: ScreenReaderPlaywright,
-  parts: string[],
+  sr,
+  parts,
   { times = 1, timeoutMs = 15_000, since = 0 } = {},
-): Promise<boolean> {
+) {
   const until = Date.now() + timeoutMs;
 
   while (Date.now() < until) {
     const log = await sr.spokenPhraseLog();
 
     if (countSaid(log.slice(since), ...parts) >= times) return true;
-    await new Promise((r) => setTimeout(r, 250));
+    await sleep(250);
   }
 
   return false;
@@ -68,7 +69,7 @@ export async function waitHeard(
    Guidepup's own log cannot hear a live region that speaks late: its
    default capture looks once, just after a command, and adds nothing
    between commands. (NVDA's log is fed by a live socket.) */
-export const voiceOverPhrase = async (): Promise<string> => {
+export const voiceOverPhrase = async () => {
   const { stdout } = await run(
     "osascript",
     ["-e", 'tell application "VoiceOver" to return content of last phrase'],
@@ -78,24 +79,12 @@ export const voiceOverPhrase = async (): Promise<string> => {
   return stdout.trim();
 };
 
-export interface Heard {
-  heard: boolean;
-  /* Every change of phrase, with ms since listening began. */
-  timeline: { ms: number; phrase: string }[];
-  reads: number;
-  readErrors: number;
-}
-
 /* Reads phrases until one says every part, or the timeout. The same
    words twice in a row look like one phrase, so the caller first makes
    sure the last phrase is something else. */
-export async function listen(
-  read: () => Promise<string>,
-  parts: string[],
-  timeoutMs: number,
-): Promise<Heard> {
+export async function listen(read, parts, timeoutMs) {
   const start = Date.now();
-  const out: Heard = { heard: false, timeline: [], reads: 0, readErrors: 0 };
+  const out = { heard: false, timeline: [], reads: 0, readErrors: 0 };
 
   while (Date.now() - start < timeoutMs) {
     try {
@@ -112,27 +101,16 @@ export async function listen(
       out.readErrors += 1;
     }
 
-    await new Promise((r) => setTimeout(r, 50));
+    await sleep(50);
   }
 
   return out;
 }
 
-export interface PressHeard extends Heard {
-  /* False when the phrase was already the last one spoken before the
-     press, so hearing it would prove nothing. */
-  armed: boolean;
-  ms: number | null;
-}
-
 /* Presses what the reader is on and listens for the phrase. On macOS
    VoiceOver's phrase is read live; elsewhere the log is counted from
    where it stood before the press. */
-export async function pressAndHear(
-  sr: ScreenReaderPlaywright,
-  parts: string[],
-  timeoutMs = 15_000,
-): Promise<PressHeard> {
+export async function pressAndHear(sr, parts, timeoutMs = 15_000) {
   if (process.platform !== "darwin") {
     const since = (await sr.spokenPhraseLog()).length;
     const start = Date.now();
@@ -169,10 +147,7 @@ export async function pressAndHear(
 }
 
 /* pressAndHear that fails the test on a miss. */
-export async function expectHeardOnPress(
-  sr: ScreenReaderPlaywright,
-  parts: string[],
-): Promise<void> {
+export async function expectHeardOnPress(sr, parts) {
   const r = await pressAndHear(sr, parts);
 
   if (!r.armed || !r.heard) {
@@ -183,7 +158,7 @@ export async function expectHeardOnPress(
 }
 
 /* The app in front: names a runner dialog that has taken the reader. */
-export async function frontmostApp(): Promise<string> {
+export async function frontmostApp() {
   if (process.platform !== "darwin") return "";
 
   try {
@@ -209,11 +184,7 @@ export async function frontmostApp(): Promise<string> {
    the timeout, without moving it. Guidepup reads once just after its
    command, so a late phrase needs the wait. A failure names what was
    heard and the app in front. */
-export async function expectStartsOn(
-  sr: ScreenReaderPlaywright,
-  parts: string[],
-  timeoutMs = 5000,
-): Promise<void> {
+export async function expectStartsOn(sr, parts, timeoutMs = 5000) {
   const first = await sr.lastSpokenPhrase();
 
   if (says(first, ...parts)) return;
@@ -232,12 +203,9 @@ export async function expectStartsOn(
   }
 }
 
-/* Every test writes its whole spoken-phrase log to its results folder,
-   pass or fail, for the workflow's artifact. Call from afterEach. */
-export async function saveSpokenLog(
-  sr: ScreenReaderPlaywright,
-  testInfo: TestInfo,
-): Promise<void> {
+/* Writes the test's whole spoken-phrase log to its results folder,
+   pass or fail, for a workflow artifact. Call from afterEach. */
+export async function saveSpokenLog(sr, testInfo) {
   const log = await sr.spokenPhraseLog().catch(() => []);
 
   await writeFile(

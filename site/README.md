@@ -41,8 +41,11 @@ Guidepup: NVDA with Chromium on Windows and VoiceOver with WebKit on
 macOS. It proves that a reader can reach the banner from the "Skip to
 cookie choices" link, choose All cookies, and hear the confirmation,
 and that the cookies page speaks its saved line on every save, not
-just the first. The flows live in `sr/` and run with `npm run
-test:sr`, which is kept out of `npm test` and `test:browser`. Every
+just the first. The config, the flows and the runner setup come from
+`@half-built/tooling`'s screen-reader kit, used here exactly as a
+consumer uses it: `sr/playwright.config.ts` and `sr/consent.sr.ts`
+only call it. They run with `npm run test:sr`, which is kept out of
+`npm test` and `test:browser`. Every
 run uploads the spoken-phrase logs. It does not gate pushes or
 releases: hosted runners make screen-reader timing flaky, so a red
 night means reading the log, not a blocked release. NVDA is the
