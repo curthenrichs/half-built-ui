@@ -19,6 +19,11 @@ import {
   phonePage,
   stopMotion,
 } from "@half-built/tooling/test-kit/browser-server.ts";
+import {
+  REFLOW_CONDITIONS,
+  reflowPage,
+  sideways,
+} from "@half-built/tooling/test-kit/reflow.ts";
 import sharp from "sharp";
 import { COMPONENT_GROUPS, SECTIONS, SECTION_TOC } from "../src/data/sections";
 import {
@@ -1625,157 +1630,85 @@ describe.skipIf(!enabled)("demo coverage", () => {
     },
   );
 
-  /* WCAG 1.4.10 reflow: a 320px window (a 1280px one at 400% zoom) loses
-     nothing sideways, with each overlay open too. */
-  describe.each([
-    ["a 320px window", 320, 640, ""],
-    [
-      "text spacing (WCAG 1.4.12)",
-      390,
-      844,
-      "* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }",
-    ],
-    [
-      "200% text (WCAG 1.4.4)",
-      390,
-      844,
-      "html { font-size: 200% !important; }",
-    ],
-  ])("with %s", (_label, width, height, css) => {
-    const narrow = async (path: string): Promise<Page> => {
-      const p = await open(true);
+  /* WCAG 1.4.10 reflow, 1.4.12 text spacing and 1.4.4 resized text,
+     through the tooling kit (test-kit/reflow.ts): a 320px window (a
+     1280px one at 400% zoom) loses nothing sideways, with each overlay
+     open too. */
+  describe.each(REFLOW_CONDITIONS.map((c) => [c.label, c] as const))(
+    "with %s",
+    (_label, condition) => {
+      const narrow = async (path: string): Promise<Page> =>
+        reflowPage(await open(true), `${ORIGIN}${path}`, condition);
 
-      await p.setViewport({ width, height, hasTouch: true });
-      await p.goto(`${ORIGIN}${path}`, { waitUntil: "networkidle0" });
-      await stopMotion(p);
-      if (css) await p.addStyleTag({ content: css });
+      it.each([
+        "/",
+        "/privacy/",
+        "/cookies/",
+        "/accessibility/",
+        "/terms/",
+        "/search/",
+        "/2026/09/01/sample-published/",
+        "/no-such-page/",
+      ])("%s reflows", async (path) => {
+        const p = await narrow(path);
+        const got = await sideways(p);
 
-      return p;
-    };
+        await p.close();
 
-    /* Whatever crosses the window's sides outside a scrolling box, and
-       text cut off inside its own. */
-    const sideways = (
-      p: Page,
-    ): Promise<{ page: number; out: string[]; cut: string[] }> =>
-      p.evaluate(() => {
-        const width = document.documentElement.clientWidth;
-        const modal = document.querySelector("dialog:modal");
-
-        const boxed = (el: Element): boolean => {
-          for (let a = el.parentElement; a; a = a.parentElement) {
-            if (getComputedStyle(a).overflowX !== "visible") return true;
-          }
-
-          return false;
-        };
-
-        const out = [...(modal ?? document.body).querySelectorAll("*")]
-          .filter((el) => {
-            const r = el.getBoundingClientRect();
-
-            return (
-              r.width > 0 &&
-              (r.right > width + 1 || r.left < -1) &&
-              getComputedStyle(el).visibility !== "hidden" &&
-              !el.closest(".screen-reader-text, .skip-link") &&
-              !boxed(el)
-            );
-          })
-          .map((el) => `${el.tagName.toLowerCase()}.${el.className}`);
-
-        const cut = [...(modal ?? document.body).querySelectorAll("*")]
-          .filter((el) => {
-            const s = getComputedStyle(el);
-
-            return (
-              el.clientWidth > 0 &&
-              s.overflowX === "hidden" &&
-              s.visibility !== "hidden" &&
-              el.scrollWidth > el.clientWidth + 1 &&
-              [...el.childNodes].some(
-                (n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim(),
-              ) &&
-              !el.closest(".screen-reader-text, .skip-link")
-            );
-          })
-          .map((el) => `${el.className}: ${el.textContent.trim()}`);
-
-        return {
-          page: document.documentElement.scrollWidth - width,
-          out,
-          cut,
-        };
+        expect(got.page).toBeLessThanOrEqual(0);
+        expect(got.out).toEqual([]);
+        expect(got.cut).toEqual([]);
       });
 
-    it.each([
-      "/",
-      "/privacy/",
-      "/cookies/",
-      "/accessibility/",
-      "/terms/",
-      "/search/",
-      "/2026/09/01/sample-published/",
-      "/no-such-page/",
-    ])("%s reflows", async (path) => {
-      const p = await narrow(path);
-      const got = await sideways(p);
+      it.each([
+        ["mobile menu", ".menu-toggle", "#primary-menu"],
+        ["search flyout", ".navigation-search-icon", ".navigation-search-form"],
+        ["palette", ".site-knob > summary", ".site-toolbar-body"],
+        ["toc", ".toc-inline > summary", ".toc-inline-body"],
+        ["popout", "[data-popout-label]", "dialog.popout[open]"],
+        ["plate modal", ".plate-frame-corner", "dialog[open] .pm-plate"],
+        ["path player", ".demo-path-player", "dialog[open] .pp-viewbox"],
+        ["lightbox", "a.lightbox-link", "dialog[open] .lb-viewbox"],
+      ])("the open %s fits", async (_, trigger, opened) => {
+        const p = await narrow("/");
 
-      await p.close();
+        await p.$eval(trigger, (el) => {
+          el.scrollIntoView({ block: "center" });
+          (el as HTMLElement).click();
+        });
 
-      expect(got.page).toBeLessThanOrEqual(0);
-      expect(got.out).toEqual([]);
-      expect(got.cut).toEqual([]);
-    });
+        await p.waitForSelector(opened, { visible: true, timeout: 5000 });
+        await new Promise((done) => setTimeout(done, 300));
 
-    it.each([
-      ["mobile menu", ".menu-toggle", "#primary-menu"],
-      ["search flyout", ".navigation-search-icon", ".navigation-search-form"],
-      ["palette", ".site-knob > summary", ".site-toolbar-body"],
-      ["toc", ".toc-inline > summary", ".toc-inline-body"],
-      ["popout", "[data-popout-label]", "dialog.popout[open]"],
-      ["plate modal", ".plate-frame-corner", "dialog[open] .pm-plate"],
-      ["path player", ".demo-path-player", "dialog[open] .pp-viewbox"],
-      ["lightbox", "a.lightbox-link", "dialog[open] .lb-viewbox"],
-    ])("the open %s fits", async (_, trigger, opened) => {
-      const p = await narrow("/");
+        const got = await sideways(p);
 
-      await p.$eval(trigger, (el) => {
-        el.scrollIntoView({ block: "center" });
-        (el as HTMLElement).click();
+        await p.close();
+
+        expect(got.page).toBeLessThanOrEqual(0);
+        expect(got.out).toEqual([]);
+        expect(got.cut).toEqual([]);
       });
 
-      await p.waitForSelector(opened, { visible: true, timeout: 5000 });
-      await new Promise((done) => setTimeout(done, 300));
+      it("the consent banner fits", async () => {
+        const p = await narrow("/");
 
-      const got = await sideways(p);
+        await p.evaluate(() => {
+          localStorage.clear();
+          document.querySelector<HTMLElement>("[data-consent-open]")?.click();
+        });
 
-      await p.close();
+        await p.waitForSelector("[data-consent-banner]", { visible: true });
 
-      expect(got.page).toBeLessThanOrEqual(0);
-      expect(got.out).toEqual([]);
-      expect(got.cut).toEqual([]);
-    });
+        const got = await sideways(p);
 
-    it("the consent banner fits", async () => {
-      const p = await narrow("/");
+        await p.close();
 
-      await p.evaluate(() => {
-        localStorage.clear();
-        document.querySelector<HTMLElement>("[data-consent-open]")?.click();
+        expect(got.page).toBeLessThanOrEqual(0);
+        expect(got.out).toEqual([]);
+        expect(got.cut).toEqual([]);
       });
-
-      await p.waitForSelector("[data-consent-banner]", { visible: true });
-
-      const got = await sideways(p);
-
-      await p.close();
-
-      expect(got.page).toBeLessThanOrEqual(0);
-      expect(got.out).toEqual([]);
-      expect(got.cut).toEqual([]);
-    });
-  });
+    },
+  );
 
   /* The square takes the height everything under it leaves, however
      long the caption is, and the modal does not scroll for it. */

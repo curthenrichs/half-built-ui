@@ -775,6 +775,46 @@ describe.skipIf(!enabled)("browser suite", () => {
     }
   }, 30_000);
 
+  /* The title link sits 1px under the category row, so it cannot lean
+     on 2.5.8's spacing exception: a chip over the title's center clips
+     its 24px circle (the blog's archive hit it). Each line of the link
+     is a 24px target by itself, from inline padding that moves no line:
+     the title block stays its lines times its line-height. At 390px the
+     title is 16px on a 20.8px line, the size that fell short. */
+  it.each([
+    ["at 1280px", () => open()],
+    ["at 390px", () => openPhone()],
+  ])(
+    "card title links are 24px targets on every line, without moving a line, %s",
+    async (_, opener) => {
+      const p = await opener();
+
+      const m = await p.$$eval(".post-item .entry-title", (titles) =>
+        titles.map((t) => {
+          const a = t.querySelector("a");
+          if (!a) throw new Error("a card title with no link");
+          const rects = [...a.getClientRects()].map((r) => r.height);
+          const lineHeight = parseFloat(getComputedStyle(t).lineHeight);
+
+          return {
+            rects,
+            height: t.getBoundingClientRect().height,
+            lines: Math.round(t.getBoundingClientRect().height / lineHeight),
+            lineHeight,
+          };
+        }),
+      );
+
+      expect(m.length).toBeGreaterThan(0);
+
+      for (const t of m) {
+        for (const h of t.rects) expect(h).toBeGreaterThanOrEqual(24);
+        expect(t.height).toBeCloseTo(t.lines * t.lineHeight, 0);
+      }
+    },
+    30_000,
+  );
+
   /* No demo card has more categories than fit, so this one is given
      some: the row must overflow and ellipsize on its single line, never
      wrap to a second, and the added links keep their 26px boxes inside
