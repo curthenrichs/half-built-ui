@@ -26,7 +26,12 @@ export function buildLoadingLabel(doc: Document): HTMLSpanElement {
     dots.append(dot);
   }
 
-  label.append(prompt, "Loading", dots);
+  /* One row inside the label, so the pattern can hide all of it in a
+     frame too small to hold it. */
+  const row = doc.createElement("span");
+  row.className = "img-loading-row";
+  row.append(prompt, "Loading", dots);
+  label.append(row);
   return label;
 }
 

@@ -383,6 +383,12 @@ describe("css pins", () => {
     expect(css).toMatch(/\.img-frame\[data-loading\]/);
     expect(css).toMatch(/\.img-loading-prompt\s*\{[^}]*var\(--accent-1-ink\)/);
     expect(css).toMatch(/\.img-loading\s*\{[^}]*var\(--ink-muted\)/);
+    expect(css).toMatch(/\.img-loading\s*\{[^}]*container-type: inline-size/);
+
+    expect(css).toMatch(
+      /@container \(width < 12\.6ch\)\s*\{\s*\.img-loading-row\s*\{\s*display: none/,
+    );
+
     expect(css).toMatch(/@keyframes img-loading-dot-[123]\s*\{[^}]*visibility/);
 
     expect(css).toMatch(
