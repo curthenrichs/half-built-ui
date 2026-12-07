@@ -231,7 +231,14 @@ const heroStyle = heroPosition ? `object-position: ${heroPosition}` : undefined;
     font-family: var(--font-body);
   }
 
+  /* Each line of the link is a 24px target on its own (WCAG 2.5.8):
+     at 16px on a 1.3 line it measured 21px, 1px under the category row,
+     so a chip over the title's center clipped the spacing exception's
+     24px circle (owner, 2026-12-06: pad, don't move). Vertical padding
+     on an inline box grows the target and its rings without moving a
+     line. */
   .entry-title a {
+    padding-block: 2px;
     color: var(--ink);
     display: inline;
     text-decoration-line: underline;
