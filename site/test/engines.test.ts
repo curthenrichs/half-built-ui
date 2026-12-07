@@ -28,6 +28,7 @@ import {
   startPreview,
   stopPreview,
 } from "@half-built/tooling/test-kit/browser-server.ts";
+import { setTheme } from "@half-built/tooling/test-kit/floor.mjs";
 
 const enabled = process.env.BROWSER_TESTS === "1";
 
@@ -1068,4 +1069,42 @@ describe.skipIf(!enabled)("engine smoke", () => {
       await browser.close();
     }
   }, 30_000);
+});
+
+/* The floor kit's contrast checks flip the theme with setTheme and read
+   colors straight after. Links ease their colors (--transition), so
+   setTheme must resolve only once the fade it started is over, or axe
+   reads a color between the two themes. A slow fade makes a mid-fade
+   read certain; the CSS animation alongside never ends and must not
+   hold it up. */
+describe.skipIf(!enabled)("floor kit setTheme", () => {
+  it.each(ENGINES)(
+    "%s: resolves with the new theme's colors fully painted",
+    async (_name, engine) => {
+      const browser = await engine.launch();
+
+      try {
+        const page = await browser.newPage();
+
+        await page.setContent(`
+          <style>
+            a { color: rgb(0, 0, 0); transition: color 0.6s linear; }
+            [data-theme="dark"] a { color: rgb(255, 255, 255); }
+            i { animation: spin 1s linear infinite; }
+            @keyframes spin { to { transform: rotate(1turn); } }
+          </style>
+          <a href="#">link</a><i>dot</i>
+        `);
+
+        await setTheme(page, "dark");
+
+        expect(await page.$eval("a", (a) => getComputedStyle(a).color)).toBe(
+          "rgb(255, 255, 255)",
+        );
+      } finally {
+        await browser.close();
+      }
+    },
+    30_000,
+  );
 });

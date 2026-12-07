@@ -17,7 +17,7 @@
    Run it with `node --test`. */
 /* Node's URL, and the page globals the evaluate() callbacks run with
    in the browser: */
-/* global URL, document, window, getComputedStyle, requestAnimationFrame, setTimeout, CSS */
+/* global URL, document, window, getComputedStyle, requestAnimationFrame, setTimeout, CSS, CSSTransition */
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -113,9 +113,22 @@ async function settledColors(el) {
   );
 }
 
-async function setTheme(page, theme) {
+/* Flips the root's data-theme and resolves once the color transitions
+   the flip started have finished (--transition eases colors over
+   0.1s), so a contrast read never lands mid-fade. Reading the running
+   animations flushes style, which is what starts the transitions; CSS
+   animations (loading dots) loop forever and are left out. */
+export async function setTheme(page, theme) {
   await page.evaluate(async (t) => {
     document.documentElement.dataset.theme = t;
+
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished.catch(() => {})),
+    );
+
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }, theme);
 }

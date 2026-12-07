@@ -42,3 +42,12 @@ export const TYPES: Record<string, string>;
 export function serveDist(dist: string | URL): Promise<Server>;
 
 export function floorSuite(options: FloorOptions): void;
+
+/* Flips the root's data-theme and resolves once the color transitions
+   it started have finished. Takes a Playwright page. */
+export function setTheme(
+  page: {
+    evaluate<A>(fn: (arg: A) => Promise<void>, arg: A): Promise<void>;
+  },
+  theme: string,
+): Promise<void>;
