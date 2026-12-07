@@ -1047,10 +1047,28 @@
     opacity: 0;
     pointer-events: none;
     transition: var(--transition-fade);
+
+    /* The label covers its frame, so the frame sets its width and the
+       row below can ask whether it fits. */
+    /* stylelint-disable-next-line plugin/use-baseline -- older browsers keep the label */
+    container-type: inline-size;
   }
 
   [data-loading] > .img-loading {
     opacity: 1;
+  }
+
+  /* A frame can be as small as an icon. The label is decoration, so a
+     frame too narrow for the whole row shows none of it rather than
+     spilling over its neighbors. 12.6ch is the row in the monospace
+     body face ("$>", its 0.6ch margin, "Loading" and three dots), and
+     ch follows the text size, so 200% text moves the cutoff with it.
+     Engines without container queries keep the row. */
+  /* stylelint-disable-next-line plugin/use-baseline -- older browsers keep the label */
+  @container (width < 12.6ch) {
+    .img-loading-row {
+      display: none;
+    }
   }
 
   /* Prompt, word, and dots sit in one centered row; hidden dots keep

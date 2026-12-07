@@ -240,12 +240,15 @@ in scoped styles.
   pseudo-element.
 - `.bracket-frame`: 2px top and bottom rules with 2px edge verticals
   fading through the middle, the layout's signature enclosure.
-- `.img-frame` (with `.img-loading`, `.img-loading-prompt`,
-  `.img-loading-dots`): the image loading state. `SmartImage` wraps its
+- `.img-frame` (with `.img-loading`, `.img-loading-row`,
+  `.img-loading-prompt`, `.img-loading-dots`): the image loading state. `SmartImage` wraps its
   image in `.img-frame`; while the frame carries `data-loading` (set by
   `@half-built/astro`'s `scripts/image-loading`, never by the server) it
   draws the bracket frame on `--band`, holds the image transparent, and
-  shows the centered `$> Loading...` label. Any `[data-loading]` parent
+  shows the centered `$> Loading...` label. A frame too narrow for the
+  whole label (an icon-sized image, or a small one at 200% text) shows
+  no label; `.img-loading` is a size container for that check, so
+  engines without container queries keep the label. Any `[data-loading]` parent
   shows an `.img-loading` child, which is how the lightbox viewbox reuses
   the label.
 - `.boxed-label`: a bordered 2px label box on the page background,

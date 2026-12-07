@@ -50,9 +50,11 @@ describe("image loading island (DOM runtime)", () => {
     vi.useRealTimers();
   });
 
-  it("builds the label as prompt, word, and three dot spans", () => {
+  it("builds the label as one row of prompt, word, and three dot spans", () => {
     const label = buildLoadingLabel(document);
     expect(label.getAttribute("aria-hidden")).toBe("true");
+    expect(label.children.length).toBe(1);
+    expect(label.firstElementChild?.className).toBe("img-loading-row");
     expect(label.querySelector(".img-loading-prompt")?.textContent).toBe("$>");
     expect(label.querySelectorAll(".img-loading-dots i").length).toBe(3);
     expect(label.textContent).toBe("$>Loading...");

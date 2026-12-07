@@ -681,6 +681,11 @@ Options add checks:
   stepping), clears once they load, and keeps all three dots under
   reduced motion.
 
+`setTheme(page, theme)` is exported too: it sets the root's
+`data-theme` and resolves once the color transitions the change started
+have finished, so a contrast read never lands mid-fade. The suite's
+theme checks use it.
+
 In CI the old engines need the system libraries of the Ubuntu they were
 built for: run the job in `mcr.microsoft.com/playwright:v1.21.1-focal`
 with Node 22 from `actions/setup-node` (the image's Node 16 has no

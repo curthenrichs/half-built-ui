@@ -1589,7 +1589,9 @@ carries `data-loading`: it shows the `.bracket-frame` look on the
 none to three. The image stays transparent, so the browser never draws
 its alt text. On `load` or `error` the mark clears and the image fades
 in; a broken image then shows its alt text. Reduced motion holds the
-label at three dots. The styles are the `img-loading` pattern in
+label at three dots. A frame too narrow for the whole label, such as
+an icon-sized image or a small one at 200% text, shows no label rather
+than letting it spill over its neighbors. The styles are the `img-loading` pattern in
 `@half-built/css/patterns.css`.
 
 The script sets the mark, never the server, so without JS an image

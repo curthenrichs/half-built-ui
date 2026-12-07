@@ -727,6 +727,76 @@ describe.skipIf(!enabled)("browser suite", () => {
     expect(surfaces[0], "the theme never changed").not.toBe(surfaces[1]);
   }, 30_000);
 
+  /* A frame can be any size, down to an icon, and the label is
+     decoration: it shows only where all of it fits, and a frame too
+     small for it shows none rather than spilling over its neighbors.
+     Checked at 100% and 200% text (WCAG 1.4.4), since the label's
+     width follows the text size. */
+  it("the loading label shows only in a frame wide enough to hold it", async () => {
+    const p = await open();
+
+    for (const size of ["100%", "200%"]) {
+      const m = await p.evaluate(async (s) => {
+        document.documentElement.style.fontSize = s;
+        const demo = document.querySelector(".demo-img-loading");
+        if (!demo) return null;
+        const frames: HTMLElement[] = [];
+
+        for (let w = 16; w <= 320; w += 4) {
+          const f = demo.cloneNode(true) as HTMLElement;
+          f.classList.remove("demo-img-loading");
+          f.style.cssText = `display: block; position: relative; width: ${w}px; height: 44px;`;
+          document.body.append(f);
+          frames.push(f);
+        }
+
+        await new Promise((done) => requestAnimationFrame(done));
+
+        const rows = frames.map((f) => {
+          const row = f.querySelector<HTMLElement>(".img-loading-row");
+          const fr = f.getBoundingClientRect();
+          const rr = row?.getBoundingClientRect();
+
+          return {
+            width: fr.width,
+            shown: row ? getComputedStyle(row).display !== "none" : false,
+            inside: rr
+              ? rr.left >= fr.left - 0.5 && rr.right <= fr.right + 0.5
+              : false,
+            natural: row?.scrollWidth ?? 0,
+          };
+        });
+
+        for (const f of frames) f.remove();
+        document.documentElement.style.fontSize = "";
+        return rows;
+      }, size);
+
+      expect(m, "no loading specimen on the page").not.toBeNull();
+      const rows = m ?? [];
+      const natural = Math.max(...rows.map((r) => r.natural));
+      expect(natural, size).toBeGreaterThan(0);
+
+      for (const r of rows) {
+        const fits = r.width >= natural - 0.5;
+
+        expect({ size, width: r.width, shown: r.shown }).toEqual({
+          size,
+          width: r.width,
+          shown: fits,
+        });
+
+        if (r.shown) {
+          expect({ size, width: r.width, inside: r.inside }).toEqual({
+            size,
+            width: r.width,
+            inside: true,
+          });
+        }
+      }
+    }
+  }, 30_000);
+
   /* The category row's targets (24px for 2.5.8, plus 2px headroom) must not cost the ring or
      the one-line ellipsis: each link's border box stays inside the
      row's clip box, so the inset focus ring keeps all four sides, and
