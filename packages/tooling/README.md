@@ -58,6 +58,7 @@ load anywhere.
 | `@half-built/tooling/htmlvalidate` | html-validate config (JSON); copy it, see html-validate |
 | `@half-built/tooling/test-kit/browser-server.ts` | Preview server and headless Chrome helpers |
 | `@half-built/tooling/test-kit/find-chrome.mjs` | `findChrome()` for plain Node scripts |
+| `@half-built/tooling/test-kit/reflow.ts` | Reflow, text spacing and 200% text checks |
 | `@half-built/tooling/test-kit/fresh-dist.ts` | Fails a suite that would read an old build |
 | `@half-built/tooling/test-kit/helpers.ts` | jsdom and fake-timer helpers |
 | `@half-built/tooling/test-kit/floor.mjs` | The browser-floor suite (import by path; see Browser support floor) |
@@ -256,7 +257,7 @@ to your copy.
 
 ## Test kit
 
-`browser-server.ts`, `fresh-dist.ts` and `helpers.ts` are TypeScript
+`browser-server.ts`, `reflow.ts`, `fresh-dist.ts` and `helpers.ts` are TypeScript
 source; import them from Vitest (see Requirements). `find-chrome.mjs`,
 the screen-reader kit and the floor kit are plain JavaScript.
 
@@ -316,6 +317,33 @@ import {
   launchChrome,
   desktopPage,
 } from "@half-built/tooling/test-kit/browser-server.ts";
+```
+
+From `@half-built/tooling/test-kit/reflow.ts` (needs `puppeteer-core`),
+for WCAG 1.4.10 reflow, 1.4.12 text spacing and 1.4.4 resized text,
+which axe does not check:
+
+- `REFLOW_CONDITIONS`: three `{ label, width, height, css }` entries. A
+  320x640 window (a 1280px one at 400% zoom), 390x844 with the 1.4.12
+  spacing overrides, and 390x844 at 200% text.
+- `reflowPage(page, url, condition)`: sizes the page as a touch screen,
+  loads `url`, stops motion and adds the condition's style. Set up
+  storage or routes on the page first.
+- `sideways(page)`: resolves `{ page, out, cut }`: how far the page
+  scrolls sideways past the window, the elements crossing its sides
+  outside a scrolling box, and text cut off inside its own box. An open
+  modal dialog is measured alone. A page passes with `page <= 0` and
+  both lists empty.
+
+```ts
+for (const condition of REFLOW_CONDITIONS) {
+  const p = await reflowPage(await phonePage(browser), `${ORIGIN}/`, condition);
+  const got = await sideways(p);
+
+  expect(got.page).toBeLessThanOrEqual(0);
+  expect(got.out).toEqual([]);
+  expect(got.cut).toEqual([]);
+}
 ```
 
 From `@half-built/tooling/test-kit/fresh-dist.ts`:
