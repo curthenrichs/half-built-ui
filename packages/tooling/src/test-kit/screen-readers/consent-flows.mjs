@@ -8,7 +8,13 @@
    results folder, pass or fail, for the workflow's artifact.
 
    Playwright gives each test a fresh browser context, so storage is
-   empty and the banner asks. */
+   empty and the banner asks.
+
+   bannerPath takes one page or a list; the banner test runs once per
+   page. Include a quiet page, one where nothing else reacts to a
+   consent change: a page whose embeds rewrite themselves on the choice
+   makes NVDA refresh and read the focus, which once hid a confirmation
+   NVDA never spoke anywhere else (screen-reader runs, 2026-12-08). */
 import { screenReaderTest as test } from "@guidepup/playwright";
 import { expect } from "@playwright/test";
 import {
@@ -36,20 +42,22 @@ export function consentFlows({
   copy = {},
 } = {}) {
   const c = { ...CONSENT_COPY, ...copy };
+  const bannerPaths = [bannerPath].flat();
 
   test.afterEach(async ({ screenReader }, testInfo) => {
     await saveSpokenLog(screenReader, testInfo);
   });
 
-  test("consent banner: skip link, All cookies, confirmation, Hide", async ({
-    page,
-    screenReader,
-  }) => {
-    await page.goto(bannerPath, { waitUntil: "load" });
-    await expect(page.locator("[data-consent-banner]")).toBeVisible();
-    await screenReader.navigateToWebContent();
+  for (const path of bannerPaths) {
+    test(`consent banner on ${path}: skip link, All cookies, confirmation, Hide`, async ({
+      page,
+      screenReader,
+    }) => {
+      await page.goto(path, { waitUntil: "load" });
+      await expect(page.locator("[data-consent-banner]")).toBeVisible();
+      await screenReader.navigateToWebContent();
 
-    /* The reader's own cursor, as the cookies-page test drives it.
+      /* The reader's own cursor, as the cookies-page test drives it.
        Tab was tried in the ui's trial runs: the cookie skip link is
        the first focusable element, yet the first Tab landed on the
        second in NVDA and the third in VoiceOver, because each reader
@@ -57,19 +65,20 @@ export function consentFlows({
        reader is on, so it never follows a link the reader did not
        speak. The reader starts on the skip link, so it is the first
        thing a reader user hears. */
-    await expectStartsOn(screenReader, [c.skipLabel]);
+      await expectStartsOn(screenReader, [c.skipLabel]);
 
-    await screenReader.act();
-    await expect(page.locator("[data-consent-banner]")).toBeFocused();
+      await screenReader.act();
+      await expect(page.locator("[data-consent-banner]")).toBeFocused();
 
-    await nextUntil(screenReader, [c.allLabel, "button"]);
-    await expectHeardOnPress(screenReader, [c.allDone]);
-    await expect(page.locator("[data-consent-done]")).toBeVisible();
+      await nextUntil(screenReader, [c.allLabel, "button"]);
+      await expectHeardOnPress(screenReader, [c.allDone]);
+      await expect(page.locator("[data-consent-done]")).toBeVisible();
 
-    await nextUntil(screenReader, [c.hideLabel]);
-    await screenReader.act();
-    await expect(page.locator("[data-consent-banner]")).toBeHidden();
-  });
+      await nextUntil(screenReader, [c.hideLabel]);
+      await screenReader.act();
+      await expect(page.locator("[data-consent-banner]")).toBeHidden();
+    });
+  }
 
   test("cookies page: the saved line is spoken on every save", async ({
     page,

@@ -10,8 +10,14 @@
      feeds scroll-padding-bottom (so focus is never hidden behind it,
      WCAG 2.4.11) and lifts bottom-docked controls.
 
-   After a choice the question swaps for the confirmation (role=status),
-   which takes focus. It closes on the reader's next move: a pointer
+   After a choice the question swaps for the confirmation, which takes
+   focus, and the choice is announced through the banner's status
+   region. That region is in the page from the moment the banner shows,
+   so the words written into it are a change readers hear. The
+   confirmation itself was the live region once, but it renders hidden
+   until the press, and NVDA spoke nothing on a page where nothing else
+   changed (screen-reader runs, 2026-12-08). The confirmation's visible
+   verb is aria-hidden, so the choice is heard once. It closes on the reader's next move: a pointer
    down outside it, Tab moving focus out of it, Escape, or its Hide
    button. Never on a timer (WCAG
    2.2.1). Escape and Hide hand focus to the main content; a click
@@ -20,7 +26,7 @@
    Any [data-consent-open] element in the document reopens the question
    (the YouTube spot's "cookie settings" link). */
 import { claim, release, type Island, type IslandHandle } from "./core/island";
-import { docOf } from "./core/dom";
+import { announce, docOf } from "./core/dom";
 import {
   CONSENT_EVENT,
   effectiveConsent,
@@ -53,6 +59,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   const ask = banner?.querySelector<HTMLElement>("[data-consent-ask]");
   const done = banner?.querySelector<HTMLElement>("[data-consent-done]");
   const verb = banner?.querySelector<HTMLElement>("[data-consent-verb]");
+  const status = banner?.querySelector<HTMLElement>("[data-consent-announce]");
   const storageKey = banner?.dataset.storageKey;
 
   if (
@@ -218,16 +225,17 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     choosing = false;
     removeSkip();
 
-    if (verb) {
-      verb.textContent =
-        (choice === "all"
-          ? banner.dataset.allDone
-          : banner.dataset.essentialDone) ?? "";
-    }
+    const words =
+      (choice === "all"
+        ? banner.dataset.allDone
+        : banner.dataset.essentialDone) ?? "";
+
+    if (verb) verb.textContent = words;
 
     ask.hidden = true;
     done.hidden = false;
     done.focus({ preventScroll: true });
+    if (status) announce(status, words);
     measure();
     addDismiss();
   };

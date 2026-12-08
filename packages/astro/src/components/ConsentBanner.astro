@@ -59,6 +59,8 @@ const {
   data-all-done={allDone}
   hidden
 >
+  {/* The choice is announced here, a region in the page from the moment the banner shows; see scripts/consent-banner.ts. */}
+  <p class="screen-reader-text" role="status" data-consent-announce></p>
   <div class="consent-inner shell" data-consent-ask>
     <div class="consent-copy">
       <h2 id="consent-title" class="consent-title">{title}</h2>
@@ -84,12 +86,11 @@ const {
   <div
     class="consent-inner shell consent-done"
     data-consent-done
-    role="status"
     tabindex="-1"
     hidden
   >
     <p class="consent-text">
-      <span data-consent-verb></span>
+      <span data-consent-verb aria-hidden="true"></span>
       {changeLead} <a href={cookiesHref}>{changeLabel}</a>
       {changeTail}
     </p>

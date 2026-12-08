@@ -225,10 +225,20 @@ describe.skipIf(!enabled)("accessibility tree", () => {
       one(nodes, "link", "View cookies");
       one(nodes, "button", "Essential only");
       one(nodes, "button", "All cookies");
-      expect(nodes.filter((n) => n.role === "status")).toEqual([]);
+
+      /* The status region is already in the tree, empty, so the choice
+         written into it later is a change readers hear. */
+      const status = nodes.filter((n) => n.role === "status");
+
+      expect(status, listing(nodes)).toHaveLength(1);
+      expect(status[0]).toMatchObject({ live: "polite" });
+
+      expect(
+        await p.$eval("[data-consent-announce]", (r) => r.textContent),
+      ).toBe("");
     });
 
-    it("confirmed, it is a focused polite status that names the choice and offers Hide", async () => {
+    it("confirmed, the polite status names the choice and the focused confirmation offers Hide", async () => {
       const p = await open("/", { consent: "unanswered" });
 
       await p.click('button[data-consent="all"]');
@@ -237,13 +247,26 @@ describe.skipIf(!enabled)("accessibility tree", () => {
       const status = nodes.filter((n) => n.role === "status");
 
       expect(status, listing(nodes)).toHaveLength(1);
-      expect(status[0]).toMatchObject({ live: "polite", focused: true });
+      expect(status[0]).toMatchObject({ live: "polite" });
 
       expect(
-        await p.$eval("[data-consent-done]", (d) =>
-          d.textContent.replace(/\s+/g, " ").trim(),
+        await p.$eval("[data-consent-announce]", (r) => r.textContent),
+      ).toBe("You've allowed all cookies.");
+
+      expect(
+        await p.evaluate(() =>
+          document.activeElement?.hasAttribute("data-consent-done"),
         ),
-      ).toMatch(/^You've allowed all cookies\./);
+      ).toBe(true);
+
+      /* The visible verb is hidden from readers, so the choice is heard
+         once, from the status. */
+      expect(
+        await p.$eval("[data-consent-verb]", (v) => [
+          v.textContent,
+          v.getAttribute("aria-hidden"),
+        ]),
+      ).toEqual(["You've allowed all cookies.", "true"]);
 
       one(nodes, "link", "change your cookie settings");
       one(nodes, "button", "Hide cookie message");

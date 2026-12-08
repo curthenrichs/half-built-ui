@@ -5543,17 +5543,20 @@ describe.skipIf(!enabled)("browser suite", () => {
       expect(hidden).toEqual([]);
     }, 300_000);
 
-    it("the confirmation takes focus with role=status and survives a wait", async () => {
+    it("the confirmation takes focus, the status speaks the choice, and it survives a wait", async () => {
       const p = await openConsent();
 
       await choose(p, "all");
 
       const active = await p.evaluate(() => ({
-        status: document.activeElement?.getAttribute("role"),
         done: document.activeElement?.hasAttribute("data-consent-done"),
+        status: document.querySelector("[data-consent-announce]")?.textContent,
       }));
 
-      expect(active).toEqual({ status: "status", done: true });
+      expect(active).toEqual({
+        done: true,
+        status: "You've allowed all cookies.",
+      });
 
       /* For five seconds the banner must never hide: the wait watches
          every frame and fails the moment it does, rather than sleeping

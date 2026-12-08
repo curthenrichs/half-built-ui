@@ -857,7 +857,9 @@ should add it to their offset (see the css README, Bottom-docked
 controls). It renders hidden and appears only while the question is
 unanswered and the browser sends no Global Privacy Control. While it
 is open, a "Skip to cookie choices" link leads the tab order. After a
-choice the confirmation (`role="status"`) takes focus and closes on
+choice the banner's status region (`role="status"`, visually hidden,
+in the page from the moment the banner shows) announces it, and the
+confirmation takes focus and closes on
 the reader's next move: a click outside, Tab moving focus out of it,
 Escape, or its Hide button, never a timer. Any element with `data-consent-open` reopens the
 question.
