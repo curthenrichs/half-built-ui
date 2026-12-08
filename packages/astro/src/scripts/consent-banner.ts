@@ -12,12 +12,15 @@
 
    After a choice the question swaps for the confirmation, which takes
    focus, and the choice is announced through the banner's status
-   region. That region is in the page from the moment the banner shows,
-   so the words written into it are a change readers hear. The
-   confirmation itself was the live region once, but it renders hidden
-   until the press, and NVDA spoke nothing on a page where nothing else
-   changed (screen-reader runs, 2026-12-08). The confirmation's visible
-   verb is aria-hidden, so the choice is heard once. It closes on the reader's next move: a pointer
+   region, which is in the page from the moment the banner shows. The
+   confirmation's visible verb is aria-hidden, so the choice is heard
+   once. The question leaves the screen at once (the screen-reader-text
+   clip) but is hidden only in the next task, after focus has moved:
+   hidden in the press's own task, the pressed button vanished under
+   NVDA, which said "button" and then nothing at all, live regions
+   included, on any page where nothing else changed. A page whose
+   embeds rewrote themselves on the choice made NVDA recover, which hid
+   the bug on the ui home (screen-reader runs, 2026-12-08). It closes on the reader's next move: a pointer
    down outside it, Tab moving focus out of it, Escape, or its Hide
    button. Never on a timer (WCAG
    2.2.1). Escape and Hide hand focus to the main content; a click
@@ -84,6 +87,35 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   const html = doc.documentElement;
   let skip: HTMLAnchorElement | null = null;
   let leaveTimer: number | undefined;
+  let askTimer: number | undefined;
+
+  /* The question is open: shown, and not on its way out. */
+  const asking = (): boolean => !ask.hidden && askTimer === undefined;
+
+  const stopAskTimer = (): void => {
+    if (askTimer !== undefined) win?.clearTimeout(askTimer);
+
+    askTimer = undefined;
+    ask.classList.remove("screen-reader-text");
+  };
+
+  const leaveAsk = (): void => {
+    stopAskTimer();
+
+    if (!win) {
+      ask.hidden = true;
+
+      return;
+    }
+
+    ask.classList.add("screen-reader-text");
+
+    askTimer = win.setTimeout(() => {
+      askTimer = undefined;
+      ask.hidden = true;
+      ask.classList.remove("screen-reader-text");
+    }, 0);
+  };
 
   const measure = (): void => {
     const h = banner.hidden ? 0 : banner.offsetHeight;
@@ -211,6 +243,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     removeDismiss();
     banner.classList.remove("is-leaving");
     banner.hidden = false;
+    stopAskTimer();
     ask.hidden = false;
     done.hidden = true;
     addSkip();
@@ -232,7 +265,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
 
     if (verb) verb.textContent = words;
 
-    ask.hidden = true;
+    leaveAsk();
     done.hidden = false;
     done.focus({ preventScroll: true });
     if (status) announce(status, words);
@@ -264,7 +297,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   doc.addEventListener("click", onOpen);
 
   const stopWatch = watchConsentStorage(doc, opts, () => {
-    if (!banner.hidden && !ask.hidden) hide(false);
+    if (!banner.hidden && asking()) hide(false);
   });
 
   stampConsent(doc, effectiveConsent(opts));
@@ -273,7 +306,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
      the open question has nothing left to ask. Attached after the
      mount's own stamp, and the banner's own choice is skipped. */
   const onChange = (): void => {
-    if (!choosing && !banner.hidden && !ask.hidden) hide(false);
+    if (!choosing && !banner.hidden && asking()) hide(false);
   };
 
   doc.addEventListener(CONSENT_EVENT, onChange);
@@ -285,6 +318,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     destroy(): void {
       if (leaveTimer !== undefined) win?.clearTimeout(leaveTimer);
 
+      stopAskTimer();
       banner.removeEventListener("click", onBannerClick);
       doc.removeEventListener("click", onOpen);
       doc.removeEventListener(CONSENT_EVENT, onChange);

@@ -184,9 +184,40 @@ describe("consent banner", () => {
     expect(region().textContent.trim()).toBe("You've allowed all cookies.");
   });
 
-  it("choosing All saves, swaps to the confirmation, focuses it, and removes the skip link", () => {
+  it("the question leaves the screen at once but is hidden a task later, after focus has moved", () => {
+    vi.useFakeTimers();
     mount();
     q('button[data-consent="all"]').click();
+
+    /* Hidden in the press's own task, the pressed button vanished under
+       NVDA, which then spoke nothing at all on a quiet page. */
+    expect(ask().classList.contains("screen-reader-text")).toBe(true);
+    expect(ask().hidden).toBe(false);
+    expect(document.activeElement).toBe(done());
+
+    vi.advanceTimersByTime(0);
+
+    expect(ask().hidden).toBe(true);
+    expect(ask().classList.contains("screen-reader-text")).toBe(false);
+  });
+
+  it("a reopen before the question is hidden leaves it open", () => {
+    vi.useFakeTimers();
+    mount();
+    q('button[data-consent="all"]').click();
+    q("#reopen").click();
+    vi.advanceTimersByTime(10);
+
+    expect(ask().hidden).toBe(false);
+    expect(ask().classList.contains("screen-reader-text")).toBe(false);
+    expect(done().hidden).toBe(true);
+  });
+
+  it("choosing All saves, swaps to the confirmation, focuses it, and removes the skip link", () => {
+    vi.useFakeTimers();
+    mount();
+    q('button[data-consent="all"]').click();
+    vi.advanceTimersByTime(0);
 
     const rec = JSON.parse(localStorage.getItem(KEY) ?? "{}") as {
       choice?: string;
@@ -434,10 +465,12 @@ describe("consent banner", () => {
       throw new Error("blocked");
     });
 
+    vi.useFakeTimers();
     mount();
     expect(banner().hidden).toBe(false);
 
     q('button[data-consent="all"]').click();
+    vi.advanceTimersByTime(0);
 
     expect(ask().hidden).toBe(true);
     expect(document.documentElement.dataset.consentState).toBe("all");
