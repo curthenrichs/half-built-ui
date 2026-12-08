@@ -245,7 +245,7 @@ describe.skipIf(!enabled)("accessibility tree", () => {
 
       /* The question stays in the tree, off screen, for a second after
          the press (see consent-banner.ts); read the tree once it goes. */
-      await p.waitForSelector("[data-consent-ask]", { state: "hidden" });
+      await p.waitForSelector("[data-consent-ask]", { hidden: true });
 
       const nodes = await tree(p, "[data-consent-banner]");
       const status = nodes.filter((n) => n.role === "status");
