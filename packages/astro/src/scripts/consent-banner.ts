@@ -15,12 +15,14 @@
    region, which is in the page from the moment the banner shows. The
    confirmation's visible verb is aria-hidden, so the choice is heard
    once. The question leaves the screen at once (the screen-reader-text
-   clip) but is hidden only in the next task, after focus has moved:
-   hidden in the press's own task, the pressed button vanished under
-   NVDA, which said "button" and then nothing at all, live regions
-   included, on any page where nothing else changed. A page whose
-   embeds rewrote themselves on the choice made NVDA recover, which hid
-   the bug on the ui home (screen-reader runs, 2026-12-08). It closes on the reader's next move: a pointer
+   clip) but is hidden only ASK_HIDE_MS later, out of the Tab order
+   meanwhile. Hidden at once, the pressed button vanished under NVDA,
+   which said "button" and then nothing at all, live regions included,
+   on any page where nothing else changed. A page whose embeds rewrote
+   themselves on the choice made NVDA recover, which hid the bug on the
+   ui home. On a 2-vCPU runner a 0ms wait passed 1 run in 3, and 300,
+   800 and 1500ms passed every run (screen-reader runs, 2026-12-08), so
+   the wait keeps a margin for slower machines. It closes on the reader's next move: a pointer
    down outside it, Tab moving focus out of it, Escape, or its Hide
    button. Never on a timer (WCAG
    2.2.1). Escape and Hide hand focus to the main content; a click
@@ -50,6 +52,7 @@ export interface ConsentBannerOptions {
 }
 
 const LEAVE_MS = 220;
+const ASK_HIDE_MS = 1000;
 
 export const mountConsentBanner: Island<ConsentBannerOptions> = (
   root,
@@ -92,11 +95,17 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   /* The question is open: shown, and not on its way out. */
   const asking = (): boolean => !ask.hidden && askTimer === undefined;
 
+  const askControls = (): HTMLElement[] => [
+    ...ask.querySelectorAll<HTMLElement>("a, button"),
+  ];
+
   const stopAskTimer = (): void => {
     if (askTimer !== undefined) win?.clearTimeout(askTimer);
 
     askTimer = undefined;
     ask.classList.remove("screen-reader-text");
+
+    for (const el of askControls()) el.removeAttribute("tabindex");
   };
 
   const leaveAsk = (): void => {
@@ -110,11 +119,12 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
 
     ask.classList.add("screen-reader-text");
 
+    for (const el of askControls()) el.tabIndex = -1;
+
     askTimer = win.setTimeout(() => {
-      askTimer = undefined;
       ask.hidden = true;
-      ask.classList.remove("screen-reader-text");
-    }, 0);
+      stopAskTimer();
+    }, ASK_HIDE_MS);
   };
 
   const measure = (): void => {

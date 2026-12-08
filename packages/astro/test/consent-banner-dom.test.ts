@@ -184,7 +184,7 @@ describe("consent banner", () => {
     expect(region().textContent.trim()).toBe("You've allowed all cookies.");
   });
 
-  it("the question leaves the screen at once but is hidden a task later, after focus has moved", () => {
+  it("the question leaves the screen at once but is hidden a second later, out of the Tab order meanwhile", () => {
     vi.useFakeTimers();
     mount();
     q('button[data-consent="all"]').click();
@@ -195,10 +195,25 @@ describe("consent banner", () => {
     expect(ask().hidden).toBe(false);
     expect(document.activeElement).toBe(done());
 
-    vi.advanceTimersByTime(0);
+    /* Off screen, so never reachable by Tab, where focus would be
+       invisible. */
+    const choices = [...ask().querySelectorAll<HTMLElement>("a, button")];
+
+    expect(choices.map((b) => b.tabIndex)).toEqual([-1, -1, -1]);
+
+    vi.advanceTimersByTime(999);
+    expect(ask().hidden).toBe(false);
+
+    vi.advanceTimersByTime(1);
 
     expect(ask().hidden).toBe(true);
     expect(ask().classList.contains("screen-reader-text")).toBe(false);
+
+    expect(choices.map((b) => b.hasAttribute("tabindex"))).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("a reopen before the question is hidden leaves it open", () => {
@@ -206,10 +221,17 @@ describe("consent banner", () => {
     mount();
     q('button[data-consent="all"]').click();
     q("#reopen").click();
-    vi.advanceTimersByTime(10);
+    vi.advanceTimersByTime(2000);
 
     expect(ask().hidden).toBe(false);
     expect(ask().classList.contains("screen-reader-text")).toBe(false);
+
+    expect(
+      [...ask().querySelectorAll("a, button")].map((b) =>
+        b.hasAttribute("tabindex"),
+      ),
+    ).toEqual([false, false, false]);
+
     expect(done().hidden).toBe(true);
   });
 
@@ -217,7 +239,7 @@ describe("consent banner", () => {
     vi.useFakeTimers();
     mount();
     q('button[data-consent="all"]').click();
-    vi.advanceTimersByTime(0);
+    vi.advanceTimersByTime(1000);
 
     const rec = JSON.parse(localStorage.getItem(KEY) ?? "{}") as {
       choice?: string;
@@ -470,7 +492,7 @@ describe("consent banner", () => {
     expect(banner().hidden).toBe(false);
 
     q('button[data-consent="all"]').click();
-    vi.advanceTimersByTime(0);
+    vi.advanceTimersByTime(1000);
 
     expect(ask().hidden).toBe(true);
     expect(document.documentElement.dataset.consentState).toBe("all");
