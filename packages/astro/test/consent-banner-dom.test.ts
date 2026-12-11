@@ -20,14 +20,15 @@ const FIXTURE = `
     data-skip-label="Skip to cookie choices"
     data-essential-done="You've chosen essential cookies only."
     data-all-done="You've allowed all cookies." hidden>
+    <p class="screen-reader-text" role="status" data-consent-announce></p>
     <div class="consent-inner shell" data-consent-ask>
       <h2 id="consent-title">Half-Built Cookies</h2>
       <p>Body. <a href="/cookies/">View cookies</a></p>
       <button type="button" data-consent="essential">Essential only</button>
       <button type="button" data-consent="all">All cookies</button>
     </div>
-    <div class="consent-inner shell consent-done" data-consent-done role="status" tabindex="-1" hidden>
-      <p><span data-consent-verb></span> You can <a href="/cookies/">change your cookie settings</a> at any time.</p>
+    <div class="consent-inner shell consent-done" data-consent-done tabindex="-1" hidden>
+      <p><span data-consent-verb aria-hidden="true"></span> You can <a href="/cookies/">change your cookie settings</a> at any time.</p>
       <button type="button" data-consent-hide>Hide cookie message</button>
     </div>
   </section>
@@ -44,6 +45,7 @@ const q = (sel: string): HTMLElement => {
 const banner = () => q("[data-consent-banner]");
 const ask = () => q("[data-consent-ask]");
 const done = () => q("[data-consent-done]");
+const region = () => q("[data-consent-announce]");
 
 const skip = () =>
   document.querySelector<HTMLAnchorElement>('a[href="#consent-banner"]');
@@ -147,9 +149,97 @@ describe("consent banner", () => {
     expect(document.activeElement).toBe(banner());
   });
 
-  it("choosing All saves, swaps to the confirmation with role=status, focuses it, and removes the skip link", () => {
+  it("the status region is in the banner, outside both panels, and empty while it asks", () => {
+    mount();
+
+    expect(banner().hidden).toBe(false);
+    expect(region().getAttribute("role")).toBe("status");
+    expect(region().parentElement).toBe(banner());
+    expect(region().closest("[hidden]")).toBeNull();
+    expect(region().textContent).toBe("");
+  });
+
+  it("choosing All writes the confirmation into the status region that was already there", () => {
+    mount();
+    const before = region();
+    q('button[data-consent="all"]').click();
+
+    expect(region()).toBe(before);
+    expect(region().textContent).toBe("You've allowed all cookies.");
+    /* The panel takes focus but is not a second live region, and its
+       visible verb is hidden from readers so they hear it once. */
+    expect(done().hasAttribute("role")).toBe(false);
+    expect(q("[data-consent-verb]").getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("the same choice again, after a reopen, is still a change a reader hears", () => {
     mount();
     q('button[data-consent="all"]').click();
+    const first = region().textContent;
+
+    q("#reopen").click();
+    q('button[data-consent="all"]').click();
+
+    expect(region().textContent).not.toBe(first);
+    expect(region().textContent.trim()).toBe("You've allowed all cookies.");
+  });
+
+  it("the question leaves the screen at once but is hidden a second later, out of the Tab order meanwhile", () => {
+    vi.useFakeTimers();
+    mount();
+    q('button[data-consent="all"]').click();
+
+    /* Hidden in the press's own task, the pressed button vanished under
+       NVDA, which then spoke nothing at all on a quiet page. */
+    expect(ask().classList.contains("screen-reader-text")).toBe(true);
+    expect(ask().hidden).toBe(false);
+    expect(document.activeElement).toBe(done());
+
+    /* Off screen, so never reachable by Tab, where focus would be
+       invisible. */
+    const choices = [...ask().querySelectorAll<HTMLElement>("a, button")];
+
+    expect(choices.map((b) => b.tabIndex)).toEqual([-1, -1, -1]);
+
+    vi.advanceTimersByTime(999);
+    expect(ask().hidden).toBe(false);
+
+    vi.advanceTimersByTime(1);
+
+    expect(ask().hidden).toBe(true);
+    expect(ask().classList.contains("screen-reader-text")).toBe(false);
+
+    expect(choices.map((b) => b.hasAttribute("tabindex"))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("a reopen before the question is hidden leaves it open", () => {
+    vi.useFakeTimers();
+    mount();
+    q('button[data-consent="all"]').click();
+    q("#reopen").click();
+    vi.advanceTimersByTime(2000);
+
+    expect(ask().hidden).toBe(false);
+    expect(ask().classList.contains("screen-reader-text")).toBe(false);
+
+    expect(
+      [...ask().querySelectorAll("a, button")].map((b) =>
+        b.hasAttribute("tabindex"),
+      ),
+    ).toEqual([false, false, false]);
+
+    expect(done().hidden).toBe(true);
+  });
+
+  it("choosing All saves, swaps to the confirmation, focuses it, and removes the skip link", () => {
+    vi.useFakeTimers();
+    mount();
+    q('button[data-consent="all"]').click();
+    vi.advanceTimersByTime(1000);
 
     const rec = JSON.parse(localStorage.getItem(KEY) ?? "{}") as {
       choice?: string;
@@ -159,7 +249,6 @@ describe("consent banner", () => {
     expect(document.documentElement.dataset.consentState).toBe("all");
     expect(ask().hidden).toBe(true);
     expect(done().hidden).toBe(false);
-    expect(done().getAttribute("role")).toBe("status");
     expect(document.activeElement).toBe(done());
 
     expect(q("[data-consent-verb]").textContent).toBe(
@@ -398,10 +487,12 @@ describe("consent banner", () => {
       throw new Error("blocked");
     });
 
+    vi.useFakeTimers();
     mount();
     expect(banner().hidden).toBe(false);
 
     q('button[data-consent="all"]').click();
+    vi.advanceTimersByTime(1000);
 
     expect(ask().hidden).toBe(true);
     expect(document.documentElement.dataset.consentState).toBe("all");

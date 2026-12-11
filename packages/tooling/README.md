@@ -419,8 +419,12 @@ import { consentFlows } from "@half-built/tooling/test-kit/screen-readers/consen
 consentFlows();
 ```
 
-`consentFlows({ bannerPath?, cookiesPath?, copy? })` registers two
-tests. The banner test opens `bannerPath` (default `/`), starts on the
+`consentFlows({ bannerPath?, cookiesPath?, copy? })` registers the
+banner test once per page in `bannerPath` (one path or a list, default
+`/`) and one cookies page test. List a quiet page, one where nothing
+else on the page reacts to a consent change: embeds that rewrite
+themselves on the choice can make NVDA re-read the page and mask a
+confirmation it would not otherwise speak. The banner test starts on the
 "Skip to cookie choices" link, chooses All cookies, hears the
 confirmation and hides the banner. The cookies page test opens
 `cookiesPath` (default `/cookies/`), allows additional cookies and

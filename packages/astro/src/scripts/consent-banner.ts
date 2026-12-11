@@ -10,8 +10,19 @@
      feeds scroll-padding-bottom (so focus is never hidden behind it,
      WCAG 2.4.11) and lifts bottom-docked controls.
 
-   After a choice the question swaps for the confirmation (role=status),
-   which takes focus. It closes on the reader's next move: a pointer
+   After a choice the question swaps for the confirmation, which takes
+   focus, and the choice is announced through the banner's status
+   region, which is in the page from the moment the banner shows. The
+   confirmation's visible verb is aria-hidden, so the choice is heard
+   once. The question leaves the screen at once (the screen-reader-text
+   clip) but is hidden only ASK_HIDE_MS later, out of the Tab order
+   meanwhile. Hidden at once, the pressed button vanished under NVDA,
+   which said "button" and then nothing at all, live regions included,
+   on any page where nothing else changed. A page whose embeds rewrote
+   themselves on the choice made NVDA recover, which hid the bug on the
+   ui home. On a 2-vCPU runner a 0ms wait passed 1 run in 3, and 300,
+   800 and 1500ms passed every run (screen-reader runs, 2026-12-08), so
+   the wait keeps a margin for slower machines. It closes on the reader's next move: a pointer
    down outside it, Tab moving focus out of it, Escape, or its Hide
    button. Never on a timer (WCAG
    2.2.1). Escape and Hide hand focus to the main content; a click
@@ -20,7 +31,7 @@
    Any [data-consent-open] element in the document reopens the question
    (the YouTube spot's "cookie settings" link). */
 import { claim, release, type Island, type IslandHandle } from "./core/island";
-import { docOf } from "./core/dom";
+import { announce, docOf } from "./core/dom";
 import {
   CONSENT_EVENT,
   effectiveConsent,
@@ -41,6 +52,7 @@ export interface ConsentBannerOptions {
 }
 
 const LEAVE_MS = 220;
+const ASK_HIDE_MS = 1000;
 
 export const mountConsentBanner: Island<ConsentBannerOptions> = (
   root,
@@ -53,6 +65,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   const ask = banner?.querySelector<HTMLElement>("[data-consent-ask]");
   const done = banner?.querySelector<HTMLElement>("[data-consent-done]");
   const verb = banner?.querySelector<HTMLElement>("[data-consent-verb]");
+  const status = banner?.querySelector<HTMLElement>("[data-consent-announce]");
   const storageKey = banner?.dataset.storageKey;
 
   if (
@@ -77,6 +90,42 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   const html = doc.documentElement;
   let skip: HTMLAnchorElement | null = null;
   let leaveTimer: number | undefined;
+  let askTimer: number | undefined;
+
+  /* The question is open: shown, and not on its way out. */
+  const asking = (): boolean => !ask.hidden && askTimer === undefined;
+
+  const askControls = (): HTMLElement[] => [
+    ...ask.querySelectorAll<HTMLElement>("a, button"),
+  ];
+
+  const stopAskTimer = (): void => {
+    if (askTimer !== undefined) win?.clearTimeout(askTimer);
+
+    askTimer = undefined;
+    ask.classList.remove("screen-reader-text");
+
+    for (const el of askControls()) el.removeAttribute("tabindex");
+  };
+
+  const leaveAsk = (): void => {
+    stopAskTimer();
+
+    if (!win) {
+      ask.hidden = true;
+
+      return;
+    }
+
+    ask.classList.add("screen-reader-text");
+
+    for (const el of askControls()) el.tabIndex = -1;
+
+    askTimer = win.setTimeout(() => {
+      ask.hidden = true;
+      stopAskTimer();
+    }, ASK_HIDE_MS);
+  };
 
   const measure = (): void => {
     const h = banner.hidden ? 0 : banner.offsetHeight;
@@ -204,6 +253,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     removeDismiss();
     banner.classList.remove("is-leaving");
     banner.hidden = false;
+    stopAskTimer();
     ask.hidden = false;
     done.hidden = true;
     addSkip();
@@ -218,16 +268,17 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     choosing = false;
     removeSkip();
 
-    if (verb) {
-      verb.textContent =
-        (choice === "all"
-          ? banner.dataset.allDone
-          : banner.dataset.essentialDone) ?? "";
-    }
+    const words =
+      (choice === "all"
+        ? banner.dataset.allDone
+        : banner.dataset.essentialDone) ?? "";
 
-    ask.hidden = true;
+    if (verb) verb.textContent = words;
+
+    leaveAsk();
     done.hidden = false;
     done.focus({ preventScroll: true });
+    if (status) announce(status, words);
     measure();
     addDismiss();
   };
@@ -256,7 +307,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
   doc.addEventListener("click", onOpen);
 
   const stopWatch = watchConsentStorage(doc, opts, () => {
-    if (!banner.hidden && !ask.hidden) hide(false);
+    if (!banner.hidden && asking()) hide(false);
   });
 
   stampConsent(doc, effectiveConsent(opts));
@@ -265,7 +316,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
      the open question has nothing left to ask. Attached after the
      mount's own stamp, and the banner's own choice is skipped. */
   const onChange = (): void => {
-    if (!choosing && !banner.hidden && !ask.hidden) hide(false);
+    if (!choosing && !banner.hidden && asking()) hide(false);
   };
 
   doc.addEventListener(CONSENT_EVENT, onChange);
@@ -277,6 +328,7 @@ export const mountConsentBanner: Island<ConsentBannerOptions> = (
     destroy(): void {
       if (leaveTimer !== undefined) win?.clearTimeout(leaveTimer);
 
+      stopAskTimer();
       banner.removeEventListener("click", onBannerClick);
       doc.removeEventListener("click", onOpen);
       doc.removeEventListener(CONSENT_EVENT, onChange);

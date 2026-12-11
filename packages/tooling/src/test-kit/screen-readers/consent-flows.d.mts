@@ -12,8 +12,8 @@ export interface ConsentCopy {
 export const CONSENT_COPY: ConsentCopy;
 
 export interface ConsentFlowsOptions {
-  /* A page that shows the banner. Default "/". */
-  bannerPath?: string;
+  /* A page, or a list of pages, that shows the banner. Default "/". */
+  bannerPath?: string | string[];
   /* The page with ConsentSettings. Default "/cookies/". */
   cookiesPath?: string;
   /* The labels the site passes to the components, where they differ
