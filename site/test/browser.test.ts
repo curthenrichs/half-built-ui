@@ -347,6 +347,21 @@ describe.skipIf(!enabled)("browser suite", () => {
     });
   }
 
+  /* The test kit's own promise, checked here because this is where a
+     real Chrome runs: a consumer's WebGL feature gets a context even on
+     a runner with no GPU. Chrome 159 dropped the automatic software
+     fallback, and only the blog's player suite noticed. */
+  it("launchChrome gives a page a WebGL context, GPU or not", async () => {
+    if (!browser) throw new Error("no browser (beforeAll failed)");
+    page = await desktopPage(browser);
+
+    const made = await page.evaluate(
+      () => document.createElement("canvas").getContext("webgl") !== null,
+    );
+
+    expect(made).toBe(true);
+  });
+
   /* Typed only once the island has claimed the form: before that the
      browser's own email check blocks the submit and the line stays
      empty, a race CI lost once the script's chunk moved. */
