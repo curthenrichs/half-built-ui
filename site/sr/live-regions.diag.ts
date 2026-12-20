@@ -1,11 +1,11 @@
-/* The VoiceOver live-region diagnostic. The nightly
+/* The VoiceOver live-region diagnostic. The CI
    runs once reported the cookies page's saved line unspoken (on the
    repeat save, and in some runs on both) while NVDA spoke it every
    time; the cause was how the specs listened (see phrases.mjs in the
    tooling kit). This measures which writes VoiceOver speaks and which
    it drops. It is
    a measurement, not a gate: run it by hand with diag.config.ts, never
-   from the nightly workflow.
+   from CI.
 
    Rows: the real cookies page (R) and the real banner (RB), then the
    fixture variants (fixtures/variants.ts), each over SR_TRIALS fresh

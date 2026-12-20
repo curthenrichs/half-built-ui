@@ -35,8 +35,8 @@ a new island in the packages is demoed only once it is mounted there.
 
 ## Screen readers
 
-A nightly workflow (`.github/workflows/screen-readers.yml`, also run
-by hand) drives the consent flows with real screen readers through
+The `screen-readers` job in `.github/workflows/ci.yml` drives the
+consent flows with real screen readers on every push, through
 Guidepup: NVDA with Chromium on Windows and VoiceOver with WebKit on
 macOS. It proves that a reader can reach the banner from the "Skip to
 cookie choices" link, choose All cookies, and hear the confirmation,
@@ -45,13 +45,10 @@ just the first. The config, the flows and the runner setup come from
 `@half-built/tooling`'s screen-reader kit, used here exactly as a
 consumer uses it: `sr/playwright.config.ts` and `sr/consent.sr.ts`
 only call it. They run with `npm run test:sr`, which is kept out of
-`npm test` and `test:browser`. Every
-run uploads the spoken-phrase logs. It does not gate pushes or
-releases: hosted runners make screen-reader timing flaky, so a red
-night means reading the log, not a blocked release. NVDA is the
-supported reader, and its failure turns the night red. VoiceOver is
-experimental until it has a longer nightly record, so its failure marks
-only its own job.
+`npm test` and `test:browser`. Both readers are supported: a failure
+fails CI, and a release waits on CI. A failed job uploads its
+spoken-phrase logs. If GitHub never found a runner, or the reader's
+setup failed before any flow ran, re-run the job.
 
 `sr/live-regions.diag.ts` measures which live-region writes VoiceOver
 speaks, for a session on a real Mac. It runs the real cookies page, the

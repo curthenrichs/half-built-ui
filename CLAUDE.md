@@ -57,7 +57,8 @@ local working files, gitignored and never committed.
   check` on the site) on branch pushes (no `pull_request` trigger),
   plus the browser suites in current Chromium, Firefox, and WebKit and
   the floor job (`site/floor`, the demo in Chromium 99, Firefox 98, and
-  WebKit 15.4); a tag push fires only `release.yml`, which requires
+  WebKit 15.4), and the consent flows under NVDA and VoiceOver
+  (`screen-readers`, on Windows and macOS runners); a tag push fires only `release.yml`, which requires
   main's CI run for that commit, so a release waits on all of them.
 
 ## House style

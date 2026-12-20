@@ -36,7 +36,7 @@ jobs:
       - run: npm run lint
       - run: npm run build:site
       - run: npm run typecheck
-      # The floor job runs this build in the old engines. Hidden files
+      # The engines, floor and screen-reader jobs run this build. Hidden files
       # (.well-known) ride along so the copy is the whole build; a week
       # of retention lets a failed floor job be re-run on its own.
       - uses: actions/upload-artifact@v4
@@ -142,3 +142,66 @@ jobs:
       # cache above lives under the runner's.
       - run: npm test --prefix site/floor
         env: { HOME: /root }
+
+  # The consent flows under real screen readers (site/sr, on the
+  # @half-built/tooling screen-reader kit): NVDA with Chromium on
+  # Windows, VoiceOver with WebKit on macOS, through Guidepup. Both are
+  # supported readers, so a failure fails CI and holds a release like
+  # any other job. If GitHub never finds a runner, or Guidepup's setup
+  # fails, re-run the failed job: the release reads the run's latest
+  # result. site/test/screen-readers.test.ts holds these rules.
+  screen-readers:
+    name: ${{ matrix.reader }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - reader: nvda
+            os: windows-latest
+            browser: chromium
+          - reader: voiceover
+            os: macos-latest
+            browser: webkit
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+        env: { PUPPETEER_SKIP_DOWNLOAD: "1" }
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-dist
+          path: site/dist
+      - run: npx playwright install ${{ matrix.browser }}
+      # @half-built/tooling's runner setup: the pinned @guidepup/setup
+      # (one retry on the flaky macOS step, a recording of a failed
+      # VoiceOver setup in ./recordings), the reader install, and hot
+      # corners off on macOS. Setup runs on Node 24, where Guidepup can
+      # print why it failed (it needs Error.isError); the flows run on 22.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Set up the screen reader
+        run: node node_modules/@half-built/tooling/src/test-kit/screen-readers/runner-setup.mjs ${{ matrix.reader }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Playwright retries a failed flow once (the kit's config.mjs).
+      - run: npm run test:sr --workspace site -- --project ${{ matrix.reader }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: spoken-phrases-${{ matrix.reader }}
+          path: |
+            site/sr/results
+            recordings
+          if-no-files-found: warn
+          retention-days: 14

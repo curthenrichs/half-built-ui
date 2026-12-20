@@ -19,7 +19,7 @@ import {
    types (Playwright will not transform TypeScript under node_modules),
    so these checks hold the halves together and the kit to the
    components it drives. The runs themselves need a real reader and
-   happen in the ui site's nightly workflow. */
+   happen in the screen-readers job in ci.yml. */
 
 const kit = new URL("../src/test-kit/screen-readers/", import.meta.url);
 const read = (url: URL): string => readFileSync(url, "utf-8");

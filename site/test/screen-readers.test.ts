@@ -1,12 +1,10 @@
-/* The screen-reader workflow is non-blocking by ruling: it runs
-   nightly and by hand, and no push or release waits on it. NVDA is
-   supported, so its failure turns the nightly run red; VoiceOver is
-   experimental (until it has a longer nightly record) and fails
-   quietly. These checks keep it that way, keep it on the tooling
-   package's screen-reader kit, and keep its Playwright runner on the
-   release the rest of the repo pins. */
+/* NVDA and VoiceOver are both supported, by ruling: they run in ci.yml
+   on every push, and a failure fails the run a release waits on. These
+   checks keep it that way, keep the job on the tooling package's
+   screen-reader kit, and keep its Playwright runner on the release the
+   rest of the repo pins. */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { load } from "js-yaml";
 
 const read = (path: string): string =>
@@ -17,62 +15,57 @@ const devDeps = (path: string): Record<string, string> =>
     .devDependencies;
 
 interface Workflow {
-  on: Record<string, unknown>;
-  jobs: Record<
-    string,
-    {
-      "continue-on-error"?: string;
-      strategy: {
-        matrix: { include: { reader: string; experimental: boolean }[] };
-      };
-    }
-  >;
+  on?: Record<string, unknown>;
+  jobs: Record<string, Job | undefined>;
 }
 
-const SR = load(read(".github/workflows/screen-readers.yml")) as Workflow;
+interface Job {
+  "continue-on-error"?: unknown;
+  if?: string;
+  strategy: { matrix: { include: { reader: string; os: string }[] } };
+  steps: { run?: string; "continue-on-error"?: unknown }[];
+}
 
-describe("screen-reader workflow", () => {
-  it("runs only on a schedule or by hand", () => {
-    expect(Object.keys(SR.on).sort()).toEqual([
-      "schedule",
-      "workflow_dispatch",
+const WORKFLOWS = ".github/workflows/";
+const CI = load(read(`${WORKFLOWS}ci.yml`)) as Workflow;
+const JOB = CI.jobs["screen-readers"];
+
+describe("screen readers in CI", () => {
+  it("runs NVDA on Windows and VoiceOver on macOS", () => {
+    expect(JOB?.strategy.matrix.include.map((r) => [r.reader, r.os])).toEqual([
+      ["nvda", "windows-latest"],
+      ["voiceover", "macos-latest"],
     ]);
   });
 
-  it("is called by neither CI nor the release", () => {
-    for (const path of [
-      ".github/workflows/ci.yml",
-      ".github/workflows/release.yml",
-    ]) {
-      expect(read(path)).not.toContain("screen-readers");
+  it("lets neither reader fail quietly or be skipped", () => {
+    expect(JOB).toBeDefined();
+    expect(JOB).not.toHaveProperty("continue-on-error");
+    expect(JOB).not.toHaveProperty("if");
+
+    for (const step of JOB?.steps ?? []) {
+      expect(step).not.toHaveProperty("continue-on-error");
     }
   });
 
-  it("lets only the experimental reader, VoiceOver, fail quietly", () => {
-    const { flows } = SR.jobs;
-
-    expect(flows["continue-on-error"]).toMatch(
-      /^\$\{\{ matrix\.experimental \}\}$/,
-    );
-
-    expect(
-      Object.fromEntries(
-        flows.strategy.matrix.include.map((r) => [r.reader, r.experimental]),
-      ),
-    ).toEqual({ nvda: false, voiceover: true });
+  it("has no scheduled workflow", () => {
+    for (const file of readdirSync(
+      new URL(`../../${WORKFLOWS}`, import.meta.url),
+    )) {
+      const { on } = load(read(WORKFLOWS + file)) as Workflow;
+      expect(Object.keys(on ?? {}), file).not.toContain("schedule");
+    }
   });
 
   /* The site runs the screen-reader kit as a consumer would, so the
-     ui's nightly proves the kit the blog adopts: no setup, config or
+     ui's CI proves the kit the blog adopts: no setup, config or
      flows of its own. */
   it("sets the reader up through the tooling kit, with no setup pin of its own", () => {
-    const workflow = read(".github/workflows/screen-readers.yml");
-
-    expect(workflow).toContain(
+    expect(JOB?.steps.map((s) => s.run)).toContain(
       "node node_modules/@half-built/tooling/src/test-kit/screen-readers/runner-setup.mjs ${{ matrix.reader }}",
     );
 
-    expect(workflow).not.toContain("@guidepup/setup@");
+    expect(read(`${WORKFLOWS}ci.yml`)).not.toContain("@guidepup/setup@");
   });
 
   it("runs the kit's config and consent flows", () => {

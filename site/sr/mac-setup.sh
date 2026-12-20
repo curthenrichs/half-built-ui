@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Readies a Mac for a hands-on VoiceOver session with the screen-reader
-# suites in site/sr: the nightly flows (consent.sr.ts) and the
+# suites in site/sr: the CI flows (consent.sr.ts) and the
 # live-region diagnostic (live-regions.diag.ts). Run it from anywhere in
 # a checkout: `bash site/sr/mac-setup.sh`. It installs, builds the site,
 # fetches WebKit and readies VoiceOver for automation, then prints the
@@ -41,7 +41,7 @@ npm run build:site
 npx playwright install webkit
 
 # The tooling kit's runner setup, with the same @guidepup/setup pin the
-# nightly workflow uses. --desktop runs it interactive: where macOS
+# CI job uses. --desktop runs it interactive: where macOS
 # will not let it write a permission itself, it says which System
 # Settings switch to turn on (VoiceOver's "Allow VoiceOver to be
 # controlled with AppleScript", and Accessibility and Automation for
@@ -60,7 +60,7 @@ Ready. The session, from the checkout root:
      Press Save twice on each; note what VoiceOver says. Stop the
      fixture server (Ctrl+C) before step 3, which starts its own.
 
-  2. The nightly flows, ten times over, no retries:
+  2. The CI flows, ten times over, no retries:
        npm run test:sr --workspace site -- --project voiceover --repeat-each 10 --retries 0
 
   3. The live-region diagnostic (about 20 minutes at 10 trials):
