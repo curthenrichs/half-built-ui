@@ -283,8 +283,10 @@ click-to-load only" rule once the demo really embedded YouTube.
   `--shadow-up` is `--shadow` cast upward for a bottom-docked band.
 - `ECOSYSTEM_CACHE_KEY` is exported so a consumer's cookies page can
   list the footer island's local-storage key by name.
-- Screen readers (owner, 2026-11-29): the nightly workflow supports
-  NVDA and treats VoiceOver as experimental. Seven trial runs showed
+- Screen readers (owner, 2026-12-19): NVDA and VoiceOver are both
+  supported. They run in `ci.yml` on every push, so a failure holds a
+  release like any other job. They began in a nightly workflow that
+  gated nothing (2026-11-29). Seven trial runs showed
   NVDA reliable once the flows drove the reader's own cursor, and
   VoiceOver seeming to miss the cookies page's saved line with the page
   right. Later runs (2026-12-02) traced those misses to the test side:
@@ -292,15 +294,17 @@ click-to-load only" rule once the demo really embedded YouTube.
   now read VoiceOver's last phrase live, and the Quick Note hot corner
   very likely took focus in the banner flow, so the workflow turns hot
   corners off. VoiceOver spoke every save after that, with the site
-  unchanged. It stays experimental until it has a longer nightly record,
-  and Guidepup's setup can still fail on a runner. VoiceOver failures mark only their own job; NVDA
-  failures turn the run red. Neither gates a push or a release.
+  unchanged. It stayed experimental until it passed 14 nights in a row
+  (2026-12-04 to 2026-12-18, no retries), and the nightly workflow was
+  then retired. GitHub can still fail to find a macOS runner, as it did
+  once in that window, and Guidepup's setup can fail; re-running the
+  failed job clears either.
 - The screen-reader harness lives in `@half-built/tooling` (owner,
   2026-12-04: "the nvda and voiceover work could live in
   half-built/tooling that would be on brand"): the phrase helpers, the
   Playwright config, the consent flows and the runner setup, so the
   blog runs the same flows against its own pages without copying them.
-  The site runs the kit as a consumer would, so the nightly proves what
+  The site runs the kit as a consumer would, so CI proves what
   consumers get. It ships as plain `.mjs` with `.d.mts` types, not
   TypeScript, because Playwright does not transform files under
   `node_modules` and Node refuses to strip types there. Mac CI is

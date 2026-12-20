@@ -1,5 +1,5 @@
 /* The VoiceOver live-region diagnostic (live-regions.diag.ts): the
-   nightly screen-reader config with its own test files, the fixture
+   CI screen-reader config with its own test files, the fixture
    server beside the site preview, no retries (a retry would hide the
    misses being counted) and room for the trials. Run by hand on a Mac,
    never from a workflow: `npm run test:sr:diag --workspace site --

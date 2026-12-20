@@ -382,7 +382,7 @@ The consent flows from `@half-built/astro` under real screen readers,
 through [Guidepup](https://www.guidepup.dev/): NVDA with Chromium on
 Windows and VoiceOver with WebKit on macOS. Each test drives the
 reader's own cursor and asserts on the phrases it spoke. The half-built
-ui site runs this kit nightly.
+ui site runs this kit in CI on every push.
 
 The kit is plain `.mjs` with `.d.mts` types beside each module.
 Playwright does not transform TypeScript under `node_modules`, so,
@@ -462,8 +462,8 @@ alone. A GitHub Actions job, after `npm ci` and the site build:
 ```
 
 The matrix pairs `nvda` with `windows-latest` and `chromium`, and
-`voiceover` with `macos-latest` and `webkit`. The ui repo's
-`.github/workflows/screen-readers.yml` is a full example.
+`voiceover` with `macos-latest` and `webkit`. The `screen-readers`
+job in the ui repo's `.github/workflows/ci.yml` is a full example.
 
 From `phrases.mjs`, for specs of your own:
 
