@@ -144,10 +144,11 @@ export function stopPreview(server: ChildProcess | undefined): void {
 
 /* CI runners restrict the user namespaces Chrome's sandbox needs; the
    runner is already a throwaway VM. It also has no GPU, so WebGL there
-   is SwiftShader on a couple of vCPUs; a canvas- or WebGL-driven
-   consumer should account for that fallback path the way a canvas- or
-   WebGL-heavy feature must, or a timeout there usually means the
-   lighter path stopped engaging, not that the assertion is slow.
+   is SwiftShader (asked for at launch, below) on a couple of vCPUs; a
+   canvas- or WebGL-driven consumer should account for that fallback
+   path the way a canvas- or WebGL-heavy feature must, or a timeout
+   there usually means the lighter path stopped engaging, not that the
+   assertion is slow.
    scrollbars: true keeps real scrollbars. Puppeteer's headless defaults
    hide them, so a layout that only breaks when a scrollbar takes width
    (a modal's own scrollbar on a classic-scrollbar desktop) cannot fail
@@ -204,6 +205,12 @@ export async function launchChrome(
          setViewport({ hasTouch }) still flips these per page, so
          phonePage below keeps proving the no-hover path. */
       "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4",
+      /* Software WebGL when there is no GPU. Chrome 159 stopped falling
+         back to SwiftShader by itself, so on a CI runner getContext
+         returned null and a WebGL feature took its no-WebGL path. With
+         a GPU, Chrome still uses it. "Unsafe" is about untrusted pages;
+         a suite only opens the consumer's own site. */
+      "--enable-unsafe-swiftshader",
       ...(process.env.CI ? ["--no-sandbox", "--disable-setuid-sandbox"] : []),
     ],
   });

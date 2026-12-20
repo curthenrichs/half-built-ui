@@ -289,6 +289,8 @@ From `@half-built/tooling/test-kit/browser-server.ts` (needs
 - `launchChrome(opts?)`: launches headless Chrome with a stated desktop
   pointer (`hover`, fine `pointer`) so hover-gated code does not
   silently decline to mount on a CI runner with no input devices.
+  WebGL works without a GPU too, through Chrome's software renderer
+  (slow on a small runner).
   `{ scrollbars: true }` keeps the real scrollbars headless Chrome
   hides by default, for a test of a layout that breaks only when a
   scrollbar takes width. Assert the scrollbar's width is above 0 in
