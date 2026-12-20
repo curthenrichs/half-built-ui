@@ -217,6 +217,9 @@ in scoped styles.
 - `.summary-plain`: a `<summary>` without the browser's disclosure
   marker, for one that draws its own (the inline `Toc`, `Footer`'s
   collapsible groups).
+- `.disclosure-box`: the boxed +/- a `.summary-plain` draws instead,
+  flipped by its `<details>` (`Footer`'s collapsible groups, `LinkList`'s
+  groups). Placing the box is the component's job.
 - `.list-plain`: a `<ul>` or `<ol>` without markers, indent, or margin,
   for a list that lays out its own items (`SiteHeader`, `Footer`, `Toc`,
   `PostCard`, `LinkListWidget`, `Walkthrough`). Add `role="list"` too:

@@ -1,6 +1,6 @@
 {
   "name": "@half-built/astro",
-  "version": "0.27.3",
+  "version": "0.28.0",
   "description": "Astro components, islands, and pure helpers for the half-built design system.",
   "license": "MIT",
   "repository": {

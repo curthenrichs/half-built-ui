@@ -319,6 +319,26 @@
     display: none;
   }
 
+  /* Disclosure box: the boxed +/- a <summary> draws in place of the
+     browser's marker, worn with .summary-plain. It shows + while its
+     <details> is shut and a minus while it is open. Where the box sits
+     is the component's. */
+  .disclosure-box::before {
+    content: "+";
+    display: inline-block;
+    width: 1.2em;
+    height: 1.2em;
+    line-height: 1.1em;
+    border: var(--stroke) solid currentColor;
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  [open] > .disclosure-box::before {
+    content: "\2212";
+  }
+
   /* Mode toggle: the sun and moon box that flips a two-mode choice, the
      site theme (ThemeToggle) and the code box (the code island's bar).
      The glyphs keep their currentColor stroke and take a fill: the moon

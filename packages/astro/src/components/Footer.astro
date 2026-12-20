@@ -46,7 +46,9 @@ const year = new Date().getFullYear();
               open
               data-phone-open={group.phoneOpen ? "" : undefined}
             >
-              <summary class="summary-plain"><h2>{group.title}</h2></summary>
+              <summary class="summary-plain disclosure-box">
+                <h2>{group.title}</h2>
+              </summary>
               <ul class="list-plain">
                 {group.links.map((link) => <li>
                   <a
@@ -81,7 +83,9 @@ const year = new Date().getFullYear();
           ),
         )}
         <details class="footer-sitemap-group footer-sitemap-collapsible" open>
-          <summary class="summary-plain"><h2>{ecosystemTitle}</h2></summary>
+          <summary class="summary-plain disclosure-box">
+            <h2>{ecosystemTitle}</h2>
+          </summary>
           <ul class="list-plain" data-ecosystem>
             {ecosystem.map((entry) => {
               /* Three states, one block each: this site, a live
@@ -228,6 +232,10 @@ const year = new Date().getFullYear();
     pointer-events: none;
   }
 
+  .footer-sitemap-collapsible summary::before {
+    display: none;
+  }
+
   .footer-sitemap-collapsible summary h2 {
     display: inline-block;
   }
@@ -273,22 +281,11 @@ const year = new Date().getFullYear();
     }
 
     .footer-sitemap-collapsible summary::before {
-      content: "+";
+      display: block;
       position: absolute;
       left: 0;
       top: 50%;
       transform: translateY(-50%);
-      width: 1.2em;
-      height: 1.2em;
-      line-height: 1.1em;
-      border: var(--stroke) solid currentColor;
-      font-size: var(--font-size-xs);
-      font-weight: 700;
-      text-align: center;
-    }
-
-    .footer-sitemap-collapsible[open] summary::before {
-      content: "\2212";
     }
 
     .footer-sitemap-collapsible:not([open]) summary h2 {

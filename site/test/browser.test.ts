@@ -7020,6 +7020,72 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(specimen).toEqual(["none", "0px", "0px"]);
       });
 
+      it("a grouped LinkListWidget folds each group's links behind its own toggle", async () => {
+        const p = await open();
+
+        const read = () =>
+          p.$$eval("[data-demo-link-tree] .link-group", (groups) =>
+            groups.map((g) => {
+              const details = g.querySelector("details");
+              const summary = g.querySelector("summary");
+              const box = summary?.getBoundingClientRect();
+
+              return {
+                open: details?.open,
+                /* The group's own link stays up when the group is shut. */
+                link: g.querySelector(":scope > a")?.checkVisibility(),
+                linkInToggle: summary?.querySelector("a") !== null,
+                name: summary?.textContent.trim(),
+                child: details?.querySelector("a")?.checkVisibility(),
+                target: Math.min(box?.width ?? 0, box?.height ?? 0) >= 24,
+              };
+            }),
+          );
+
+        const first = {
+          link: true,
+          linkInToggle: false,
+          name: "2026 months",
+          target: true,
+        };
+
+        const second = { ...first, name: "2025 months" };
+
+        expect(await read()).toEqual([
+          { ...first, open: true, child: true },
+          { ...second, open: false, child: false },
+        ]);
+
+        /* Both can be open at once, and the keyboard opens them. */
+        await p.focus("[data-demo-link-tree] .link-group:last-child summary");
+        await p.keyboard.press("Enter");
+
+        expect(await read()).toEqual([
+          { ...first, open: true, child: true },
+          { ...second, open: true, child: true },
+        ]);
+      });
+
+      it("a group's links step in from its own link, by --link-group-indent", async () => {
+        const p = await open();
+
+        const step = () =>
+          p.$eval("[data-demo-link-tree] .link-group", (g) => {
+            const x = (sel: string) =>
+              g.querySelector(sel)?.getBoundingClientRect().left ?? NaN;
+
+            return Math.round(x("details a") - x(":scope > a"));
+          });
+
+        expect(await step()).toBe(16);
+
+        await p.$eval("[data-demo-link-tree]", (el) => {
+          (el as HTMLElement).style.setProperty("--link-group-indent", "40px");
+        });
+
+        expect(await step()).toBe(40);
+      });
+
       it("a LinkListWidget heads a list of links with their counts", async () => {
         const p = await open();
 

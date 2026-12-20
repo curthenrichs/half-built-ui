@@ -189,6 +189,35 @@ const linkListItems: LinkListItem[] = [
   { label: "Item three", href: "#" },
 ];
 
+const linkTreeItems: LinkListItem[] = [
+  {
+    label: "2026",
+    href: "#",
+    count: 7,
+    group: {
+      label: "2026 months",
+      open: true,
+      items: [
+        { label: "March", href: "#", count: 4 },
+        { label: "February", href: "#", count: 1 },
+        { label: "January", href: "#", count: 2 },
+      ],
+    },
+  },
+  {
+    label: "2025",
+    href: "#",
+    count: 5,
+    group: {
+      label: "2025 months",
+      items: [
+        { label: "November", href: "#", count: 3 },
+        { label: "June", href: "#", count: 2 },
+      ],
+    },
+  },
+];
+
 const tokenEntries = [
   { role: "--surface", token: "--surface", note: "The page ground" },
   { role: "--ink", token: "--ink", note: "Body text and rules" },
@@ -1084,6 +1113,22 @@ const npmPackages = [
                   </tr>
                   <tr>
                     <td>
+                      <details class="demo-pattern-box">
+                        <summary class="summary-plain disclosure-box">
+                          Summary
+                        </summary>
+                        Open.
+                      </details>
+                    </td>
+                    <td><code>.disclosure-box</code></td>
+                    <td>
+                      A boxed plus that turns to a minus while its details
+                      element is open. Used for the footer's collapsible groups
+                      on a phone and the groups in a link list.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>
                       <span class="button-row" aria-hidden="true">
                         <span class="mode-toggle">
                           <span class="mode-toggle-moon" set:html={ICON_MOON} />
@@ -1970,7 +2015,10 @@ const npmPackages = [
             </h4>
             <p>
               Widget is a heading above arbitrary content. LinkListWidget is a
-              Widget filled with a list of links and their counts.
+              Widget filled with a list of links and their counts. An item can
+              hold a group of links of its own, which the box beside it opens
+              and closes. A blog archive can fold its months under their years
+              this way.
             </p>
           </div>
           <div class="demo-widget-row">
@@ -1979,6 +2027,13 @@ const npmPackages = [
               items={linkListItems}
               headingLevel={5}
             />
+            <div data-demo-link-tree>
+              <LinkListWidget
+                title="Grouped links"
+                items={linkTreeItems}
+                headingLevel={5}
+              />
+            </div>
             <Widget title="Plain widget" headingLevel={5}>
               <p>
                 A Widget with arbitrary content in its body instead of a link

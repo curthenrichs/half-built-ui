@@ -13,7 +13,7 @@ import {
   categoryPath,
   internalHrefKey,
 } from "../src/lib/slug";
-import { groupByMonth, countByCategory } from "../src/lib/archive";
+import { groupByMonth, groupByYear, countByCategory } from "../src/lib/archive";
 import { formatPostDate } from "../src/lib/format-date";
 import { paginatePosts, archivePagePath } from "../src/lib/paginate";
 
@@ -110,6 +110,32 @@ describe("archive grouping", () => {
     expect(g[1]).toMatchObject({ year: "2025", month: "03", count: 2 });
   });
 
+  it("groups years desc, each holding its months", () => {
+    expect(groupByYear(posts)).toEqual([
+      {
+        year: "2026",
+        count: 1,
+        months: [{ year: "2026", month: "02", label: "February", count: 1 }],
+      },
+      {
+        year: "2025",
+        count: 2,
+        months: [{ year: "2025", month: "03", label: "March", count: 2 }],
+      },
+    ]);
+  });
+
+  it("keeps a year's months newest first and sums their counts", () => {
+    const [year] = groupByYear([
+      mk("2025-03-10", ["A"]),
+      mk("2025-11-02", ["A"]),
+      mk("2025-03-24", ["A"]),
+    ]);
+
+    expect(year.count).toBe(3);
+    expect(year.months.map((m) => m.month)).toEqual(["11", "03"]);
+  });
+
   it("counts categories", () => {
     expect(countByCategory(posts)).toEqual([
       { name: "A", slug: "a", count: 2 },
@@ -120,6 +146,9 @@ describe("archive grouping", () => {
   it("threads a locale parameter into the month label", () => {
     const g = groupByMonth([mk("2026-01-15", ["A"])], "de-DE");
     expect(g[0].label).toContain("Januar");
+
+    const [year] = groupByYear([mk("2026-01-15", ["A"])], "de-DE");
+    expect(year.months[0].label).toBe("Januar");
   });
 });
 

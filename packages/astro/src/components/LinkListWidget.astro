@@ -1,4 +1,5 @@
 ---
+import LinkList from "./LinkList.astro";
 import Widget from "./Widget.astro";
 import type { HeadingLevel, LinkListItem } from "./models";
 
@@ -13,9 +14,5 @@ const { title, items, headingLevel = 2, class: className } = Astro.props;
 ---
 
 <Widget title={title} headingLevel={headingLevel} class={className}>
-  <ul class="list-plain" role="list">
-    {items.map((i) => <li>
-      <a href={i.href}>{i.label}</a>{i.count !== undefined && ` (${i.count})`}
-    </li>)}
-  </ul>
+  <LinkList items={items} />
 </Widget>

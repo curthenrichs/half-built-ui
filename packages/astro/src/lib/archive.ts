@@ -4,7 +4,13 @@ interface PostLike {
   data: { date: Date; categories: string[] };
 }
 
-export function groupByMonth(posts: PostLike[], locale = "en-US") {
+/* Months are counted in UTC, newest first. `label` picks how a month
+   reads: with its year in a flat list, alone under a year's heading. */
+function countMonths(
+  posts: PostLike[],
+  locale: string,
+  label: Intl.DateTimeFormatOptions,
+) {
   const map = new Map<string, number>();
 
   for (const p of posts) {
@@ -18,16 +24,33 @@ export function groupByMonth(posts: PostLike[], locale = "en-US") {
     .map(([key, count]) => {
       const [year, month] = key.split("-");
 
-      const label = new Date(
-        Date.UTC(Number(year), Number(month) - 1),
-      ).toLocaleDateString(locale, {
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      });
-
-      return { year, month, label, count };
+      return {
+        year,
+        month,
+        label: new Date(
+          Date.UTC(Number(year), Number(month) - 1),
+        ).toLocaleDateString(locale, { ...label, timeZone: "UTC" }),
+        count,
+      };
     });
+}
+
+export function groupByMonth(posts: PostLike[], locale = "en-US") {
+  return countMonths(posts, locale, { month: "long", year: "numeric" });
+}
+
+export function groupByYear(posts: PostLike[], locale = "en-US") {
+  const months = countMonths(posts, locale, { month: "long" });
+
+  return [...new Set(months.map((m) => m.year))].map((year) => {
+    const own = months.filter((m) => m.year === year);
+
+    return {
+      year,
+      count: own.reduce((sum, m) => sum + m.count, 0),
+      months: own,
+    };
+  });
 }
 
 export function countByCategory(posts: PostLike[]) {

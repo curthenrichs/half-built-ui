@@ -1,0 +1,54 @@
+---
+import type { LinkListItem } from "./models";
+
+interface Props {
+  items: LinkListItem[];
+}
+
+const { items } = Astro.props;
+---
+
+{/* An item with a group is a branch: its own link, then a <details>
+    holding the group's links, drawn by this same component. The link
+    stays outside the <summary> (a control inside a control) and outside
+    the <details>, which would hide it when shut. */}
+<ul class="list-plain" role="list">
+  {items.map((i) => <li class:list={[i.group && "link-group"]}>
+    <a href={i.href}>{i.label}</a>{i.count !== undefined && ` (${i.count})`}
+    {i.group && <details open={i.group.open}>
+      <summary class="summary-plain disclosure-box link-group-toggle">
+        <span class="screen-reader-text">{i.group.label}</span>
+      </summary>
+      <Astro.self items={i.group.items} />
+    </details>}
+  </li>)}
+</ul>
+
+<style>
+  /* The toggle's column, with the group's own link to the right of it. */
+  .link-group {
+    position: relative;
+    padding-left: 28px;
+  }
+
+  /* A 24px target (WCAG 2.2, 2.5.8) around the smaller drawn box,
+     centered on the link's line (1.5em, the body's line height). */
+  .link-group-toggle {
+    position: absolute;
+    top: calc((1.5em - 24px) / 2);
+    left: 0;
+    display: flex;
+    align-items: center;
+    width: 24px;
+    height: 24px;
+    cursor: pointer;
+  }
+
+  /* The nested links step in from the group's link. A site sets
+     --link-group-indent on the list or anything above it to change the
+     step. */
+  .link-group ul {
+    padding-top: 7px;
+    padding-left: var(--link-group-indent, 16px);
+  }
+</style>

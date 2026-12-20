@@ -40,6 +40,17 @@ export interface LinkListItem {
   label: string;
   href: string;
   count?: number;
+  /* Links that fold away under this one, behind a toggle beside it. */
+  group?: LinkListGroup;
+}
+
+export interface LinkListGroup {
+  /* The toggle's screen-reader name ("2026 months"); the toggle shows
+     only its +/- box. */
+  label: string;
+  items: LinkListItem[];
+  /* Starts open. */
+  open?: boolean;
 }
 
 /* Chrome view-models: the header renders site

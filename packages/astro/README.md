@@ -436,7 +436,27 @@ wears `.list-plain` (with `role="list"`).
 `components/LinkListWidget.astro` is a `Widget` holding a list of
 links, each with an optional count after it ("Robots (12)"). It takes
 `title`, `headingLevel`, and `class` as `Widget` does, plus
-`items: LinkListItem[]` (required): `{ label, href, count? }`.
+`items: LinkListItem[]` (required): `{ label, href, count?, group? }`.
+
+An item with a `group` folds more links away under its own. A boxed +/-
+beside the link opens and closes them, and the link itself still goes to
+its `href`. It is a native `<details>`, so it works without script.
+
+| `group` field | Type | Default | What it does |
+|---|---|---|---|
+| `label` | `string` | required | The toggle's screen-reader name ("2026 months"). |
+| `items` | `LinkListItem[]` | required | The links inside, which can hold groups of their own. |
+| `open` | `boolean` | `false` | Starts open. |
+
+The links inside step in 16px from the group's own link. Set
+`--link-group-indent` in CSS on the widget, or anything above it, to
+change the step.
+
+`groupByYear` in `lib/archive.ts` counts posts into the years and months
+an archive list needs.
+
+`components/LinkList.astro` is the list alone, without the `Widget`
+around it. It takes `items`.
 
 ### PostCard
 
@@ -1661,6 +1681,7 @@ and no Astro runtime, safe at build time.
 | Module | Export | Signature | What it does |
 |---|---|---|---|
 | `lib/archive.ts` | `groupByMonth` | `(posts, locale = "en-US") => { year, month, label, count }[]` | Counts posts per month of `data.date` (UTC), newest first; `label` is "Month YYYY" in `locale`. |
+| `lib/archive.ts` | `groupByYear` | `(posts, locale = "en-US") => { year, count, months }[]` | The same counts under their years, newest first; each month has the shape above, with `label` as the month alone. |
 | | `countByCategory` | `(posts) => { name, slug, count }[]` | Counts posts per name in `data.categories`, sorted by name; `slug` from `slugifyCategory`. |
 | `lib/drafts.ts` | `visiblePosts` | `<T extends Draftable>(posts: T[], showDrafts: boolean) => T[]` | Drops posts with `data.draft` unless `showDrafts`. |
 | | `forwardLinkVisible` | `(slug, posts: ForwardLinkable[], showDrafts) => boolean` | Whether the post at `slug` is visible; throws on an unknown slug. `WhenPublished` uses it. |
