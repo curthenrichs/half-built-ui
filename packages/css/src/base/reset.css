@@ -40,6 +40,15 @@
     color: var(--on-accent-2);
   }
 
+  /* Highlighted text (<mark>: a search match): solid in the first
+     accent, or the one .mark-accent-2 picks. No padding or border, so a
+     match on part of a word leaves the word whole (owner,
+     2026-12-20). */
+  mark {
+    color: var(--mark-on-accent, var(--on-accent-1));
+    background-color: var(--mark-accent, var(--accent-1));
+  }
+
   body {
     margin: 0;
     color: var(--ink);

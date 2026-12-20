@@ -308,6 +308,13 @@
     padding: var(--frame-pad);
   }
 
+  /* Mark accent 2: a <mark> highlighted in the second accent. A plain
+     <mark> wears the first (base/reset.css). */
+  .mark-accent-2 {
+    --mark-accent: var(--accent-2);
+    --mark-on-accent: var(--on-accent-2);
+  }
+
   /* Summary plain: a <summary> without the browser's disclosure marker,
      for a summary that draws its own (the inline Toc, the footer's
      collapsible groups, a press-box knob). */

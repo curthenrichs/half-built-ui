@@ -214,6 +214,8 @@ in scoped styles.
   `position: relative`.
 - `.rule-box`: a plain bordered box at frame padding (`Group.astro`;
   `Callout.astro`'s box under its own tint and label).
+- `.mark-accent-2`: a `<mark>` highlighted in the second accent. A plain
+  `<mark>` is solid in the first accent with no class (`base/reset.css`).
 - `.summary-plain`: a `<summary>` without the browser's disclosure
   marker, for one that draws its own (the inline `Toc`, `Footer`'s
   collapsible groups).

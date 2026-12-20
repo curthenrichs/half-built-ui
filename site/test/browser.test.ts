@@ -7020,6 +7020,44 @@ describe.skipIf(!enabled)("browser suite", () => {
         expect(specimen).toEqual(["none", "0px", "0px"]);
       });
 
+      it("a mark is solid in the first accent, or the second by class, and takes no room", async () => {
+        const p = await open();
+
+        const marks = await p.$eval("[data-demo-mark]", (cell) => {
+          /* What each token computes to here, through a probe. */
+          const color = (token: string) => {
+            const probe = document.createElement("i");
+            probe.style.color = `var(${token})`;
+            cell.append(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+          };
+
+          const look = (el: Element | null) => {
+            if (!el) return null;
+            const cs = getComputedStyle(el);
+            return [cs.backgroundColor, cs.color, cs.padding, cs.borderWidth];
+          };
+
+          return {
+            seen: [
+              look(cell.querySelector("mark:not([class])")),
+              look(cell.querySelector(".mark-accent-2")),
+            ],
+            want: ["1", "2"].map((n) => [
+              color(`--accent-${n}`),
+              color(`--on-accent-${n}`),
+              "0px",
+              "0px",
+            ]),
+          };
+        });
+
+        expect(marks.seen).toEqual(marks.want);
+        expect(marks.seen[0]).not.toEqual(marks.seen[1]);
+      });
+
       it("a grouped LinkListWidget folds each group's links behind its own toggle", async () => {
         const p = await open();
 
