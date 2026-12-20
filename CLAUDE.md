@@ -60,6 +60,9 @@ local working files, gitignored and never committed.
   WebKit 15.4), and the consent flows under NVDA and VoiceOver
   (`screen-readers`, on Windows and macOS runners); a tag push fires only `release.yml`, which requires
   main's CI run for that commit, so a release waits on all of them.
+- CI gates npm releases, not the ui site (owner, 2026-12-20): Pages
+  builds `main` alongside CI, and that is settled. Don't propose
+  Actions-driven deploys or required checks.
 
 ## House style
 
